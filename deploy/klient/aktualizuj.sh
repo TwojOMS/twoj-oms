@@ -646,7 +646,7 @@ szablon_produkcji() {
   (
     umask 077
     cat > "$PRODUKCJA_ENV.tmp.$$" <<EOF
-# OMS — konfiguracja PRACY na prawdziwych danych firmy (docs/instalacja-docker.md, „Przejście na pracę”).
+# OMS — konfiguracja PRACY na danych firmy (docs/instalacja-docker.md, „Przejście na pracę”).
 # Uzupełnij puste wartości, zapisz (w nano: Ctrl+O, Enter, Ctrl+X), potem: sudo sh $SKRYPT produkcja
 # Ścieżek bazy, proform i etykiet NIE wpisuj — ustawia je compose (/opt/oms/data).
 # Wartość ze znakiem \$ ujmij w apostrofy: NAZWA='wartość'.
@@ -873,7 +873,7 @@ recover_produkcja() {
   [ -n "$(id_obrazu "$BAZA_OBRAZ")" ] || fail "BRAK_OBRAZU_WYDANIA $BAZA_OBRAZ"
   [ "$etap" != akceptowanie ] || fail "AKCEPTACJA_W_TOKU — dokończ: sudo sh $SKRYPT accept $OP"
   jest_proba_do_powrotu "$(stan_pole archiwum)" || exit 1
-  # Praca z prawdziwymi zamówieniami (okno odbioru trwało, integracje dopisane) — powrót odkłada ją do archiwum,
+  # Praca na danych wprowadzonych po przejściu (okno odbioru trwało, integracje dopisane) — powrót odkłada ją do archiwum,
   # a ponowne przejście zaczyna od pustej bazy. Tylko jawnie.
   if [ "$PRZYWROC" != --porzuc-prace ] && [ -d "$(stan_pole archiwum)/data" ] && [ -f "$OMS/data/oms.sqlite" ]; then
     # Bez :ro na wolumenie — baza jest w trybie WAL: przy zatrzymanym OMS (brak -wal/-shm) SQLite musi je założyć,

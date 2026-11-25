@@ -45,7 +45,7 @@ describe('pola do szukania', () => {
   it('obejmują numer, klienta, adres, pozycje i numer listu przewozowego', () => {
     const pola = polaSzukania(
       zamowienie({
-        przesylki: [{ numer_listu: '1000000000001U' }],
+        przesylki: [{ numer_listu: '1000000000101U' }],
       }),
     ).join(' | ');
     expect(pola).toContain('1276');
@@ -54,7 +54,7 @@ describe('pola do szukania', () => {
     expect(pola).toContain('Łódź');
     expect(pola).toContain('Szablon STOP');
     expect(pola).toContain('PRO-STOP-001');
-    expect(pola).toContain('1000000000001U');
+    expect(pola).toContain('1000000000101U');
   });
 
   it('puste pola nie wchodzą na listę (nie da się ich znaleźć pustą frazą)', () => {

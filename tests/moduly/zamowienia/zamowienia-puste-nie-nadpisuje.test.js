@@ -175,8 +175,7 @@ describe('zapis: brak danych u źródła nie kasuje danych u nas', () => {
 // =================================================================================
 // CZESC 2 — WOOCOMMERCE MA DZIALAC DOKLADNIE JAK PRZED TA ZMIANA
 //
-// pro.swietlik.example.test i swietlik.example.test to ZYWE sklepy, prawdziwe paczki i prawdziwe nadania DPD
-// oraz InPost. Wyczyszczony w sklepie blok `shipping` MA zejsc do panelu — bo `surowyAdres`
+// Dotyczy sklepow WooCommerce nadajacych paczki DPD oraz InPost. Wyczyszczony w sklepie blok `shipping` MA zejsc do panelu — bo `surowyAdres`
 // (domain/adres-odbiorcy.js) czyta adres WYLACZNIE z bloku `dostawa`, a `brakujacePolaAdresu`
 // jest JEDYNYM bezpiecznikiem przed nadaniem paczki bez adresu. Zamrozony STARY adres
 // rozbraja ten bezpiecznik i podstawia na ekranie nadania cos, co wyglada wiarygodnie.

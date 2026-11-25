@@ -138,14 +138,14 @@ describe('skasujPrzesylkeReczna', () => {
     const p = zarejestrujPrzesylkeReczna(db, id, {
       kurier: 'allegro',
       kolejnosc: 1,
-      numerListu: 'AD0LK57DLG0756H4H',
+      numerListu: 'AD0TESTPACZKA0001',
       zrodloNumeru: 'allegro',
     });
     expect(p.nadana_recznie).toBe(1); // wlasnie dlatego sprawdzenie `nadana_recznie` nie wystarcza
 
     expect(() => skasujPrzesylkeReczna(db, p.id)).toThrow(/Allegro/);
     expect(wiersze()).toHaveLength(1);
-    expect(wiersze()[0].numer_listu).toBe('AD0LK57DLG0756H4H');
+    expect(wiersze()[0].numer_listu).toBe('AD0TESTPACZKA0001');
   });
 
   // ⚠️⚠️ I-1. TEN SAM KURIER, INNE ZRODLO NUMERU — i dlatego wynik

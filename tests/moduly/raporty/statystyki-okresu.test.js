@@ -43,11 +43,11 @@ const wstaw = (d = {}) => {
   return db.prepare('SELECT id FROM zamowienia WHERE zrodlo_id = ?').get(w.zrodlo_id).id;
 };
 
-// ⚠️ WPŁATA NA LIŚCIE, NIE TYLKO KOLUMNA. Od 13.09.2026 statystyki czytają `oplacone_at`
+// ⚠️ WPŁATA NA LIŚCIE, NIE TYLKO KOLUMNA. Statystyki czytają `oplacone_at`
 // EFEKTYWNE (wyliczone z tabeli `platnosci`), dokładnie jak lista zamówień — a poller
 // naprawdę dopisuje taki wiersz przy każdej synchronizacji (zsynchronizujWplateSklepu
 // w db/platnosci.js). Fikstura z samą kolumną opisywałaby zamówienie, które panel uważa
-// za NIEOPŁACONE, czyli stan nieosiągalny na produkcji.
+// za NIEOPŁACONE, czyli stan nieosiągalny.
 const wplata = (id, { kwota = '100.00', data, zrodlo = 'sklep', metoda = 'BLIK' } = {}) => {
   db.prepare(
     'INSERT INTO platnosci (zamowienie_id, kwota, data, metoda, uwaga, zrodlo, utworzona_at)' +
@@ -135,7 +135,7 @@ describe('zamowieniaOkresu — nazwy pozycji dla ekspresu', () => {
 // `przeniesWplatyDoListy` (db/db.js) przy wpłacie ręcznej ZERUJE surową kolumnę, a
 // `dodajWplateReczna` nigdy jej nie zapisuje.
 //
-// Skutek zmierzony: 16 z 132 zamówień sierpnia (12% miesiąca) wypadało z „% w terminie"
+// Skutek: część zamówień wypadała z „% w terminie"
 // i „% tego samego dnia" pod etykietą „bez daty startu zegara" — a ta etykieta opisuje
 // NIEOPŁACONĄ PRZEDPŁATĘ, czyli coś innego niż przelew zaksięgowany ręcznie.
 describe('zamowieniaOkresu — `oplacone_at` jest wartością EFEKTYWNĄ, tą samą co na liście', () => {

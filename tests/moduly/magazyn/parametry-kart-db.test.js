@@ -14,8 +14,7 @@ import {
   wyczyscWartoscKarty,
 } from '../../../src/oms/db/parametry-kart.js';
 
-// Warstwa bazy parametrów własnych kart na prawdziwej bazie (w pamięci, wszystkie migracje).
-// Dane zmyślone: „Pracownia Półcień”, lampy LMP-*.
+// Warstwa bazy parametrów własnych kart na bazie w pamięci (wszystkie migracje).
 
 const AT = '2026-11-19T10:00:00.000Z';
 const AT2 = '2026-11-19T11:00:00.000Z';

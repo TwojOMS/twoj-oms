@@ -1,6 +1,6 @@
-// Notatka z numerem listu, która nie doszła do sklepu (zamówienie 1491, 26.10.2026: „Sklep nieosiągalny:
-// swietlik.example.test: błąd sieci”). Do tej poprawki ślad wisiał na karcie bez wyjścia poza „załatw ręcznie” — 1419 i 1437
-// wisiały 13 dni. Teraz: jedna szybka powtórka przy samym nadaniu, przycisk „Spróbuj ponownie” i zegar przez 48 h.
+// Notatka z numerem listu, która nie doszła do sklepu.
+// Do tej poprawki ślad wisiał na karcie bez wyjścia poza „załatw ręcznie” — takie ślady
+// wisiały całymi dniami. Teraz: jedna szybka powtórka przy samym nadaniu, przycisk „Spróbuj ponownie” i zegar przez 48 h.
 import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +14,7 @@ import {
   OKNO_PONAWIANIA_NOTATKI_H,
 } from '../../../src/moduly/wysylka/services/notatka-nadania.js';
 
-const NUMER = '1000000000001U';
+const NUMER = '1000000000101U';
 const zmapowane = () => ({
   zrodlo_id: 1301,
   numer: '1301',
@@ -109,7 +109,7 @@ describe('notatka z numerem listu przy nadaniu', () => {
   });
 });
 
-describe('InPost 404 tuż po nadaniu to brak zdarzeń, nie błąd (zamówienie 1493)', () => {
+describe('InPost 404 tuż po nadaniu to brak zdarzeń, nie błąd', () => {
   const NR = '520000123456789012345678'; // zmyślony, w formacie ShipX
   async function paczkaInpost(godzinPoNadaniu) {
     const { createInpostClient } = await import('../../../src/oms/kurierzy/inpost.js');
@@ -121,7 +121,7 @@ describe('InPost 404 tuż po nadaniu to brak zdarzeń, nie błąd (zamówienie 1
     const start = rozpocznijPrzesylke(db, id, 'inpost');
     zakonczPrzesylke(db, start.id, { numerListu: NR, etykietaSciezka: '/tmp/e.pdf', surowa: '{}' });
     const p = pobierzPrzesylke(db, start.id);
-    // Odpowiedź ShipX z produkcji 26.10.2026 (kształt odpowiedzi z paczki 1493, sekunda po nadaniu; numer zmyślony).
+    // Odpowiedź ShipX sekundę po nadaniu paczki.
     const fetchImpl = vi.fn().mockResolvedValue({
       status: 404,
       ok: false,

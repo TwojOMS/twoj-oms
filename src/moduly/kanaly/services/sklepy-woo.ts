@@ -374,7 +374,7 @@ export function createSklepyWoo(o: {
     const s = sklep(k);
     if (!s) return 'Nie znaleziono sklepu. Odśwież ekran.';
     if (s.autoryzacja === 'polaczone') return 'Najpierw odłącz sklep, potem go usuń.';
-    // Blokują tylko prawdziwe dane; sama aktywacja (generacja_importu, stan pollera) nie — inaczej adres zostaje zajęty na zawsze.
+    // Blokują tylko zapisane dane; sama aktywacja (generacja_importu, stan pollera) nie — inaczej adres zostaje zajęty na zawsze.
     const jest = (sql: string) => Boolean(db.prepare(sql).get(k));
     if (jest('SELECT 1 FROM zamowienia WHERE sklep=? LIMIT 1')) return POBRANE;
     if (

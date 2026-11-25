@@ -338,7 +338,7 @@ export function createKorekta({
     try {
       const lista = await program.listaKorekt({});
       // ⚠️ PO `corrected_invoice_number`, NIE po referencji zadania — encja korekty referencji
-      // NIE NIESIE (sprawdzone na żywym koncie).
+      // NIE NIESIE.
       const kandydaci = (lista ?? []).filter(
         (k) =>
           k.corrected_invoice_number === numerFaktury &&

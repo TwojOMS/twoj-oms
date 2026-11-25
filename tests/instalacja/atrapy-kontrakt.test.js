@@ -529,7 +529,7 @@ describe('komplet metod', () => {
   });
 
   // Cena i status produktu: atrapa ma te same granice pól co klient, a szkic znika z katalogu `publish`
-  // jak w prawdziwym sklepie. Osobna baza w pamięci, żeby szkic nie przeciekł do innych testów.
+  // jak w sklepie. Osobna baza w pamięci, żeby szkic nie przeciekł do innych testów.
   describe('atrapa Woo — cena regularna, status produktu, powiązane szkice', () => {
     const nowaAtrapa = (baza, opcje = {}) =>
       createAtrapaWoo({ db: baza, kanal: 'polcien', env: ENV_DEMO, log: ciche, ...opcje });

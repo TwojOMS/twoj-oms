@@ -46,7 +46,7 @@ const ZE_SKLEPU = {
     last_name: 'Kowalska',
     company: 'Pracownia Wnętrz sp. z o.o.',
     email: 'anna@pracownia.pl',
-    phone: '500900008',
+    phone: '512345678',
     address_1: 'Długa 45/2',
     postcode: '30-001',
     city: 'Kraków',
@@ -69,7 +69,7 @@ describe('GET /api/zamowienia/:id/dostawa', () => {
     const res = await pobierz(zaloz());
     expect(res.statusCode).toBe(200);
     const d = res.json();
-    expect(d.adres).toMatchObject({ ulica: 'Długa 45/2', kod: '30-001', miasto: 'Kraków', telefon: '500900008' });
+    expect(d.adres).toMatchObject({ ulica: 'Długa 45/2', kod: '30-001', miasto: 'Kraków', telefon: '512345678' });
     expect(d.adres.nazwa).toContain('Anna');
     expect(d.metoda).toMatch(/DPD/i);
     expect(d.dokument).toBe('faktura');
@@ -108,7 +108,7 @@ describe('GET /api/zamowienia/:id/dostawa', () => {
     expect(d.metoda).toMatch(/InPost|Paczkomat/i);
   });
 
-  /* ⚠️ ZNALEZIONE NA PRODUKCJI 20.08.2026: zamówienie sprzed mapowania metod ma metodę
+  /* Zamówienie sprzed mapowania metod ma metodę
      `nieznana`, a `etykietaWysylki` robi z niej „Nieznana metoda". Wewnątrz OMS-u to sensowne
      („do wyjaśnienia przez operatora"), ale na stronie klienta brzmi jak awaria u nas —
      więc wtedy nie mówimy nic, a strona pomija tę linię. */

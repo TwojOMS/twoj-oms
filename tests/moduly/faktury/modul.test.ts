@@ -65,7 +65,7 @@ describe('manifest faktury', () => {
 });
 
 // Piaskownica (deploy/proba/start.mjs) podaje atrapę inFaktu i VIES fabrykami — bez klucza, bo
-// OMS_TRYB=proba odmawia startu z kluczem. ⛔ Ta sama droga na produkcji ma być odmową startu, nie atrapą.
+// OMS_TRYB=proba odmawia startu z kluczem. ⛔ Ta sama droga w trybie produkcyjnym ma być odmową startu, nie atrapą.
 describe('fabryki inFaktu i VIES (atrapy piaskownicy)', () => {
   const usluga = <T>(m: string, n: string) => {
     const uslugi: Record<string, unknown> = {

@@ -158,7 +158,7 @@ describe('GET /magazyn/:id — karta jest DOMYSLNIE DO ODCZYTU', () => {
   // ⚠️ NIEZMIENNIK 4.13b W WERSJI KARTY: odnosnik „Edytuj" sklada sie z PELNEGO kompletu
   // stanu ekranu, a nie od zera. Zbudowany jako gole „?edytuj=dane" kasowalby zawezenie,
   // po ktorym ktos wlasnie szukal oferty do dopisania — czyli klikniecie „Edytuj" wracaloby
-  // do pelnej listy 447 ofert.
+  // do pelnej listy ofert.
   it('odnosnik „Edytuj" NIESIE DALEJ szukanie, zamiast je kasowac', async () => {
     const id = kartaO('Kandelabr srebrny');
     const dane = sekcja(
@@ -292,7 +292,7 @@ describe('POST /magazyn/:id — wymiary wpisywane w CENTYMETRACH', () => {
   //
   // ⚠️ CZEMU TO PILNE: karta z sama szerokoscia wpada do filtru „bez wymiarów", czyli
   // dokladnie w zawezenie, po ktorym idzie edycja hurtem. Hurt ustawilby mu 70×100,
-  // KASUJAC jedyna zmierzona wartosc — przy 645 wierszach naraz i bez cofniecia.
+  // KASUJAC jedyna zmierzona wartosc — przy setkach wierszy naraz i bez cofniecia.
   // Zmierzone na wdrozonej karcie: `szerokosc=45` + wysokosc pusta = 303 i `{450, null}`.
   describe('polowiczny wymiar — karta ODMAWIA, zamiast go zapisac', () => {
     it('OBA wymiary wypelnione — zapis przechodzi (straznik MILCZY)', async () => {
@@ -524,7 +524,7 @@ describe('POST /magazyn/:id — SKU i nazwa', () => {
     expect(wiersz(id).sku).toBe(null);
   });
 
-  // ⚠️⚠️ REGULA PROGU 640 mm WYPADLA DECYZJA WLASCICIELA. Karta nie ma prawa jej wskrzesic
+  // ⚠️⚠️ REGULA PROGU 640 mm WYPADLA. Karta nie ma prawa jej wskrzesic
   // tylnymi drzwiami: zapis wymiarow nie dotyka oznaczenia paczkomatu ANI W JEDNA, ANI
   // W DRUGA strone.
   it('zapis wymiarow NIE wylicza paczkomatu', async () => {
@@ -904,7 +904,7 @@ describe('dopisanie oferty — WYSZUKIWARKA, nie sama lista podpowiedzi', () => 
   }
 
   // ⚠️⚠️ POMIAR OBALIL ZALOZENIE PLANU: tytuly na Allegro sa SPRZEDAZOWE, nie katalogowe,
-  // wiec podpowiedz trafia w mniejszosc przypadkow. Bez wyszukiwarki 447 powiazan to 447
+  // wiec podpowiedz trafia w mniejszosc przypadkow. Bez wyszukiwarki setki powiazan to setki
   // przewinien pelnej listy.
   it('fraza znajduje oferte, ktorej podpowiedz NIE podsuwa', async () => {
     const id = katalog();
@@ -926,7 +926,7 @@ describe('dopisanie oferty — WYSZUKIWARKA, nie sama lista podpowiedzi', () => 
 
   it('nierozpoznana wartosc filtru NIE zaweza wynikow do pustych', async () => {
     // Druga polowa pary: straznik ma milczec, gdy wartosci z adresu nie rozumie. Pusty
-    // ekran wyglada jak „nie ma czego dopisac", a ofert jest 447.
+    // ekran wyglada jak „nie ma czego dopisac", a ofert sa setki.
     const id = katalog();
     const app = serwer();
     for (const zly of ['constructor', 'pro', 'nie-ma-takiego']) {

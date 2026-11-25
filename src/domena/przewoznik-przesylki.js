@@ -6,7 +6,7 @@
 // maja pokazywac TEGO przewoznika, bo operator szuka „paczek DPD", a nie „paczek nadanych przez
 // panel Allegro".
 //
-// ⚠️ `carrier_allegro = ALLEGRO` NIE JEST SYGNALEM. Pomiar z produkcji:
+// ⚠️ `carrier_allegro = ALLEGRO` NIE JEST SYGNALEM:
 // ALLEGRO stoi przy „Allegro Kurier DPD", „Allegro Kurier DHL", „Allegro Automat ORLEN Paczka"
 // i przy One Box. Prawdziwego przewoznika przesylki Allegro ustala NAZWA USLUGI. Mocnym sygnalem
 // sa tylko INPOST i PACKETA.

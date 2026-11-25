@@ -37,8 +37,8 @@ describe('statusDlaAllegro', () => {
     expect(statusDlaAllegro(z({ wyslane_at: '2026-08-05T12:00:00Z' }), 'PROCESSING')).toBe('SENT');
   });
 
-  // ⚠️⚠️ SEDNO DECYZJI WŁAŚCICIELA: ODBICIE DZIAŁA W OBIE STRONY. „Wracam w OMS na NOWE →
-  // w Allegro zmienia się na NOWE". Reguła „nigdy wstecz" (usunięta 05.08) blokowałaby
+  // ⚠️⚠️ ODBICIE DZIAŁA W OBIE STRONY: powrót w OMS na NOWE zmienia status w Allegro na NOWE.
+  // Reguła „nigdy wstecz" blokowałaby
   // dokładnie te dwa przypadki — dlatego mają własny test, żeby nikt jej nie przywrócił
   // „dla bezpieczeństwa".
   it('COFNIĘCIE statusu w OMS cofa go TAKŻE w Allegro', () => {
@@ -81,7 +81,7 @@ describe('statusDlaAllegro', () => {
 
   // ⚠️ Mapa musi mieć wpis na „nowe" — bez niego powrót na „Nowe" byłby CICHYM brakiem akcji,
   // nieodróżnialnym od poprawnego pominięcia. Test na samą mapę, żeby usunięcie wpisu bolało
-  // od razu, a nie dopiero na produkcji.
+  // od razu, a nie dopiero w działającej aplikacji.
   it('mapa niesie WSZYSTKIE trzy statusy odbijane', () => {
     expect(STATUS_ALLEGRO_DLA).toEqual({ nowe: 'NEW', w_realizacji: 'PROCESSING', wyslane: 'SENT' });
   });

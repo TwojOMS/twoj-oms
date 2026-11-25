@@ -443,7 +443,7 @@ describe('E3.28-02 — ręczne Wznów (znacznik wyslanePola.wznow)', () => {
   });
 });
 
-describe('E3.28-02 — D41 bez prognozy opłat (decyzja właściciela 14.11)', () => {
+describe('E3.28-02 — D41 bez prognozy opłat', () => {
   it('wyprzedana → wznowienie bez offer-fee-preview, nawet gdy prognoza pokazałaby opłatę', async () => {
     const e = srodowisko();
     const { ofertaId, p, o } = await wystawiona(e);

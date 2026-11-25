@@ -32,7 +32,7 @@ import { zProgramu } from '../../../integracje/program-fakturowy.ts';
 // a nie wpłaty z panelu — liczy się pole, którego słuchamy. Reguła: `czekaNaPrzelew`
 // w domena/lista-faktur.js, tam też pomiar.
 
-// ⚠️ BIAŁA LISTA PÓL DATY — I TO NIE JEST OSTROŻNOŚĆ NA ZAPAS. Zmierzone na żywym API:
+// ⚠️ BIAŁA LISTA PÓL DATY — I TO NIE JEST OSTROŻNOŚĆ NA ZAPAS:
 // inFakt odpowiada HTTP 200 i MILCZĄCO IGNORUJE nieznany klucz filtra, więc
 // ograniczenie dat po prostu znika, a zapytanie zamienia się w „całe archiwum":
 //
@@ -42,15 +42,15 @@ import { zProgramu } from '../../../integracje/program-fakturowy.ts';
 //   q[nie_ma_takiego_gteq]=2026-07-01&q[nie_ma_takiego_lteq]=…       → całe archiwum
 //   q[invoice_date_bzdura]=2026-07-01                                → całe archiwum
 //
-// OBA pola z listy niżej są więc zmierzone i realnie zawężają — nie tylko `invoice_date`.
-// Różnica między nimi jest realna, nie kosmetyczna: przykładowa faktura `3/08/2026` ma
-// `sale_date: 2026-07-31`, ale `invoice_date: 2026-08-03` — dokument sprzedażowo należy do
-// lipca, a wystawiony jest w sierpniu. Po to jest ten przełącznik.
+// OBA pola z listy niżej realnie zawężają — nie tylko `invoice_date`.
+// Różnica między nimi nie jest kosmetyczna: faktura może mieć `sale_date: 2026-07-31`,
+// ale `invoice_date: 2026-08-03` — dokument sprzedażowo należy do lipca, a wystawiony
+// jest w sierpniu. Po to jest ten przełącznik.
 //
 // Literówka tutaj NIE WYWALA SIĘ — ONA ROZSZERZA. To dokładnie ta awaria, przed którą stoi
 // strażnik miesiąca niżej, więc pole daty musi przechodzić przez tę samą bramkę. Ta sama
 // rodzina pułapki, co przy `order` z nieistniejącym polem (komentarz w oms/infakt/client.js).
-// Każdą nową nazwę dopisaną tu trzeba WCZEŚNIEJ sprawdzić na żywym API.
+// Każdą nową nazwę dopisaną tu trzeba WCZEŚNIEJ sprawdzić w API inFaktu.
 const POLA_DATY = new Set(['invoice_date', 'sale_date']);
 
 // Zamówienia po identyfikatorze dokumentu (`idDokumentuSql`) — jedno zapytanie na całą listę, nie jedno na wiersz.

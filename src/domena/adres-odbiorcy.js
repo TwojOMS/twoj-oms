@@ -51,8 +51,8 @@ function tenSamAdres(d, k) {
  * ZOSTAWIĆ `shipping.company` PUSTE, mimo że klient podał firmę przy płatności — pole po
  * prostu nie kopiuje się między blokami. Panel pokazywał wtedy jako „Firma" IMIĘ I NAZWISKO
  * (ostateczny fallback dla DPD, dziś zdjęty stąd na granicę kuriera — patrz komentarz nad
- * adresZeSklepu()) i paczka jechała do firmy bez jej nazwy na etykiecie. Zmierzone na
- * prawdziwym zamówieniu: `shipping.company` puste, `billing.company` wypełnione.
+ * adresZeSklepu()) i paczka jechała do firmy bez jej nazwy na etykiecie. Typowy układ:
+ * `shipping.company` puste, `billing.company` wypełnione.
  *
  * ⚠️ Ta reguła ZOSTAJE nietknięta po zdjęciu fallbacku: to dana ze sklepu, nie podstawienie.
  *

@@ -73,7 +73,6 @@ describe('nagłówki sekcji', () => {
 });
 
 describe('sekcja faktury', () => {
-  // Prośba właściciela wprost: „FAKTURA: tak, dane do faktury: …".
   it('przy „chcę fakturę" mówi TAK i wypisuje dane nabywcy', () => {
     const h = html();
     expect(h).toContain('Tak — wystawimy na:');

@@ -62,11 +62,8 @@ describe('klient Allegro — dyskusje i reklamacje', () => {
   });
 });
 
-// ⚠️⚠️ ZMIERZONE NA PRODUKCJI 28.08.2026, PO WDROZENIU: `/sale/issues` odbijalo KAZDE
-// wywolanie kodem HTTP 406, na obu kanalach. To nie byl brak uprawnienia (zakres
-// `allegro:api:disputes` byl nadany) ani brak spraw — to byl ZLY NAGLOWEK `Accept`.
-//
-// Sonda na zywym tokenie, trzy warianty:
+// ⚠️⚠️ `/sale/issues` odbija kazde wywolanie kodem HTTP 406, gdy `Accept` jest zly. To nie brak uprawnienia
+// (zakres `allegro:api:disputes`) ani brak spraw — chodzi o NAGLOWEK `Accept`. Warianty:
 //     application/vnd.allegro.public.v1+json  ->  406
 //     application/vnd.allegro.beta.v1+json    ->  200
 //     application/json                        ->  406
@@ -74,14 +71,10 @@ describe('klient Allegro — dyskusje i reklamacje', () => {
 // `/sale/issues` jest zasobem w wersji BETA i przyjmuje WYLACZNIE swoj typ. Reszta klienta
 // chodzi na `public.v1` i ma tak zostac — to jeden zasob z wyjatkiem, nie zmiana domyslnej.
 //
-// ⚠️ USTERKA BYLA BEZOBJAWOWA. Przebieg lapie wyjatek na kanal i oddaje go w `bledy`, a pusta
+// ⚠️ USTERKA JEST BEZOBJAWOWA. Przebieg lapie wyjatek na kanal i oddaje go w `bledy`, a pusta
 // tabela `allegro_sprawy` wyglada dokladnie tak samo, gdy odczyt dziala i nie ma spraw, jak
-// wtedy, gdy odczyt nie dziala w ogole. Wlasciciel potwierdzil „dyskusji teraz nie ma
-// otwartych" — i to zdanie ZAMKNELOBY sprawe, gdyby nie osobna sonda na kod odpowiedzi.
-// Cisza w danych nie jest dowodem, ze cokolwiek dziala.
-//
-// ⚠️ Stary test sprawdzal `User-Agent`, a `Accept` PUSCIL. Dlatego usterka przeszla przez
-// zielona suite az na produkcje.
+// wtedy, gdy odczyt nie dziala w ogole. Cisza w danych nie jest dowodem, ze cokolwiek dziala.
+// Test musi sprawdzac `Accept`, a nie tylko `User-Agent`.
 describe('klient Allegro — sprawy chodzą na typie BETA', () => {
   it('wysyła Accept: application/vnd.allegro.beta.v1+json', async () => {
     const { wywolania, fetchImpl } = szpieg({ issues: [] });

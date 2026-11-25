@@ -64,7 +64,6 @@ export function trasaApiZamowieniaZKarty(
   // Klient po zaakceptowaniu projektu ma zobaczyc, DOKAD to jedzie i na co dostanie dokument,
   // zeby zdazyl zareagowac, zanim paczka pojedzie pod zly adres. Panel tych danych NIE MA:
   // przy torze automatycznym adres zostal w sklepie, a panel zna tylko numer zamowienia.
-  // (Na produkcji adres po stronie panelu ma tylko mniejszość opłaconych kart.)
   //
   // ⚠️ KLUCZEM JEST ID ZAMOWIENIA, NIE `karta_id`. Trasa wyzej szuka po `karta_id`, ktore ma
   // WYLACZNIE zamowienie zalozone Z KARTY (tor reczny). Tor automatyczny — klient placi
@@ -105,7 +104,7 @@ export function trasaApiZamowieniaZKarty(
   //
   // ⚠️⚠️ PARAMETR `sklep` JEST OBOWIAZKOWY I TO JEST CALY SENS TEJ TRASY. Numer zamowienia
   // NIE JEST UNIKALNY MIEDZY SKLEPAMI: dwa skonfigurowane sklepy numeruja niezaleznie,
-  // wiec `28060` moze istniec w obu naraz — i baza tego nie zabrania (kolumna `numer` nie ma
+  // wiec `12345` moze istniec w obu naraz — i baza tego nie zabrania (kolumna `numer` nie ma
   // globalnego UNIQUE, czesciowy indeks pilnuje wylacznie serii recznej `R/RRRR/NNN`).
   // Trasa bez tego parametru wiazalaby karte z CUDZYM zamowieniem: panel przeczytalby cudza
   // zaplate, oznaczyl karte jako oplacona i uruchomil ETAP IV za pieniadze, ktorych ten

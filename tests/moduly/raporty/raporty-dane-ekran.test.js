@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { openOmsDb } from '../../pomoc/testowe-dane-miesieczne.js';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
-import { daneMiesiaca } from '../../../src/oms/db/dane-miesieczne.js';
+import { daneMiesiaca, zapiszDaneMiesiaca } from '../../../src/oms/db/dane-miesieczne.js';
 
 const naglowek = { authorization: 'Basic ' + Buffer.from('adam:x').toString('base64') };
 const config = { auth: { user: 'adam', pass: 'x' }, klienciZbiorczy: [] };
@@ -31,20 +31,20 @@ describe('ekran danych recznych', () => {
   it('zapisuje skladki i wraca na ten sam miesiac', async () => {
     const odp = await zapisz({
       miesiac: '2026-07',
-      zusSpoleczne: '1788.29',
+      zusSpoleczne: '1500.00',
       zusZdrowotna: '500.00',
-      zusFunduszPracy: '138.47',
-      zusRazem: '2426.76',
+      zusFunduszPracy: '120.00',
+      zusRazem: '2120.00',
       pit5: '300.00',
       vat7: '1200.00',
     });
     expect(odp.statusCode).toBe(302);
     expect(odp.headers.location).toContain('2026-07');
-    expect(daneMiesiaca(db, '2026-07').zus_razem).toBe('2426.76');
+    expect(daneMiesiaca(db, '2026-07').zus_razem).toBe('2120.00');
   });
 
   it('PUSTE POLE ZAPISUJE SIE JAKO BRAK, a nie jako zero', async () => {
-    await zapisz({ miesiac: '2026-07', zusRazem: '2426.76', pit5: '' });
+    await zapisz({ miesiac: '2026-07', zusRazem: '2120.00', pit5: '' });
     expect(daneMiesiaca(db, '2026-07').pit5_zaplacony).toBeNull();
   });
 
@@ -56,15 +56,15 @@ describe('ekran danych recznych', () => {
   it('ekran pokazuje ROZJAZD skladnikow i przelewu', async () => {
     await zapisz({
       miesiac: '2026-01',
-      zusSpoleczne: '1432.08',
-      zusZdrowotna: '314.96',
-      zusFunduszPracy: '127.49',
-      zusRazem: '2088.92',
+      zusSpoleczne: '1200.00',
+      zusZdrowotna: '300.00',
+      zusFunduszPracy: '110.00',
+      zusRazem: '1810.00',
     });
     const app = buildOmsServer({ db, config });
     const odp = await app.inject({ method: 'GET', url: '/finanse/dane/2026-01', headers: naglowek });
     await app.close();
-    expect(odp.body).toContain('214,39');
+    expect(odp.body).toContain('200,00');
   });
 });
 
@@ -82,7 +82,7 @@ describe('pasek miesiecy roku', () => {
   const tresc = (odp) => odp.body.slice(odp.body.indexOf('<div class="tresc">'));
 
   it('miesiac Z DANYMI i miesiac BEZ danych roznia sie na pasku', async () => {
-    // Migracja startowa wgrywa 2026-01…2026-06; lipca i sierpnia nikt jeszcze nie wpisal.
+    zapiszDaneMiesiaca(db, '2026-01', { zusRazem: '1000.00' });
     const t = tresc(await wejdz('/finanse/dane/2026-07'));
     expect(t).toMatch(/miesiac-chip--ok[^>]*>[^<]*sty/);
     expect(t).toMatch(/miesiac-chip--brak[^>]*>[^<]*lip/);

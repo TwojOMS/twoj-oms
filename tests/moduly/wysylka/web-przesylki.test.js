@@ -4,7 +4,7 @@ import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';
 import { rozpocznijPrzesylke, zakonczPrzesylke, zapiszStatusDpd } from '../../../src/moduly/wysylka/db/przesylki.js';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 
-// ZAKLADKA /przesylki (pomysl właściciela 23.08): jedna lista paczek zamiast otwierania kart
+// ZAKLADKA /przesylki: jedna lista paczek zamiast otwierania kart
 // po kolei — kurier, numer, ETAP z dniami w drodze, ostatni ruch, filtr „bez ruchu".
 // Etap liczy TA SAMA regula, co pastylka na karcie i czuwacz (domain/etap-przesylki.js).
 

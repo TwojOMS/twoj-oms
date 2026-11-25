@@ -20,11 +20,10 @@ const poczatekMiesiaca = (rok, miesiac) => iso(new Date(Date.UTC(rok, miesiac, 1
 /**
  * ⚠️⚠️ SKROTY „TEN…" KONCZA SIE DZIS, NIE NA KONCU OKRESU.
  *
- * Wczesniej „Ten miesiac" oddawal caly miesiac (1–31 sierpnia, choc byl 17 sierpnia) — a `poprzedniOkres`
- * rozpoznawal taki zakres jako PELNY miesiac i zestawial go z PELNYM lipcem. Panel pokazywal
- * przez to spadek sprzedazy i zamowien rzedu kilkudziesieciu procent, porownujac 17 dni
- * z 31 dniami. Ten sam wycinek obu miesiecy dawal mniejszy spadek sprzedazy i WZROST zamowien —
- * czyli ekran mylil sie nie o kilka procent, tylko o KIERUNEK. Zmierzone na produkcji, nie oszacowane.
+ * Gdyby „Ten miesiac" oddawal caly miesiac, a `poprzedniOkres` rozpoznawal taki zakres
+ * jako PELNY miesiac i zestawial go z PELNYM poprzednim, panel pokazywalby sztuczny spadek
+ * sprzedazy i zamowien, porownujac czesc miesiaca z calym. Ten sam wycinek obu miesiecy moze
+ * dawac mniejszy spadek albo WZROST — czyli ekran mylilby sie nie o kilka procent, tylko o KIERUNEK.
  *
  * Dni z przyszlosci nie niosly zadnej informacji (sprzedazy jeszcze nie ma), a psuly kazde
  * porownanie, ktore panel liczyl z dlugosci zakresu.
@@ -178,9 +177,8 @@ function poprzedniKalendarzowy({ od, do: doDnia }) {
  * czyli „miesiac (kwartal, rok) do dzis". Porownanie to TEN SAM WYCINEK okresu poprzedniego.
  *
  * ⚠️⚠️ TO NIE JEST TO SAMO, CO „okno tej samej dlugosci cofniete o dzien" (regula nizej,
- * dla zakresow z srodka miesiaca). Zmierzone na produkcji: okno tej samej dlugosci
- * dla 1–17 sierpnia to 15–31 LIPCA, i przy nim wzrost zamowien wychodzil kilkakrotnie mniejszy
- * niz dla tego samego wycinka (1–17 lipca). Czlowiek pytajacy „jak idzie sierpien" pyta
+ * dla zakresow z srodka miesiaca). Okno tej samej dlugosci
+ * dla 1–17 sierpnia to 15–31 LIPCA, a nie ten sam wycinek (1–17 lipca). Czlowiek pytajacy „jak idzie sierpien" pyta
  * o pierwsze siedemnascie dni lipca, a nie o jego druga polowe — te dwie liczby opisuja
  * rozne rzeczy, a ekran nazywa obie „poprzedni okres".
  *

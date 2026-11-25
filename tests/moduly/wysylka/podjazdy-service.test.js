@@ -247,8 +247,8 @@ it('potwierdzony DPD jest dostępny w produkcyjnym podglądzie', async () => {
   expect(allegro.zlecPodjazd).not.toHaveBeenCalled();
 });
 
-// Od 01.10.2026: Automaty Paczkowe DPD i Kurier DPD pobranie — zasób WzA obu podaje
-// transport ['DPD'] i ten sam termin co Kurier DPD (zmierzone na #1376 i #1377).
+// Automaty Paczkowe DPD i Kurier DPD pobranie — zasób WzA obu podaje
+// transport ['DPD'] i ten sam termin co Kurier DPD.
 it.each([
   ['Automaty Paczkowe DPD', '09bcdcdb-c62a-41c4-ba42-f2c599280e3c'],
   ['Kurier DPD pobranie', '13f26351-26fb-48d4-b5dd-f2c599280e3c'],

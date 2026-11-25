@@ -168,9 +168,8 @@ describe('parsowanie formularza wpłaty', () => {
 
 // ——— DATA I DOMYŚLNA KWOTA WPŁATY ————————————————————————————————————
 //
-// Prośba właściciela: „przy ręcznym dodawaniu płatności powinny być dwa pola, jedno z datą,
-// drugie z kwotą […] domyślnie powinna być ustawiona data dzisiejsza i cała kwota, bo tak
-// jest najczęściej".
+// Przy ręcznym dodawaniu płatności są dwa pola: data i kwota. Domyślnie ustawiona jest
+// data dzisiejsza i cała kwota.
 //
 // ⚠️ POLE DATY ISTNIALO, ale było gołym okienkiem tekstowym bez etykiety, w rzędzie czterech
 // identycznych — i NIC GO NIE WALIDOWAŁO: co człowiek wpisał, lądowało w bazie znak w znak.

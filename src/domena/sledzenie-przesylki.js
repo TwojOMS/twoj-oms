@@ -4,7 +4,7 @@ import { OPISY_PRZEWOZNIKOW } from './przewoznicy.ts';
 // czuwacza przesylek. Kiedys wybor byl prosty (`kurierzy[p.kurier]`), a WzA nosilo
 // `bezSledzenia: true`, wiec takie paczki byly slepe.
 //
-// Sonda na zywym API zdarzen DPD pokazala: nasz kanal DPD_INFO odpowiada TAKZE
+// Nasz kanal DPD_INFO odpowiada TAKZE
 // dla listow kupionych przez Allegro („Wysylam z Allegro") — wystarczy pytac numerem
 // PODWYKONAWCY (`carrierWaybill` z `odpowiedz_surowa`), nie allegrowym `waybill`.
 // DPD pozostaje na tej sprawdzonej sciezce. Pozostale WzA pytamy przez API sledzenia
@@ -79,8 +79,8 @@ export function sledzeniePrzesylki(p, kurierzy = {}) {
 
   // KANAL ALLEGRO — paczka nadana POZA panelem (Allegro Punkt, Allegro One, ogon
   // `allegro_dpd` z dawnego sposobu nadawania). Wczesniej `kurier = 'allegro'` nie mial
-  // klienta i kazda taka paczka byla slepa na zawsze; sonda na zywym API pokazala,
-  // ze `GET /order/carriers/{carrierId}/tracking` oddaje ich pelna historie.
+  // klienta i kazda taka paczka bylaby slepa na zawsze; `GET /order/carriers/{carrierId}/tracking`
+  // oddaje ich pelna historie.
   //
   // ⚠️ ROZNICA WOBEC WzA: tam pare przewoznika wydlubujemy z `odpowiedz_surowa` przesylki,
   // ktora SAMI utworzylismy. Tutaj przesylki nie tworzylismy — `carrierId` przychodzi

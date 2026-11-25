@@ -8,7 +8,7 @@
 // POWSTALA, BO PRZYNALEZNOSC DO OKRESU BYLA JEDYNYM STANEM BEZ WYJSCIA (reguła: każdy stan ma wyjście).
 // Dawniej `zamowienia.okres_rozliczeniowy_id` bylo zapisywane WYLACZNIE w `INSERT`
 // przy zakladaniu zamowienia — literowka w NIP-ie znaczyla, ze zamowienie po cichu wypada
-// i z faktury miesiecznej, i z raportu, a jedynym ratunkiem byl SQL na produkcji.
+// i z faktury miesiecznej, i z raportu, a jedynym ratunkiem byl SQL na bazie.
 import { stanFakturyOkresu } from './okres-rozliczeniowy.js';
 import { idsDolaczonych } from './scalanie.js';
 

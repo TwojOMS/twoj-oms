@@ -27,7 +27,7 @@ describe('stawkaPozycji — stawka efektywna linii', () => {
     expect(stawkaPozycji({ zrodlo: 'reczna', vat: '0' }, '23')).toBe('0');
   });
 
-  it('pozycja ze sklepu/Allegro → domyślna, choć Allegro przysłało swoją (decyzja właściciela 21.10)', () => {
+  it('pozycja ze sklepu/Allegro → domyślna, choć Allegro przysłało swoją', () => {
     expect(stawkaPozycji({ zrodlo: 'sklep', vat: '8' }, '23')).toBe('23');
     expect(stawkaPozycji({ zrodlo: 'sklep', vat: null }, '5')).toBe('5');
   });

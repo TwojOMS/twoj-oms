@@ -33,7 +33,7 @@ describe('opisWymiarow — milimetry z bazy na centymetry na ekranie', () => {
   });
 });
 
-describe('wymiaryZTekstu — kształty zmierzone na prawdziwych sklepach', () => {
+describe('wymiaryZTekstu — kształty zapisu rozmiaru w sklepach', () => {
   it('atrybut Rozmiar ze sklepu B: spacje wokół x, jednostka na końcu', () => {
     expect(wymiaryZTekstu('70 x 100 cm')).toEqual({ szerokosc_mm: 700, wysokosc_mm: 1000 });
     expect(wymiaryZTekstu('45 x 65 cm')).toEqual({ szerokosc_mm: 450, wysokosc_mm: 650 });
@@ -271,7 +271,7 @@ describe('nazwaBezRozmiaru — spoiwo miedzy segmentami i brzegi nazwy', () => {
 // Poprzednia runda dolozyla nawiasy do klasy spoiwa i obcinala je BEZWARUNKOWO — a nawias
 // nie jest separatorem, tylko polowa pary. Skutkiem byly nazwy z niesparowanym znakiem
 // („Lampa wisząca Kopuła (zolta"), bo kod zjadal nawias, ktory nie mial z rozmiarem nic
-// wspolnego. Ksztalt „nazwa (kolor/material) + rozmiar" JEST w prawdziwych danych — wlasny
+// wspolnego. Ksztalt „nazwa (kolor/material) + rozmiar" WYSTEPUJE w danych sklepu — wlasny
 // test suity uzywa 'KLOSZ wys. 50cm (opal)', ksztaltu przepisanego ze sklepu. Ponizsze przypadki
 // opisuja obie strony osobno i obie role nawiasu: opakowanie rozmiaru i czesc nazwy.
 describe('nazwaBezRozmiaru — nawias jest PARA, nie separatorem', () => {

@@ -252,7 +252,7 @@ export function zapiszIdPrzesylkiKuriera(db, id, idPrzesylkiKuriera) {
  *      ale wyjatek przyniosl `shipmentId`, wiec wiemy, ze przesylka powstala.
  *
  * Status zostaje 'w_trakcie' CELOWO. To NIE jest 'blad': ten zwalnia miejsce w indeksie
- * czesciowym, a zwolnione miejsce przy InPoscie znaczy DRUGA prawdziwa paczke, bo ShipX
+ * czesciowym, a zwolnione miejsce przy InPoscie znaczy DRUGA paczke, bo ShipX
  * nie odsiewa duplikatow po referencji. To takze nie jest 'do_wyjasnienia':
  * tamten stan wymaga numeru listu (bez niego nie da sie go domknac) i mowi „zajrzyj do
  * panelu kuriera", a tutaj panel umie sprawe dokonczyc sam — jednym kliknieciem
@@ -449,7 +449,7 @@ export function odblokujPrzesylke(db, przesylkaId, { numerListu = null, opis } =
     }
     // ⚠️ NAJGROZNIEJSZA z tych odmow. Ta przesylka NA PEWNO istnieje u kuriera (mamy jej
     // identyfikator), a odblokowanie bez numeru listu przestawiloby wiersz na 'blad',
-    // zwolnilo indeks czesciowy i pozwolilo nadac DRUGA prawdziwa paczke — InPost nie
+    // zwolnilo indeks czesciowy i pozwolilo nadac DRUGA paczke — InPost nie
     // odsieje jej po referencji. Wyjscie jest tu inne i bezpieczne: „Sprawdz ponownie".
     if (stan === 'tworzona_u_kuriera') {
       throw bladOperatora(
@@ -535,7 +535,7 @@ export function domknijPrzesylke(db, przesylkaId) {
 // (`nadana_recznie` = 1). Przesylka nadana Z PANELU ma numer listu NAPRAWDE przydzielony
 // przez DPD — paczka fizycznie istnieje u kuriera. Skasowanie takiego wiersza zwolniloby
 // numer kolejny i otworzyloby droge do DRUGIEGO nadania pod TA SAMA referencja, czyli
-// DRUGIEJ prawdziwej paczki do tego samego zamowienia. Dlatego sprawdzenie flagi jest
+// DRUGIEJ paczki do tego samego zamowienia. Dlatego sprawdzenie flagi jest
 // PIERWSZE i BEZWARUNKOWE — zaden inny argument tej funkcji nie ma prawa go ominac.
 //
 // DELETE, nie zmiana statusu na 'blad': `status <> 'blad'` jest warunkiem tego samego

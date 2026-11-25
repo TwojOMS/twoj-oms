@@ -20,7 +20,7 @@ const KURIERZY = { dpd, inpost, allegro_wza: wza };
 
 const surowaWza = JSON.stringify({
   id: 'shp-1',
-  carrierTrackingData: { carrierId: 'DPD', carrierWaybill: '1049419215075U' },
+  carrierTrackingData: { carrierId: 'DPD', carrierWaybill: '1000000000103U' },
 });
 
 describe('sledzeniePrzesylki', () => {
@@ -33,10 +33,10 @@ describe('sledzeniePrzesylki', () => {
 
   it('WzA z carrierem DPD idzie do naszego klienta DPD numerem podwykonawcy', () => {
     const w = sledzeniePrzesylki(
-      { kurier: 'allegro_wza', numer_listu: 'AD0JPWG95J5151BTJ', odpowiedz_surowa: surowaWza },
+      { kurier: 'allegro_wza', numer_listu: 'AD0TESTPACZKA0004', odpowiedz_surowa: surowaWza },
       KURIERZY,
     );
-    expect(w).toEqual({ klient: dpd, numer: '1049419215075U', podwykonawca: 'DPD' });
+    expect(w).toEqual({ klient: dpd, numer: '1000000000103U', podwykonawca: 'DPD' });
   });
 
   it('One Box 1336 pyta Allegro numerem z packages.waybill, nie numerem podwykonawcy', () => {
@@ -214,7 +214,7 @@ describe('sledzeniePrzesylki', () => {
   });
 
   it('kurier bez sledzenia i kurier spoza mapy = null', () => {
-    expect(sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A005DUH6H5' }, KURIERZY)).toBe(null);
+    expect(sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A00TEST001' }, KURIERZY)).toBe(null);
     expect(sledzeniePrzesylki({ kurier: 'dpd', numer_listu: '123' }, {})).toBe(null);
     expect(sledzeniePrzesylki({ kurier: 'dpd', numer_listu: null }, KURIERZY)).toBe(null);
   });
@@ -269,12 +269,12 @@ describe('sledzeniePrzesylki — kanal Allegro', () => {
 
   it('pyta klienta Allegro, przekazujac carrierId jako kontekst', () => {
     const w = sledzeniePrzesylki(
-      { kurier: 'allegro', numer_listu: 'A005DUH6H5', carrier_allegro: 'ALLEGRO' },
+      { kurier: 'allegro', numer_listu: 'A00TEST001', carrier_allegro: 'ALLEGRO' },
       Z_ALLEGRO,
     );
     expect(w).toEqual({
       klient: allegro,
-      numer: 'A005DUH6H5',
+      numer: 'A00TEST001',
       podwykonawca: null,
       kontekst: { carrier: 'ALLEGRO' },
     });
@@ -286,11 +286,11 @@ describe('sledzeniePrzesylki — kanal Allegro', () => {
   // i zamilkloby po cichu przy pierwszej z innym. To ta sama rodzina bledu, co „polowa
   // pary" przy WzA wyzej.
   it('brak carrier_allegro to null — bez podstawiania stalej', () => {
-    expect(sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A005DUH6H5' }, Z_ALLEGRO)).toBe(null);
-    expect(sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A005DUH6H5', carrier_allegro: '' }, Z_ALLEGRO)).toBe(
+    expect(sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A00TEST001' }, Z_ALLEGRO)).toBe(null);
+    expect(sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A00TEST001', carrier_allegro: '' }, Z_ALLEGRO)).toBe(
       null,
     );
-    expect(sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A005DUH6H5', carrier_allegro: null }, Z_ALLEGRO)).toBe(
+    expect(sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A00TEST001', carrier_allegro: null }, Z_ALLEGRO)).toBe(
       null,
     );
   });
@@ -304,7 +304,7 @@ describe('sledzeniePrzesylki — kanal Allegro', () => {
   // nieodpytywana, zamiast wywalac karte na `undefined.statusPrzesylki`.
   it('brak klienta Allegro w mapie to null, nie awaria', () => {
     expect(
-      sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A005DUH6H5', carrier_allegro: 'ALLEGRO' }, KURIERZY),
+      sledzeniePrzesylki({ kurier: 'allegro', numer_listu: 'A00TEST001', carrier_allegro: 'ALLEGRO' }, KURIERZY),
     ).toBe(null);
   });
 });

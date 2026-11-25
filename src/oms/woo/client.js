@@ -244,8 +244,8 @@ export function createWooClient({
    * z zapasem doby, a wlasciwe odciecie robi sie po `dzien` (czas warszawski) — filtr jedzie
    * w GMT, wiec sam nie umie odciac po dobie warszawskiej.
    *
-   * ⚠️⚠️ `perPage = 100` I NIE ZMNIEJSZAĆ „ŻEBY BYŁO DELIKATNIEJ" — pomiar na produkcji mówi
-   * coś odwrotnego niż intuicja. Koszt zapytania jest w PRZEWAŻAJĄCEJ CZĘŚCI stały (rozruch
+   * ⚠️⚠️ `perPage = 100` I NIE ZMNIEJSZAĆ „ŻEBY BYŁO DELIKATNIEJ" — wbrew intuicji.
+   * Koszt zapytania jest w PRZEWAŻAJĄCEJ CZĘŚCI stały (rozruch
    * WordPressa + WooCommerce + autoryzacja), a nie proporcjonalny do liczby zamówień: strona
    * 100 zamówień kosztuje około dwa razy tyle co strona 10, a nie dziesięć razy. Zmniejszenie
    * strony do 10 mnoży liczbę rozruchów mniej więcej dziesięciokrotnie i wydłuża cały import

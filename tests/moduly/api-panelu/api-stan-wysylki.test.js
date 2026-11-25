@@ -17,7 +17,7 @@ const naglowki = {
 
 const cialo = {
   kartaId: 'karta-abc',
-  klient: { first_name: 'Jan', last_name: 'Kowalski', email: 'jan@example.com', phone: '500900008' },
+  klient: { first_name: 'Jan', last_name: 'Kowalski', email: 'jan@example.com', phone: '512345678' },
   dostawa: { first_name: 'Jan', last_name: 'Kowalski', address_1: 'Długa 45', postcode: '30-001', city: 'Kraków' },
   nip: null,
   chceFakture: false,

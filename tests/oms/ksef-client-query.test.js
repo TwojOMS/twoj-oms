@@ -231,8 +231,8 @@ describe('klient KSeF — pobranie XML dokumentu (archiwum)', () => {
     expect(e.dlaOperatora).toBe(true);
   });
 
-  // ⚠️⚠️ HTTP 429 TO PROSBA O PRZERWE, A NIE AWARIA ZRODLA. Zmierzone na produkcji:
-  // po 16 XML-ach pobranych w ~20 s KSeF odbijal kazde kolejne zadanie zdaniem „Przekroczono
+  // ⚠️⚠️ HTTP 429 TO PROSBA O PRZERWE, A NIE AWARIA ZRODLA. Po serii pobran KSeF
+  // odbija kolejne zadanie zdaniem „Przekroczono
   // limit 16 zadan na minute. Sprobuj ponownie po 54 sekundach", a trzy takie odmowy z rzedu
   // przerywaly archiwizacje jako „martwe zrodlo". Zeby wolajacy mogl POCZEKAC zamiast sie
   // poddac, blad musi niesc DWIE rzeczy: status i liczbe sekund. Bez nich `zCzekaniemNa429`
@@ -241,7 +241,7 @@ describe('klient KSeF — pobranie XML dokumentu (archiwum)', () => {
     const fetchImpl = async () => ({
       ok: false,
       status: 429,
-      // Atrapa BEZ naglowkow — dokladnie tak odpowiadal KSeF na produkcji.
+      // Atrapa BEZ naglowkow — dokladnie tak odpowiada KSeF.
       text: async () =>
         JSON.stringify({
           detail: 'Przekroczono limit 16 żądań na minutę. Spróbuj ponownie po 54 sekundach.',

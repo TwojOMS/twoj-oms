@@ -3,16 +3,14 @@ import { umiejetnosciZamowienia } from './moduly-kanalow.ts';
 // Usluga ShipX, na ktorej ma pojechac paczka do paczkomatu — czyli TARYFA, wedlug ktorej
 // InPost ja rozliczy.
 //
-// ⚠️⚠️ POWSTALO Z PRAWDZIWEJ POMYLKI, KTORA KOSZTOWALA PIENIADZE. Panel wysylal
-// `inpost_locker_standard` NA SZTYWNO, bo poczatkowo obslugiwal wylacznie paczkomaty ze
-// sklepu. Pierwsze nadanie paczkomatu z ALLEGRO poszlo wiec na taryfie standardowej zamiast
-// allegrowej i trzeba bylo je anulowac.
+// ⚠️⚠️ NIE WOLNO WYSYLAC `inpost_locker_standard` NA SZTYWNO: paczkomat z ALLEGRO
+// poszedlby na taryfie standardowej zamiast allegrowej.
 //
-// ⚠️ WARTOSCI SA ZMIERZONE NA ZYWYM KONCIE, NIE WZIETE Z DOKUMENTACJI. `GET /v1/organizations/{id}`
+// ⚠️ WARTOSCI POCHODZA Z ODPOWIEDZI API, NIE Z DOKUMENTACJI. `GET /v1/organizations/{id}`
 // oddaje pole `services`, a na nim leza SZESC pozycji, nie jedna:
 //   inpost_locker_standard, inpost_locker_standard_smart, inpost_locker_pass_thru,
 //   inpost_locker_allegro, inpost_locker_allegro_smart, inpost_letter_allegro
-// Wsrod prawdziwych przesylek konta w uzyciu byly OBIE allegrowe (`inpost_locker_allegro`
+// W uzyciu sa OBIE allegrowe (`inpost_locker_allegro`
 // i `inpost_locker_allegro_smart`) oraz `inpost_locker_standard`. Czyli „SMART" nie jest stala,
 // tylko zalezy od ZAMOWIENIA.
 //

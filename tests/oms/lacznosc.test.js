@@ -200,10 +200,8 @@ describe('sprawdzLacznosc', () => {
     expect(w).toMatchObject({ ok: false, warstwa: 'konfiguracja' });
   });
 
-  // ⚠️⚠️ PO KOLEI, NIE RÓWNOLEGLE. Pierwsza wersja sprawdzala wszystko naraz i na produkcji
-  // pokazala 4059 ms przy siedmiu roznych hostach CO DO MILISEKUNDY, podczas gdy pojedyncze
-  // wywolanie trwa ~300 ms — ekran raportowal wlasne zatkanie puli DNS jako czas odpowiedzi
-  // cudzej uslugi. Diagnostyka, ktora klamie o liczbach, jest gorsza niz jej brak.
+  // ⚠️⚠️ PO KOLEI, NIE RÓWNOLEGLE. Sprawdzanie wszystkiego naraz daje ten sam czas dla roznych hostow CO DO MILISEKUNDY —
+  // ekran raportowalby wlasne zatkanie puli DNS jako czas odpowiedzi cudzej uslugi. Diagnostyka, ktora klamie o liczbach, jest gorsza niz jej brak.
   it('sprawdzenia ida JEDNO PO DRUGIM, zeby czasy byly prawdziwe', async () => {
     let rownoczesne = 0;
     let szczyt = 0;

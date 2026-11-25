@@ -4,7 +4,7 @@
 // `oznaczZnikniete`. Oznaczyloby to CALY jego katalog jako znikniety ze sprzedazy —
 // czyli dokladnie ta szkode, przed ktora broni cala konstrukcja lustra.
 //
-// ⚠️ Zadne wywolanie w tym pliku nie dotyka prawdziwego sklepu ani Allegro: klienci sa
+// ⚠️ Zadne wywolanie w tym pliku nie wychodzi do sklepu ani Allegro: klienci sa
 // atrapami, a baza siedzi w pamieci.
 import { describe, it, expect, vi } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
@@ -89,7 +89,7 @@ describe('odswiezMagazyn — kształt lustra', () => {
   });
 
   // ⚠️ Rodzic produktu wariantowego NIE jest osobnym wierszem — jego SKU jest puste,
-  // a cena to zakres. Wiersz = wariant (zmierzone: PRO ma 58 takich produktow na 104).
+  // a cena to zakres. Wiersz = wariant.
   it('rodzic produktu wariantowego nie wchodzi do lustra', async () => {
     const db = openOmsDb(':memory:');
     const sklepy = {
@@ -113,8 +113,8 @@ describe('odswiezMagazyn — kształt lustra', () => {
   });
 
   // ⚠️ PARA DO TESTU WYZEJ: pobieranie wariantow ma MILCZEC przy produktach prostych.
-  // Bez tego „pobierz warianty kazdego produktu" przechodziloby na zielono, a na produkcji
-  // dokladaloby 668 zadan HTTP po nic — i wywracaloby odczyt na pierwszym sklepie,
+  // Bez tego „pobierz warianty kazdego produktu" przechodziloby na zielono, a w dzialaniu
+  // dokladaloby wiele zadan HTTP po nic — i wywracaloby odczyt na pierwszym sklepie,
   // ktory na `/products/{id}/variations` produktu prostego oddaje blad.
   it('warianty pobierane WYŁĄCZNIE dla produktów wariantowych', async () => {
     const db = openOmsDb(':memory:');
@@ -331,7 +331,7 @@ describe('odswiezMagazyn — kształt lustra', () => {
   });
 
   // Kolumna `nazwa` jest NOT NULL, a bez niej wiersza nie da sie z niczym powiazac
-  // recznie. Bez tego straznika brak nazwy wychodzi dopiero na bazie, w polowie 668 produktow.
+  // recznie. Bez tego straznika brak nazwy wychodzi dopiero na bazie, w polowie setek produktow.
   it('produkt bez nazwy wywala kanał z komunikatem, który go nazywa', async () => {
     const db = openOmsDb(':memory:');
     const sklepy = { pro: sklepAtrapa([{ id: 900, type: 'simple', price: '10' }]) };
@@ -416,7 +416,7 @@ describe('odswiezMagazyn — rozmiar', () => {
   it('wariant BEZ atrybutu rozmiaru nie pożycza nazwy rodzica — zostaje pusty', async () => {
     const db = openOmsDb(':memory:');
     const sklepy = {
-      pro: sklepAtrapa([{ id: 944, type: 'variable', name: 'Kolekcja Las 70x100 cm' }], {
+      pro: sklepAtrapa([{ id: 944, type: 'variable', name: 'Kolekcja Ogród 70x100 cm' }], {
         944: [
           { id: 1, sku: 'A', price: '79' },
           { id: 2, sku: 'B', price: '99', attributes: [{ name: 'Motyw', option: 'Sowa' }] },
@@ -675,7 +675,7 @@ describe('odswiezMagazyn — kanały Allegro', () => {
 
   // ⚠️⚠️ KAZDY KLIENT WOLANY DOKLADNIE RAZ. Druga instancja klienta na ten sam kanal to druga
   // para tokenow i DWA niezalezne odswiezenia tego samego, JEDNORAZOWEGO refresh tokenu —
-  // spalenie go rozwala pollera zamowien i nadawanie paczek, oba na produkcji.
+  // spalenie go rozwala pollera zamowien i nadawanie paczek.
   it('każdy klient Allegro wołany dokładnie raz, żaden kanał nie czyta cudzego katalogu', async () => {
     const db = openOmsDb(':memory:');
     const a = allegroAtrapa([oferta('1')]);
@@ -976,7 +976,7 @@ describe('odswiezMagazyn — awaria kanału', () => {
     });
     const sklep = {
       pobierzWszystkieProdukty: async () => {
-        throw new Error('Odczyt produktów urwał się: sklep zapowiedział 668 pozycji, a zebraliśmy 640.');
+        throw new Error('Odczyt produktów urwał się: sklep zapowiedział 650 pozycji, a zebraliśmy 640.');
       },
     };
     const w = await odswiezMagazyn({
@@ -987,7 +987,7 @@ describe('odswiezMagazyn — awaria kanału', () => {
       allegro: null,
       teraz: teraz('2026-08-07T10:00:00Z'),
     });
-    expect(kanal(w, 'swietlik').blad).toMatch(/668/);
+    expect(kanal(w, 'swietlik').blad).toMatch(/650/);
     expect(db.prepare('SELECT COUNT(*) c FROM produkty_sklepowe WHERE zniknal_at IS NOT NULL').get().c).toBe(0);
     expect(db.prepare("SELECT COUNT(*) c FROM produkty_sklepowe WHERE odczytane_at LIKE '2026-08-06%'").get().c).toBe(
       2,
@@ -1082,7 +1082,7 @@ describe('odswiezMagazyn — zniknięcia', () => {
 
   // ⚠️ `oznaczZnikniete` MUSI stac PO wszystkich zapisach kanalu. Przeniesione PRZED nie
   // zmienia stanu koncowego (upsert czysci `zniknal_at`), ale LICZNIK zaczyna mowic
-  // „zniknelo 668 produktow" przy sklepie, w ktorym nie zniknelo nic — a to jedyny sygnal,
+  // „zniknely setki produktow" przy sklepie, w ktorym nie zniknelo nic — a to jedyny sygnal,
   // po ktorym czlowiek zauwaza, ze sklep sie sypie.
   it('licznik zniknięć liczy WYŁĄCZNIE to, czego w tym przebiegu nie było', async () => {
     const db = openOmsDb(':memory:');
@@ -1399,8 +1399,8 @@ describe('odswiezMagazyn — postęp', () => {
 // ============================================================================
 
 describe('odswiezMagazyn — pusty odczyt przy żywym lustrze', () => {
-  // Zmierzone na prawdziwej bazie: 668 produktow w lustrze, klient oddaje `[]`, wynik
-  // `{ zapisane: 0, znikniete: 668, blad: null }` — czyli przebieg MELDUJE SUKCES, a magazyn
+  // Setki produktow w lustrze, klient oddaje `[]`, wynik
+  // `{ zapisane: 0, znikniete: <wszystkie>, blad: null }` — czyli przebieg MELDUJE SUKCES, a magazyn
   // pokazuje pusty kanal. Sklep odmawia KODEM 200 (konflikt wtyczki, tryb konserwacji,
   // nieudany import masowy), wiec klient nie ma czego zglosic: tablica jest tablica,
   // a kontrola kompletnosci przy `totalCount = 0` jest swiadomie pomijana.
@@ -1504,7 +1504,7 @@ describe('odswiezMagazyn — pusty odczyt przy żywym lustrze', () => {
   });
 
   // ⚠️ Hamulec liczy WYLACZNIE swoj kanal. Bez warunku `kanal = ?` pusty odczyt na PRO byłby
-  // blokowany przez 668 zywych wierszy sklepu A — czyli kanal, ktory naprawde nic nie ma,
+  // blokowany przez setki zywych wierszy sklepu A — czyli kanal, ktory naprawde nic nie ma,
   // nie dalby sie odczytac NIGDY.
   it('hamulec patrzy tylko na własny kanał', async () => {
     const db = openOmsDb(':memory:');
@@ -1718,8 +1718,8 @@ describe('odswiezMagazyn — atrybuty wariantu', () => {
   it('zapisuje osie podzialu wariantu z odpowiedzi sklepu', async () => {
     const db = openOmsDb(':memory:');
     const sklepy = {
-      swietlik: sklepAtrapa([{ id: 7179, type: 'variable', name: 'Kolekcja Las' }], {
-        7179: [
+      swietlik: sklepAtrapa([{ id: 71103, type: 'variable', name: 'Kolekcja Ogród' }], {
+        71103: [
           {
             id: 7180,
             price: '79',
@@ -1746,14 +1746,14 @@ describe('odswiezMagazyn — atrybuty wariantu', () => {
   });
 
   // ⚠️ PARA: wariant, ktoremu sklep nie dal ZADNEGO atrybutu, ma dostac PUSTA TABLICE, a nie
-  // NULL. To sa `Koła duże` i `X` — a roznica jest cala trescia ekranu „pominiete": '[]' znaczy
+  // NULL. To sa `Pierścienie duże` i `X` — a roznica jest cala trescia ekranu „pominiete": '[]' znaczy
   // „popraw sklep", NULL znaczy „panel jeszcze nie czytal". Zapisanie tu NULL-a zostawiloby te
   // 6 wierszy na zawsze w stanie „kliknij Odczytaj katalogi", mimo ze wlasnie to zrobiono.
   it('wariant bez atrybutow dostaje PUSTA TABLICE, nie NULL', async () => {
     const db = openOmsDb(':memory:');
     const sklepy = {
-      swietlik: sklepAtrapa([{ id: 26953, type: 'variable', name: 'Koła duże' }], {
-        26953: [{ id: 26954, price: '79', attributes: [] }],
+      swietlik: sklepAtrapa([{ id: 71101, type: 'variable', name: 'Pierścienie duże' }], {
+        71101: [{ id: 71111, price: '79', attributes: [] }],
       }),
     };
 
@@ -1771,7 +1771,7 @@ describe('odswiezMagazyn — atrybuty wariantu', () => {
 
   // ⚠️ PARA MILCZENIA: produkt PROSTY ma w Woo wlasne `attributes`, ale to nie sa osie podzialu
   // — nie ma czego dzielic. Zapisanie ich tutaj kazaloby `kartaZProduktu` dopisac wartosc
-  // atrybutu do nazwy kazdego z ~588 prostych produktow sklepu A.
+  // atrybutu do nazwy kazdego z setek prostych produktow sklepu A.
   it('produkt prosty NIE dostaje atrybutow wariantu', async () => {
     const db = openOmsDb(':memory:');
     const sklepy = {

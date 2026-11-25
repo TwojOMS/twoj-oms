@@ -47,13 +47,11 @@ describe('ocenZdrowie — blad pollera typu „awaria" (siec, sklep, timeout)', 
     expect(w.alarmy).toEqual([]);
   });
 
-  it('EKRAN TEZ MILCZY PRZY PIERWSZEJ WPADCE — decyzja wlasciciela 10.09.2026', () => {
-    // ⚠️ DO 09.09.2026 STALO TU `zdrowy: false`, z uzasadnieniem „czknieccie ma byc widoczne
-    // NA EKRANIE i milczec na TELEFONIE". Doba pozniej wlasciciel zobaczyl, ile to warte:
-    // strona glowna pokazala „Poller allegro_polcien2 nie działa: The operation was
-    // aborted due to timeout", Ustawienia → Łączność odpowiedzialy „wszystko ok" (bo dwie
-    // minuty wczesniej nastepny przebieg zgasil blad), a jedynym skutkiem bylo szukanie
-    // awarii, ktorej juz nie bylo.
+  it('EKRAN TEZ MILCZY PRZY PIERWSZEJ WPADCE', () => {
+    // ⚠️ Pierwsze czknieccie pollera nie moze byc widoczne na ekranie: strona glowna
+    // pokazalaby „Poller nie działa: The operation was aborted due to timeout", Ustawienia →
+    // Łączność odpowiedzialyby „wszystko ok" (bo nastepny przebieg zgasil blad), a jedynym
+    // skutkiem byloby szukanie awarii, ktorej juz nie ma.
     const w = zdrowie({
       sklep: 'pro',
       ostatni_przebieg_at: iso(19),

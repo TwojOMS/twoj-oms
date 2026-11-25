@@ -2,7 +2,7 @@
 //
 // ⚠️ Automat ma wysłać DOKŁADNIE to, co przycisk po „zaznacz wszystkie” na ekranie Faktur, i nic więcej. Dlatego
 // test składa PRAWDZIWE `createFakturyWidok` i `createWysylkaKsef` (barierę `coWolnoWyslac`, rezerwację w bazie,
-// ślad w logu zamówienia) na fałszywym inFakcie i prawdziwej bazie. Czas wstrzykiwany, sieci brak.
+// ślad w logu zamówienia) na fałszywym inFakcie i bazie w pamięci. Czas wstrzykiwany, sieci brak.
 import { describe, it, expect } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';

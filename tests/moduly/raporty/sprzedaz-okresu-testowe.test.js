@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { czyTestowe } from '../../pomoc/testowe-reguly-raportow.js';
 
 describe('czyTestowe — adresy własne', () => {
-  it('wyklucza zamówienia właściciela', () => {
+  it('wyklucza zamówienia własne operatora', () => {
     expect(czyTestowe('anna.wzorcowa@example.test', 'Anna Wzorcowa')).toBe(true);
   });
 
-  // Zgłoszone przez właściciela 13.09.2026 jako jego testy — 3 zamówienia w bazie produkcyjnej
-  // (28196, 1297, R/2026/016) liczyły się do raportów.
-  it('wyklucza zamówienia Agi', () => {
+  // Zgłoszone przez właściciela jako jego testy — kilka zamówień testowych w bazie produkcyjnej
+  // liczyło się do raportów.
+  it('wyklucza zamówienia operatora testowego', () => {
     expect(czyTestowe('jan.wzorcowy@example.test', 'Jan Wzorcowy')).toBe(true);
   });
 

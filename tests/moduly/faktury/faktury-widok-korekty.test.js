@@ -6,7 +6,7 @@
 //   3. wiersz VAT z tej samej listy o tym numerze, z `ksef_number`.
 // Brak wszystkich → pole puste (nie wiemy = nie wysyłamy). Wiersz z własnym polem (TwojeFaktury) — nietknięty.
 // Korekta z `zwroty.korekta_uuid` jest powiązana z zamówieniem, więc ślad wysyłki trafia do jego logu.
-// Prawdziwa baza (:memory:), program w procesie, bez sieci. Dane zmyślone.
+// Baza w pamięci (:memory:), program w procesie, bez sieci.
 import { describe, it, expect } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';

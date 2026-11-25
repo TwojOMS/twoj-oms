@@ -4,11 +4,10 @@ import { propozycje, propozycjeOfert } from '../../src/domena/dopasowanie-ofert.
 // DOPASOWANIE OFERT ALLEGRO DO KART — miara, od ktorej zalezy, czy ekran powiazan
 // oszczedza prace, czy ja produkuje.
 //
-// ⚠️⚠️ TA SUITA JEST SWIADECTWEM POMIARU NA PRAWDZIWYCH DANYCH (428 roznych nazw ofert,
-// 767 produktow sklepowych). Kazdy z opisow nizej odtwarza parę, ktora przy
-// GORSZEJ mierze ladowala w koszu „bez propozycji" albo trafiala w cudza karte. Nazwy sa
-// zmyslone, ale ich KSZTALT (liczba slow, slowa wspolne, ogonki, wielkie litery) odtwarza
-// pary z produkcji — to on tlumaczy, DLACZEGO miara wyglada tak, a nie inaczej.
+// ⚠️⚠️ Kazdy z opisow nizej odtwarza parę, ktora przy
+// GORSZEJ mierze ladowala w koszu „bez propozycji" albo trafiala w cudza karte.
+// KSZTALT nazw (liczba slow, slowa wspolne, ogonki, wielkie litery) tlumaczy,
+// DLACZEGO miara wyglada tak, a nie inaczej.
 //
 // Cztery rozstrzygniecia, kazde z wlasnym opisem:
 //   (1) obie strony maja doklejone smieci INNEGO rodzaju (Allegro — dopisek sprzedazowy,
@@ -40,7 +39,7 @@ const nazwy = (lista) => lista.map((p) => p.karta.nazwa);
 describe('propozycje — miara SYMETRYCZNA (F1 z obu pokryc)', () => {
   // ⚠️⚠️ TEN OPIS ZABIJA OBIE MIARY JEDNOSTRONNE NARAZ i dlatego stoi pierwszy.
   //
-  // Para z produkcji: oferta „Lampa stołowa nocna…" ma trafic w karte
+  // Para: oferta „Lampa stołowa nocna…" ma trafic w karte
   // „Lampa stołowa - 64cm". Trzej kandydaci sa dobrani tak, zeby kazda miara jednostronna
   // ustawila ich INACZEJ niz F1:
   //
@@ -256,7 +255,7 @@ describe('propozycje — ile kandydatow i kiedy zadnego', () => {
   });
 
   // ⚠️⚠️ TO JEDYNE ODRZUCENIE, JAKIE TU JEST — I NIE JEST PROGIEM JAKOSCI. Zmierzone:
-  // przy najlepszej mierze tylko 10% ofert osiaga „pewne", a w kubelku 0,50–0,67 siedza
+  // przy najlepszej mierze tylko mala czesc ofert osiaga „pewne", a w kubelku 0,50–0,67 siedza
   // trafienia POPRAWNE. Prog na ocenie chowalby wiec prace, ktora trzeba wykonac.
   // Odrzucamy WYLACZNIE zero wspolnych slow: tam nie ma czego rankowac, a trzy przypadkowe
   // karty pod oferta to zaproszenie do klikniecia w cudza karte.
@@ -295,7 +294,7 @@ describe('propozycje — miara jest SYMETRYCZNA takze przy rozmiarze', () => {
   // ⚠️⚠️ TO JEST TEST, KTORY WYMUSIL POPRAWKE W `zRozmiarem`. Wymiary jednej strony stoja
   // w KOLUMNACH (karta), drugiej w NAZWIE (oferta) — i przed poprawka funkcja szukala ich
   // po STRONIE, a nie po tym, gdzie sa. Zamiana stron gubila wiec rozstrzygajacy rozmiar:
-  // ekran powiazan liczyl 63%, a karta tej samej pary 50%.
+  // ekran powiazan i karta tej samej pary pokazywaly rozne procenty.
   it('ta sama para daje TE SAMA ocene niezaleznie od tego, ktora strone pytamy', () => {
     const w = karta(1, 'Kopuła', 700, 1000);
     const o = oferta('KOPUŁA mosiężna duża 70x100cm');

@@ -1,5 +1,5 @@
 // PRZ-119.11a — profil próby Fakturowni w prywatnej piaskownicy (wzór: Allegro Sandbox).
-// Prawdziwe konto próbne Fakturowni włącza WYŁĄCZNIE plik profilu w prywatnym katalogu konfiguracji kontenera
+// Zewnętrzne konto próbne Fakturowni włącza WYŁĄCZNIE plik profilu w prywatnym katalogu konfiguracji kontenera
 // (`{"srodowisko":"proba","domena":"…"}`, bez tokenu). Token w bazie bez pliku = dalej atrapa.
 // Transport przepuszcza tylko `https://<domena z pliku>.fakturownia.pl`, bez przekierowań i ponowień,
 // i nigdy nie niesie wysyłki do KSeF (`send_to_ksef`, `gov_save_and_send`). Osłona nie zastępuje zapory VM.

@@ -54,13 +54,11 @@ export function createPollerWiadomosci({
         // ⚠️ CALA korespondencja do lustra, nie sama ostatnia linijka — karta watku ma ja
         // pokazac bez dzwonienia do Allegro. Te wiadomosci i tak juz mamy w rece.
         zapiszWiadomosci(db, nazwa, t.id, wiadomosci);
-        // ⚠️⚠️ NAJNOWSZA PO DACIE, NIGDY PO POZYCJI W TABLICY. Wczesniej stalo tu
-        // `wiadomosci[wiadomosci.length - 1]` z komentarzem „Allegro oddaje watek
-        // chronologicznie" — ZALOZENIE, ktorego nikt nie zmierzyl. Pomiar na zywym koncie:
-        // `GET /messaging/messages` oddaje OD NAJNOWSZEJ, wiec brany byl najstarszy wpis,
-        // prawie zawsze pytanie kupujacego. Wszystkie watki swiecily sie jako
-        // czekajace i nie zgaslyby nigdy, a czuwacz formulki wysyla DOKLADNIE do takich
-        // watkow. Szczegoly i cena tej pomylki: domena/najnowsza-wiadomosc.js.
+        // ⚠️⚠️ NAJNOWSZA PO DACIE, NIGDY PO POZYCJI W TABLICY. `GET /messaging/messages`
+        // oddaje OD NAJNOWSZEJ, wiec ostatni element tablicy to najstarszy wpis, prawie zawsze
+        // pytanie kupujacego. Wszystkie watki swiecilyby sie jako czekajace i nie zgasly
+        // nigdy, a czuwacz formulki wysyla DOKLADNIE do takich watkow.
+        // Szczegoly: domena/najnowsza-wiadomosc.js.
         const ostatnia = najnowszaWiadomosc(wiadomosci);
 
         zapiszWatek(db, {

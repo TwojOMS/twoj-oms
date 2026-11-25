@@ -1,6 +1,6 @@
 // Aktualizator V0 instalacji klienta (deploy/klient/aktualizuj.sh). Testy całych sekwencji
 // deploy → accept | recover i ich SKUTKÓW: wskaźnik wydania, blokada, obrazy kontenerów (atrapa dockera
-// ze stanem), prawdziwa baza SQLite i kopia operacji robiona prawdziwym kopia.mjs.
+// ze stanem), baza SQLite (nie atrapa) i kopia operacji robiona przez kopia.mjs.
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

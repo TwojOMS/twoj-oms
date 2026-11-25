@@ -185,11 +185,11 @@ describe('hamulec na zgadywanie hasła', () => {
   });
 });
 
-// ⚠️⚠️ N1 (druga fala 2026-09-12): DWIE osobne usterki na tej samej scieżce. (1) kazde
+// ⚠️⚠️ N1: DWIE osobne usterki na tej samej scieżce. (1) kazde
 // zadanie w trakcie trwajacej kary pisalo wlasny wiersz „zablokowane" do dziennika — bez
-// scryptu, ktory by je spowolnil, wiec pukanie 2 s dawalo (zmierzone na zywym serwerze)
-// 291 wierszy. (2) `login` szedl do dziennika bez zadnego ograniczenia dlugosci — 291 zadan
-// ze 100 kB loginem dalo 29,1 MB w samej tej kolumnie.
+// scryptu, ktory by je spowolnil, wiec pukanie przez 2 s dawalo
+// setki wierszy. (2) `login` szedl do dziennika bez zadnego ograniczenia dlugosci — wiele zadan
+// z duzym loginem rozdymalo te kolumne.
 describe('N1 — dziennik przy zapalonej karze nie puchnie bez ograniczenia', () => {
   const zlaProba = (uzytkownik = 'adam') =>
     app.inject({

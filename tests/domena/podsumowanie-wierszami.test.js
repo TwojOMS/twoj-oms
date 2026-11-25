@@ -3,8 +3,8 @@ import { podsumowanieWierszami } from '../../src/domena/podsumowanie-wierszami.j
 import { podsumowanieVat } from '../../src/domena/podsumowanie-vat.js';
 
 // Podsumowanie netto / VAT / brutto pod pozycjami MA DAĆ TE SAME LICZBY CO FAKTURA.
-// Zmierzone 21.10.2026 na 400 fakturach inFaktu (968 linii): netto linii = round(brutto × 100 / (100 + stawka)),
-// netto dokumentu = suma netto linii (270/270 faktur wielopozycyjnych), VAT = brutto − netto.
+// Reguła inFaktu: netto linii = round(brutto × 100 / (100 + stawka)),
+// netto dokumentu = suma netto linii (na wszystkich fakturach wielopozycyjnych), VAT = brutto − netto.
 describe('podsumowanieWierszami', () => {
   it('liczy netto WIERSZAMI, nie od sumy stawki: 2 × 0,50 zł przy 23% → 0,82 netto, 0,18 VAT', () => {
     const linie = [

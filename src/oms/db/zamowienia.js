@@ -398,7 +398,7 @@ export function zapiszPozycjeReczna(
 
 // WYJSCIE ze stanu, w ktory panel sam pozwala wejsc (reguła: każdy stan ma wyjście): omylkowo dopisana
 // pozycja podnosi kwote oczekiwana od klienta i kaze panelowi pokazywac niedoplate, ktorej
-// nie ma. Bez tej drogi jedynym wyjsciem bylby SQL na produkcji.
+// nie ma. Bez tej drogi jedynym wyjsciem bylby SQL na bazie.
 //
 // ⚠️ Pozycji ZE SKLEPU usunac sie nie da i to nie jest niedorobka — dokladnie ta sama zasada,
 // co przy wplatach: nalezy do sklepu, a poller wstawilby ja z powrotem przy najblizszym
@@ -1287,13 +1287,12 @@ export function zamowieniaPoNip(db, nip) {
 //
 // ⚠️ CHODZI PRZY KAZDYM STARCIE KONTENERA (bootstrap, obok wyczyscBladStatusuBezSledzenia),
 // wiec jest SAMOWYGASAJACY: predykat `NOT LIKE '%Z'` przestaje trafiac w wiersz w chwili,
-// w ktorej go naprawi — po jednym przebiegu na produkcji nie zostaje nic do roboty
+// w ktorej go naprawi — po jednym przebiegu nie zostaje nic do roboty
 // (migracja bez granicy chodzi przy KAZDYM starcie, wiec musi sama przestac trafiac).
 //
 // ⚠️ ZRODLEM JEST `surowe_json.date_created_gmt` / `date_paid_gmt` — PRAWDA SKLEPU, nie
-// arytmetyka stref (ten projekt przejechal sie na czasie Warszawy dwa razy). Zmierzone
-// na produkcji przed napisaniem tej funkcji: wszystkie nagie wiersze maja GMT w surowym
-// JSON-ie. Wiersz bez GMT zostaje NIETKNIETY i policzony w `pominiete` — zgadnieta strefa
+// arytmetyka stref (ten projekt przejechal sie na czasie Warszawy dwa razy). Nagie wiersze
+// maja GMT w surowym JSON-ie. Wiersz bez GMT zostaje NIETKNIETY i policzony w `pominiete` — zgadnieta strefa
 // tworzylaby date, ktorej nikt nigdy nie widzial.
 // ⚠️ WYLACZNIE SKLEPY WOO (lista z konfiguracji, jak `bezSledzenia` przy statusie kuriera).
 // Poza nimi nagi znacznik bywa DECYZJA, nie skaza: wsteczna wplata reczna dostaje „gola

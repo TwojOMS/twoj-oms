@@ -5,8 +5,8 @@ import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { ustawGranice } from '../../../src/oms/db/granice.js';
 import { KANALY, envRaportowHistorycznyFixture } from '../../pomoc/przykladowe-dane-raportow.js';
 
-// Produkcyjna kompozycja raportów: domyślna lista modułów bootstrapu,
-// prawdziwa baza z migracji i jawnie fikcyjne dane.
+// Kompozycja raportów jak w bootstrapie: domyślna lista modułów
+// i baza z migracji.
 const env = {
   ...envRaportowHistorycznyFixture,
   OMS_USER: 'operator027',

@@ -60,9 +60,9 @@ describe('pobierzWszystkieProdukty', () => {
     expect(strony).toEqual(['1', '2', '3']);
   });
 
-  // ⚠️ Bez status=publish REST v3 oddaje `any`. Zmierzone: sklep A ma 890
-  // produktow, z czego 222 to SZKICE — w duzej czesci produkty techniczne przeniesione na PRO
-  // i zostawione na B2C jako nieopublikowane. Magazyn zalozylby ~222 karty-duchy.
+  // ⚠️ Bez status=publish REST v3 oddaje `any`. Zmierzone: sklep A ma
+  // wsrod produktow sporo SZKICOW — w duzej czesci produkty techniczne przeniesione na PRO
+  // i zostawione na B2C jako nieopublikowane. Magazyn zalozylby setki kart-duchow.
   // KAZDE zadanie, nie tylko pierwsze. Klient filtrujacy tylko strone 1 sciagnalby
   // szkice na stronach 2-7 i zameldowal sukces — nikt by tego nie zauwazyl az do
   // generatora SKU. 7 stron to zmierzony rozmiar sklepu A.
@@ -121,7 +121,7 @@ describe('pobierzWszystkieProdukty', () => {
     expect(err.message).toContain('9999');
   });
 
-  // Granica ma chronic przed absurdem, a nie ucinac prawdziwy sklep: 7 stron sklepu A
+  // Granica ma chronic przed absurdem, a nie ucinac duzy sklep: 7 stron
   // ma przejsc w calosci.
   it('sklep o rozsądnej liczbie stron przechodzi w całości', async () => {
     const fetchImpl = vi
@@ -210,24 +210,24 @@ describe('pobierzWarianty', () => {
 
 // ⚠️ Gdy proxy zje naglowki X-WP-* albo sklep odda je tylko na pierwszej stronie, `stron`
 // spada do 1 i odczyt konczy sie na 100 produktach MELDUJAC SUKCES. Zadanie 7 oznaczyloby
-// wtedy ~568 pozycji jako zniknal_at (Global Constraint zabrania kasowania), a uciety
+// wtedy setki pozycji jako zniknal_at (Global Constraint zabrania kasowania), a uciety
 // odczyt jest nieodrozninalny od "sklep stracil polowe katalogu".
 describe('kontrola kompletności odczytu (X-WP-Total)', () => {
   it('zebranie mniej pozycji, niż zapowiedział sklep, to błąd', async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValue(odp([{ id: 1 }, { id: 2 }], { 'x-wp-totalpages': '1', 'x-wp-total': '668' }));
-    await expect(klient(fetchImpl).pobierzWszystkieProdukty()).rejects.toThrow(/668/);
+      .mockResolvedValue(odp([{ id: 1 }, { id: 2 }], { 'x-wp-totalpages': '1', 'x-wp-total': '650' }));
+    await expect(klient(fetchImpl).pobierzWszystkieProdukty()).rejects.toThrow(/650/);
   });
 
   it('komunikat podaje obie liczby: ile zapowiedziano i ile zebrano', async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValue(odp([{ id: 1 }, { id: 2 }], { 'x-wp-totalpages': '1', 'x-wp-total': '668' }));
+      .mockResolvedValue(odp([{ id: 1 }, { id: 2 }], { 'x-wp-totalpages': '1', 'x-wp-total': '650' }));
     const err = await klient(fetchImpl)
       .pobierzWszystkieProdukty()
       .catch((e) => e);
-    expect(err.message).toContain('668');
+    expect(err.message).toContain('650');
     expect(err.message).toContain('2');
   });
 
@@ -249,19 +249,19 @@ describe('kontrola kompletności odczytu (X-WP-Total)', () => {
 
   // ⚠️ NAJWAZNIEJSZY test tej kontroli: jedyny, w ktorym ma ona PRZEJSC przy wielu stronach.
   // Bez niego straznik przeniesiony do wnetrza petli (a nie usuniety!) przechodzil cala suite
-  // na zielono, a na prawdziwym sklepie wywalal sie po stronie 1 — bo wtedy zebrane 100 zawsze
-  // jest mniejsze od zapowiedzianych 668. Magazyn nie wczytalby ANI JEDNEGO produktu.
-  // 6 x 100 + 68 = 668 to zmierzony rozmiar sklepu A (7 stron).
-  it('siedem stron zapowiedzianych jako 668 pozycji przechodzi w całości', async () => {
-    const naStronie = (nr) => (nr === 7 ? 68 : 100);
+  // na zielono, a przy wielu stronach wywalal sie po stronie 1 — bo wtedy zebrane 100 zawsze
+  // jest mniejsze od zapowiedzianych. Magazyn nie wczytalby ANI JEDNEGO produktu.
+  // Dane testu: 6 pelnych stron i niepelna siodma.
+  it('siedem stron zapowiedzianych w komplecie pozycji przechodzi w całości', async () => {
+    const naStronie = (nr) => (nr === 7 ? 50 : 100);
     const fetchImpl = sklepNaStron(
       7,
       (nr) => Array.from({ length: naStronie(nr) }, (_, i) => ({ id: (nr - 1) * 100 + i + 1 })),
-      { 'x-wp-total': '668' },
+      { 'x-wp-total': '650' },
     );
     const wszystkie = await klient(fetchImpl).pobierzWszystkieProdukty();
-    expect(wszystkie).toHaveLength(668);
-    expect(wszystkie.at(-1).id).toBe(668);
+    expect(wszystkie).toHaveLength(650);
+    expect(wszystkie.at(-1).id).toBe(650);
     expect(fetchImpl).toHaveBeenCalledTimes(7);
   });
 

@@ -2,8 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { coWolnoWyslac, czyKonsumencka } from '../../src/domena/wysylka-ksef.js';
 
-// ⚠️ NIP NABYWCY JEST W FIKSTURZE BAZOWEJ, bo tak wygląda 168 ze 169 faktur zmierzonych na
-// żywym koncie (VI–VIII.2026) — i bo od 28.08.2026 dokument BEZ NIP-u jest konsumencki, więc
+// ⚠️ NIP NABYWCY JEST W FIKSTURZE BAZOWEJ, bo tak wygląda prawie każda faktura na
+// żywym koncie — i bo dokument BEZ NIP-u jest konsumencki, więc
 // bariera go nie przepuszcza. Fikstura bez tego pola testowałaby ścieżkę odmowy przy każdym
 // teście, który sprawdza coś zupełnie innego.
 const dok = (n) => ({
@@ -202,18 +202,18 @@ describe('co wolno wysłać do KSeF', () => {
   });
 });
 
-// ⚠️⚠️ FAKTURA KONSUMENCKA (NABYWCA BEZ NIP-u). Do 28.08.2026 bariera nie pytała o NIP
-// NIGDZIE — ani ona, ani widok, ani trasa. Pomiar na żywym koncie (VI–VIII.2026): 169 faktur,
-// 168 z NIP-em i wszystkie 168 w KSeF, DOKŁADNIE JEDNA bez NIP-u (`30/06/2026`) i jej w KSeF
-// nie ma. Ta jedna miała pole wyboru i była JEDYNĄ czerwcową bez numeru KSeF, więc „zaznacz
-// wszystkie" w czerwcu zaznaczyłoby wyłącznie ją i wysłało — a wysyłki do KSeF nie da się
+// ⚠️⚠️ FAKTURA KONSUMENCKA (NABYWCA BEZ NIP-u). Bariera kiedyś nie pytała o NIP
+// NIGDZIE — ani ona, ani widok, ani trasa. Faktury z NIP-em są w KSeF, a ta
+// bez NIP-u jest wyjątkiem i jej w KSeF nie ma. Taka faktura miała pole wyboru i bywała
+// JEDYNĄ w miesiącu bez numeru KSeF, więc „zaznacz
+// wszystkie" zaznaczyłoby wyłącznie ją i wysłało — a wysyłki do KSeF nie da się
 // cofnąć. Przepis (Ministerstwo Finansów): faktury B2C w KSeF są DOBROWOLNE.
 // Reguła produktu: blokada twarda, dokładnie jak przy korektach.
 describe('faktura konsumencka (nabywca bez NIP-u) nie jedzie do KSeF', () => {
   const bezNipu = (nadpisz = {}) => ({ ...dok(30), number: '30/06/2026', ...nadpisz });
 
-  // ⚠️ NAJPIERW ŚCIEŻKA, KTÓREJ NIE WOLNO ZEPSUĆ: 168 ze 169 zmierzonych faktur ma NIP
-  // i wszystkie mają jechać dalej tak, jak jechały.
+  // ⚠️ NAJPIERW ŚCIEŻKA, KTÓREJ NIE WOLNO ZEPSUĆ: prawie wszystkie faktury mają NIP
+  // i mają jechać dalej tak, jak jechały.
   it('faktura z NIP-em nabywcy i bez numeru KSeF dalej jedzie do wysyłki', () => {
     const w = coWolnoWyslac(['u1'], [dok(1)]);
     expect(w.doWyslania.map((d) => d.uuid)).toEqual(['u1']);

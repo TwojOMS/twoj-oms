@@ -9,7 +9,7 @@ import { parsujCeneBrutto, parsujIlosc, znormalizujKwotowe } from './pozycje-rec
 //
 // ⚠️ POPRAWKA NIE MOŻE MIESZKAĆ W `zamowienia.koszt_dostawy_brutto`. To jest kolumna SKLEPU
 // i poller przepisuje ją przy każdej synchronizacji (UPDATE w src/oms/db/zamowienia.js) —
-// domyślnie co dwie minuty. Wpisana tam działałaby w testach i znikała na produkcji, zanim
+// domyślnie co dwie minuty. Wpisana tam działałaby w testach i znikała po synchronizacji, zanim
 // ktokolwiek zdążyłby wystawić fakturę. Dokładnie ta sama pułapka, co przy pozycjach i przy danych
 // klienta (reguła: dane ręczne obok danych sklepu).
 //

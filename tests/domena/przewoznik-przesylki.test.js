@@ -10,21 +10,21 @@ import {
 // przewoźniku. Tabela niżej odtwarza kształty danych przesyłek:
 // kurier | carrier_allegro | metoda_wysylki | metoda_wysylki_nazwa | liczba → oczekiwany klucz.
 const POMIAR = `
-dpd||dpd||99|dpd
-allegro_wza||allegro_dpd|Allegro Kurier DPD|81|dpd
-inpost||allegro_paczkomat|Allegro Paczkomaty InPost|18|inpost
-allegro_wza||allegro_dpd|Allegro Kurier DPD pobranie|11|dpd
-allegro|ALLEGRO|allegro_dpd|Allegro Kurier DPD|10|dpd
-allegro_wza||allegro_punkt|Allegro One Box, One Kurier|7|allegro-one
-allegro|ALLEGRO|allegro_punkt|Allegro One Box, One Kurier|6|allegro-one
-allegro|ALLEGRO|allegro_inne|Allegro Automaty Paczkowe DPD|2|dpd
-allegro|ALLEGRO|allegro_inne|Allegro Kurier DHL|2|dhl
-allegro|ALLEGRO|allegro_kurier|Allegro One Kurier - dostawa jutro|2|allegro-one
-allegro|ALLEGRO|allegro_punkt|Allegro Automat ORLEN Paczka|2|orlen
-allegro|INPOST|allegro_inne|Allegro Kurier24 InPost|2|inpost
-allegro_wza||allegro_inne|Allegro One Box, DPD|2|dpd
-inpost||dpd||2|inpost
-inpost||inpost_paczkomat||2|inpost
+dpd||dpd||1|dpd
+allegro_wza||allegro_dpd|Allegro Kurier DPD|1|dpd
+inpost||allegro_paczkomat|Allegro Paczkomaty InPost|1|inpost
+allegro_wza||allegro_dpd|Allegro Kurier DPD pobranie|1|dpd
+allegro|ALLEGRO|allegro_dpd|Allegro Kurier DPD|1|dpd
+allegro_wza||allegro_punkt|Allegro One Box, One Kurier|1|allegro-one
+allegro|ALLEGRO|allegro_punkt|Allegro One Box, One Kurier|1|allegro-one
+allegro|ALLEGRO|allegro_inne|Allegro Automaty Paczkowe DPD|1|dpd
+allegro|ALLEGRO|allegro_inne|Allegro Kurier DHL|1|dhl
+allegro|ALLEGRO|allegro_kurier|Allegro One Kurier - dostawa jutro|1|allegro-one
+allegro|ALLEGRO|allegro_punkt|Allegro Automat ORLEN Paczka|1|orlen
+allegro|INPOST|allegro_inne|Allegro Kurier24 InPost|1|inpost
+allegro_wza||allegro_inne|Allegro One Box, DPD|1|dpd
+inpost||dpd||1|inpost
+inpost||inpost_paczkomat||1|inpost
 allegro|ALLEGRO|allegro_dpd|Allegro Kurier DPD pobranie|1|dpd
 allegro|ALLEGRO|allegro_punkt|Allegro Automat DHL BOX 24/7|1|dhl
 allegro|ALLEGRO|allegro_punkt|Allegro Odbiór w Punkcie DHL|1|dhl
@@ -48,10 +48,10 @@ const NAZWY = {
   packeta: 'Packeta',
 };
 
-describe('przewoznikPrzesylki — 24 kombinacje z produkcji', () => {
-  it('pomiar ma 24 wiersze i 257 przesyłek', () => {
+describe('przewoznikPrzesylki — 24 kombinacje kuriera i metody', () => {
+  it('tabela ma 24 kombinacje, każda raz', () => {
     expect(POMIAR).toHaveLength(24);
-    expect(POMIAR.reduce((s, w) => s + Number(w[4]), 0)).toBe(257);
+    expect(POMIAR.reduce((s, w) => s + Number(w[4]), 0)).toBe(24);
   });
 
   for (const [kurier, carrier, metoda, nazwa, ile, klucz] of POMIAR) {

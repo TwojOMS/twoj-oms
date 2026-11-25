@@ -93,7 +93,7 @@ export function metodaWysylkiZamowienia(surowe, mapowanie) {
   const wpis = metodaZLinii(surowe, mapowanie?.instancje) ?? metodaZPozycji(surowe, mapowanie?.poPozycji);
   // Literówka w tablicy wyżej nie ma prawa wpuścić do bazy wartości, której nie zna
   // `wybierzKuriera`, `wyliczStatus` ani karta — a pierwszy raz zobaczylibyśmy ją dopiero
-  // przy nadaniu prawdziwej paczki.
+  // przy nadaniu paczki.
   //
   // ⚠️ Nierozpoznana dostawa NIE MOŻE nieść pobrania: panel i tak jej nie nada, a
   // „nieznana + pobranie" wyglądałoby na paczkę, za którą kurier ma coś zainkasować.

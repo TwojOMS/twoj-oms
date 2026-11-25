@@ -8,9 +8,8 @@ import { nazwaBezRozmiaru, wymiaryZTekstu } from './rozmiar.js';
 // NAZWA. Ten modul nie wiaze niczego — oddaje wylacznie ranking kandydatow dla czlowieka,
 // ktory kliknie.
 //
-// ⚠️⚠️ TU NIE MA PROGU I NIE WOLNO GO TU DOPISAC. Zmierzone na prawdziwych danych
-// (kilkaset roznych nazw ofert wobec kilkuset produktow sklepowych): przy najlepszej
-// mierze tylko okolo 10% ofert osiaga ocene, ktora dalaby sie nazwac „pewna", a w kubelku
+// ⚠️⚠️ TU NIE MA PROGU I NIE WOLNO GO TU DOPISAC. Przy najlepszej
+// mierze tylko mala czesc ofert osiaga ocene, ktora dalaby sie nazwac „pewna", a w kubelku
 // 0,50–0,67 siedza trafienia POPRAWNE — `Lampa stołowa nocna…` → `Lampa stołowa
 // - 64cm`, `KOPUŁA…` → `Kopuła - lampa wisząca`, `KINKIET RAMIĘ` → `Kinkiet Ramię`. Prog wyciety
 // gdziekolwiek nad zerem chowa wiec przed czlowiekiem prace, ktora trzeba wykonac, i robi

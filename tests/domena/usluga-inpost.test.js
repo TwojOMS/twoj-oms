@@ -7,14 +7,12 @@ import {
   USLUGA_ALLEGRO_SMART,
 } from '../../src/domena/usluga-inpost.js';
 
-// ⚠️⚠️ TEN PLIK POWSTAL Z PRAWDZIWEJ POMYLKI, KTORA KOSZTOWALA PIENIADZE.
-// Panel wysylal `inpost_locker_standard` NA SZTYWNO, wiec pierwsze nadanie paczkomatu
-// z Allegro poszlo na taryfie standardowej zamiast allegrowej (przesylka 6000000001,
-// zam. 1126) i wlasciciel musial ja anulowac.
+// ⚠️⚠️ Panel nie moze wysylac `inpost_locker_standard` NA SZTYWNO: paczkomat z Allegro ma isc
+// na taryfie allegrowej, a nie standardowej.
 //
-// Wartosci zmierzone na zywym koncie (organizacja 13235 ma SZESC uslug, nie jedna),
-// a regula „smart czy nie" — potwierdzona dwustronnie: zamowienie z `delivery.smart: true`
-// i paczkomatem TYCS01M ma po stronie InPostu przesylke `inpost_locker_allegro_smart`
+// Organizacja ma kilka uslug, nie jedna, a regula „smart czy nie" —
+// potwierdzona dwustronnie: zamowienie z `delivery.smart: true` i paczkomatem TYCS01M
+// ma po stronie InPostu przesylke `inpost_locker_allegro_smart`
 // z `target_point: TYCS01M`.
 
 const allegro = (smart, nad = {}) => ({

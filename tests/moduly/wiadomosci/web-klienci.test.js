@@ -637,7 +637,7 @@ describe('karta stałego klienta', () => {
     expect(tresc).not.toMatch(/style="[^"]*(color|background)/i);
   });
 
-  // ⚠️ ZDANIE ZDJETE NA PROSBE WLASCICIELA — ale nie skasowane z panelu: jego tresc jest
+  // ⚠️ ZDANIE ZDJETE Z LISTY — ale nie skasowane z panelu: jego tresc jest
   // sednem calej tabeli (wpis to ZRODLO PODPOWIEDZI, nie stan zamowienia) i stoi teraz na
   // karcie klienta, przy ustaleniach, ktorych dotyczy.
   it('lista NIE niesie już zdania o kopii danych, karta klienta — owszem', async () => {

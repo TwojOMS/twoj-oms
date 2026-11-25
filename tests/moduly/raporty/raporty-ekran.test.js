@@ -110,7 +110,7 @@ describe('ekran /raporty', () => {
   });
 });
 
-// ——— PASKI UDZIALU FAKTURA / PARAGON (prosba właściciela 17.08.2026, ze zrzutem) ———————————
+// ——— PASKI UDZIALU FAKTURA / PARAGON ———————————
 // Sucha lista („Faktura: 10 zamowien · 782,01 zl") nie pokazywala PROPORCJI — a to jest
 // jedyne pytanie, ktore sie tu zadaje. Dwa paski: po liczbie zamowien i po wartosci.
 describe('sekcja „Faktura czy paragon" — paski proporcji', () => {

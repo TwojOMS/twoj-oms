@@ -9,7 +9,7 @@ import {
 } from '../../../src/moduly/wysylka/db/przesylki.js';
 import { createCzuwaczPrzesylek, OKNO_SLEDZENIA_DNI } from '../../../src/moduly/wysylka/services/czuwacz-przesylek.js';
 
-// CZWARTY ZEGAR — SLEDZENIE PACZEK W DRODZE (audyt 22.08, zgoda właściciela 23.08).
+// CZWARTY ZEGAR — SLEDZENIE PACZEK W DRODZE.
 // Raz na godzine odpytuje statusy przesylek NADANYCH z ostatnich 14 dni, ta sama sciezka
 // co karta (services/status-kuriera.js): wspolny dlawik godzinowy per paczka, wspolny wybor
 // „kogo pytac" (w tym podwykonawca WzA). Po „Wyslane" proces przestaje byc slepy —
@@ -96,15 +96,15 @@ describe('czuwacz przesylek', () => {
     expect(w.sprawdzone).toBe(1);
   });
 
-  // ⚠️ REGRESJA Z PRODUKCJI. Czuwacz wolal `odswiezStatusKuriera` z ATRAPA
+  // ⚠️ REGRESJA. Czuwacz wolal `odswiezStatusKuriera` z ATRAPA
   // zamowienia `{ id }` — bez `sklep`. Klient sledzenia kanalu Allegro wybiera KONTO po
   // kanale, wiec dostawal `kanal: null`, nie znajdowal klienta i oddawal `null`. Zapisu
-  // nie bylo, bledu nie bylo, znacznik proby ROSL — czyli zegar udawal, ze pyta, przez
-  // szesc dni. Trzy paczki wisialy w zakladce jako „bez ruchu", bedac DORECZONYMI.
+  // nie bylo, bledu nie bylo, znacznik proby ROSL — czyli zegar udawal, ze pyta.
+  // Paczki wisialy w zakladce jako „bez ruchu", bedac DORECZONYMI.
   // Karta dziala, bo tam leci prawdziwy wiersz zamowienia — i to ukrylo usterke.
   it('paczka kanalu Allegro dostaje KANAL zamowienia, a nie atrape bez `sklep`', async () => {
     const id = zapiszZamowienie(db, 'allegro_swietlik', zmapowane(20), {});
-    const pid = nadana(db, id, 'allegro', { numer: 'A005FK03X8' });
+    const pid = nadana(db, id, 'allegro', { numer: 'A00TEST002' });
     db.prepare('UPDATE przesylki SET carrier_allegro = ? WHERE id = ?').run('ALLEGRO', pid);
 
     const konteksty = [];

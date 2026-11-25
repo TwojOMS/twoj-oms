@@ -61,7 +61,7 @@ describe('wystawienie korekty', () => {
     expect(payload.correction_reason).toBe('zwrot towaru');
   });
 
-  // ⚠️ 201 to PRZYJECIE ZLECENIA, nie dokument — zmierzone pustym cialem na zywym koncie
+  // ⚠️ 201 to PRZYJECIE ZLECENIA, nie dokument.
   // Ten test pilnuje, ze klient NIE zmysla numeru.
   it('idzie na zasob ASYNCHRONICZNY i oddaje referencje zadania, NIE numer', async () => {
     const fetchImpl = vi

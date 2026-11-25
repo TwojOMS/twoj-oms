@@ -6,10 +6,10 @@
 // więc `proba.ps1 reset` czyści go razem z bazą. Przy pierwszym użyciu atrapa zasiewa konto z tego,
 // co generator zapisał w panelu: faktury ⨝ zamówienia (kwoty, nabywca, płatność) i korekty zwrotów.
 //
-// Zachowania przeniesione z komentarzy prawdziwego klienta (zmierzone na żywym API), nie wymyślone:
+// Zachowania API inFaktu odwzorowane w atrapie:
 //   • lista oddaje surowe encje + `rodzaj` ('vat' | 'korekta'); kwoty w groszach;
 //   • brak `sale_date`/`payment_date` przy wystawieniu = data wystawienia; `paid_price` zeruje `left_to_pay`;
-//   • „oznacz zapłaconą” zmienia `status` i `paid_date`, a `left_to_pay` ZOSTAWIA (pułapka z 10.08.2026);
+//   • „oznacz zapłaconą” zmienia `status` i `paid_date`, a `left_to_pay` ZOSTAWIA (pułapka);
 //   • korekta jest asynchroniczna: zlecenie oddaje referencję bez numeru, numer daje dopiero odczyt listy.
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';

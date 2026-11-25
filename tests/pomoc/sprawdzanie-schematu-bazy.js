@@ -7,7 +7,7 @@ import { openOmsDb } from '../../src/oms/db/db.ts';
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 const baseline = readFileSync(new URL('../../src/moduly/rdzen/migracje/0001-baseline.sql', import.meta.url), 'utf8');
 
-/** Zgoda właściciela 2026-09-30: nieoznaczony niepełny schemat odmawia zamiast samonaprawy. */
+/** Nieoznaczony niepełny schemat odmawia zamiast samonaprawy. */
 export function potwierdzOdmoweHistorycznegoSchema(ddl, oczekiwaneNazwy) {
   const katalog = mkdtempSync(join(tmpdir(), 'oms-baseline-historyczne-'));
   const plik = join(katalog, 'baza.sqlite');

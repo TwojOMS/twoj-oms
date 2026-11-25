@@ -1,6 +1,5 @@
-// Status, który nie dojechał do Allegro albo do sklepu przez chwilową awarię (zamówienie 1496, 26.10.2026:
-// „PUT …/fulfillment: api.allegro.pl: żądanie anulowane” po równo 5 s, LIMIT_ZAPYTANIA_STATUSU_MS). Rano ten sam PUT
-// trwał 170 ms. Do tej poprawki ślad czekał na „Wyślij ponownie”; teraz zegar ponawia sam — ale wyłącznie błędy
+// Status, który nie dojechał do Allegro albo do sklepu przez chwilową awarię (np. żądanie anulowane po
+// LIMIT_ZAPYTANIA_STATUSU_MS). Do tej poprawki ślad czekał na „Wyślij ponownie”; teraz zegar ponawia sam — ale wyłącznie błędy
 // PRZEJŚCIOWE (limit czasu, sieć, 5xx). Odmowa (4xx, brak konfiguracji) za kwadrans się nie zmieni.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
@@ -54,7 +53,7 @@ const zAllegro = (zrodlo = 'afd93fe0-0000-0000-0000-000000000001', nad = {}) => 
 const anulowane = () => Object.assign(new Error('api.allegro.pl: żądanie anulowane'), { name: 'AbortError' });
 
 describe('zegar ponawia status po błędzie przejściowym', () => {
-  it('1496: PUT ucięty po 5 s → ślad; następny przebieg zegara wysyła i zdejmuje ślad', async () => {
+  it('PUT ucięty po 5 s → ślad; następny przebieg zegara wysyła i zdejmuje ślad', async () => {
     const klient = {
       pobierzStanRealizacji: vi.fn().mockResolvedValue('PROCESSING'),
       ustawStatusRealizacji: vi.fn().mockRejectedValueOnce(anulowane()).mockResolvedValue({}),

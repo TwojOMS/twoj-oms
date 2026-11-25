@@ -49,7 +49,7 @@ describe('schemat magazynu', () => {
     expect(db.prepare('SELECT COUNT(*) c FROM produkty_sklepowe').get().c).toBe(2);
   });
 
-  // ⚠️ 1010 kart bez SKU musi współistnieć. W SQLite wiele NULL-i przechodzi przez UNIQUE.
+  // ⚠️ Setki kart bez SKU musi współistnieć. W SQLite wiele NULL-i przechodzi przez UNIQUE.
   it('wiele kart bez SKU współistnieje, ale duplikat prawdziwego SKU odbija się', () => {
     const db = openOmsDb(':memory:');
     const w = (sku, nazwa) =>

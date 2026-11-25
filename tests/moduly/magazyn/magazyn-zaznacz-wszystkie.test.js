@@ -3,9 +3,7 @@ import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 import { utworzKarte } from '../../../src/oms/db/magazyn.js';
 
-// „ZAZNACZ WSZYSTKIE" NA LISCIE KART — druga tura tego samego zgloszenia wlasciciela:
-// „ale dalej nie da sie zaznaczyc wszystkich pozycji. Tak jak zaznacza sie zamowienia na
-// stronie glownej".
+// ZAZNACZ WSZYSTKIE NA LISCIE KART — zaznaczenie jak na liscie zamowien na stronie glownej.
 //
 // ⚠️⚠️ POPRZEDNIA POPRAWKA ODPOWIEDZIALA NA INNE PYTANIE. Dolozyla przy kazdej akcji
 // przycisk „dla wszystkich pasujacych", czyli zakres CALY-ALBO-NIC liczony z zawezenia.
@@ -17,7 +15,7 @@ import { utworzKarte } from '../../../src/oms/db/magazyn.js';
 // (…) bez JavaScriptu takie pole niczego by nie zaznaczylo". To bylo NIEPRAWDA i dowod
 // stal w tym samym repozytorium: lista zamowien (`views/lista.ejs`) robi to od dawna
 // ZWYKLYM ODNOSNIKIEM pod adres z `?zaznacz=1`, a `checked` wierszy renderuje sie z adresu.
-// Odrzucilem mechanizm, ktory juz dzialal obok. Ta suita pilnuje, zeby wrocil i zostal.
+// Ta suita pilnuje, zeby ten mechanizm zostal.
 //
 // CO JEST TU PRZYPIETE:
 //   (1) naglowek kolumny zaznaczen ma ODNOSNIK (nie pole wyboru) i prowadzi na `zaznacz=1`;
@@ -195,7 +193,7 @@ describe('adres rozstrzyga stan początkowy pól wyboru', () => {
 
   // ⚠️⚠️ DRUGA POLOWA PARY — BEZ NIEJ TEST WYZEJ NIE CHRONI NICZEGO. Mutacja wpisujaca
   // `checked` na sztywno w szablonie przechodzi „zaznacza kazdy wiersz" i psuje CALY ekran:
-  // kazde wejscie na /magazyn zaznaczaloby 964 karty, a czlowiek klikalby akcje w
+  // kazde wejscie na /magazyn zaznaczaloby setki kart, a czlowiek klikalby akcje w
   // przekonaniu, ze nie zaznaczyl nic.
   it('bez zaznacz=1 NIE jest zaznaczony ani jeden wiersz', async () => {
     trzy();
@@ -257,7 +255,7 @@ describe('zaznaczenie nie zawęża i nie rozszerza listy', () => {
 describe('„zaznacz wszystkie" nie kasuje tego, co zawęziło listę', () => {
   // ⚠️⚠️ TO JEST TEN BLAD, KTORY NA LISCIE ZAMOWIEN KOSZTOWAL OSOBNY KOMENTARZ: odnosnik
   // sklejony na piechote jako `/magazyn?zaznacz=1` gubi filtr, a czlowiek zaznacza WSZYSTKO
-  // z katalogu w przekonaniu, ze zaznaczyl 277 pozycji, ktore widzial.
+  // z katalogu w przekonaniu, ze zaznaczyl kilkadziesiat pozycji, ktore widzial.
   it('odnośnik zachowuje filtr', async () => {
     kartaO('Kandelabr');
     kartaO('Zmierzona', { szerokosc_mm: 300, wysokosc_mm: 400 });

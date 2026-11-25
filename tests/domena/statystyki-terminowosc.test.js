@@ -79,7 +79,7 @@ describe('terminowosc — trzy wyłączenia stoją osobno i NIE wchodzą do proc
     expect(w.procentWTerminie).toBe(100);
   });
 
-  // ⚠️ Zmierzone na produkcji: 15 zamówień, jedno o 217 h (28171: wysłane 4.08, opłacone 13.08).
+  // ⚠️ Zamówienie może być wysłane PRZED wpłatą, także o kilka dni.
   it('wysłane przed wpłatą', () => {
     const w = terminowosc([z(), z({ oplacone_at: '2026-08-13T06:00:00Z', wyslane_at: '2026-08-04T10:07:34.648Z' })]);
     expect(w.mianownik).toBe(1);
@@ -87,10 +87,10 @@ describe('terminowosc — trzy wyłączenia stoją osobno i NIE wchodzą do proc
     expect(w.procentWTerminie).toBe(100);
   });
 
-  // ⚠️⚠️ RECENZJA 13.09.2026: na produkcji 13 z 15 zamówień „wysłanych przed wpłatą" różni
-  // się o SEKUNDY, czyli mieści się w tym samym dniu warszawskim. Dawny warunek porównywał
-  // dni, więc te 13 wpadało do mianownika jako wysyłki wzorowe („tego samego dnia",
-  // „w terminie"), a wiersz wyłączenia pokazywał 2 zamiast 15 — czyli ekran chwalił wynik
+  // ⚠️⚠️ Zamówienia „wysłane przed wpłatą" mogą różnić się
+  // o SEKUNDY, czyli mieścić się w tym samym dniu warszawskim. Dawny warunek porównywał
+  // dni, więc wpadały do mianownika jako wysyłki wzorowe („tego samego dnia",
+  // „w terminie"), a wiersz wyłączenia pokazywał tylko część z nich — czyli ekran chwalił wynik
   // przypadkami, których w ogóle nie umie policzyć.
   it('wysłane przed wpłatą W RAMACH JEDNEGO DNIA też wypada z mianownika', () => {
     const w = terminowosc([

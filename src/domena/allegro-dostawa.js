@@ -1,8 +1,6 @@
 // Mapowanie PO `delivery.method.id`, NIGDY po nazwie — to ta sama regula, co „po
 // instance_id, nigdy po tytule" przy WooCommerce. Nazwa metody to tekst, ktory Allegro
 // zmieni bez pytania nas o zdanie.
-//
-// Identyfikatory zmierzone na prawdziwych zamówieniach z Allegro.
 const ZNANE = {
   '03f26351-f683-4db2-8895-f2c599280e3c': ['allegro_dpd', 'Allegro Kurier DPD'],
   '13f26351-26fb-48d4-b5dd-f2c599280e3c': ['allegro_dpd', 'Allegro Kurier DPD'], // pobranie

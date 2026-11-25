@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { poPolsku } from '../../src/domena/blad-po-polsku.js';
 
-// ZGLOSZENIE WLASCICIELA 10.09.2026: „Poller allegro_polcien2 nie działa: The operation
-// was aborted due to timeout". Polska ramka, angielski srodek — bo srodek pisze Node.
+// Komunikat „The operation was aborted due to timeout" ma byc po polsku.
+// Polska ramka, angielski srodek — bo srodek pisze Node.
 
 describe('poPolsku — angielskie frazy techniczne na ekranie', () => {
   it('tlumaczy fraze ze zgloszenia', () => {
@@ -10,7 +10,6 @@ describe('poPolsku — angielskie frazy techniczne na ekranie', () => {
   });
 
   it('podmienia FRAGMENT zlozonego zdania, zostawiajac polska ramke', () => {
-    // Tak wyglada prawdziwy wiersz z produkcji (czuwacz ostrzezen, 09.09.2026).
     expect(poPolsku('terminy płatności: inFakt nieosiągalny: The operation was aborted due to timeout')).toBe(
       'terminy płatności: inFakt nieosiągalny: przekroczony czas oczekiwania na odpowiedź',
     );

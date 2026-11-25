@@ -24,7 +24,7 @@ import { grosze, zl } from './kwoty.js';
 // ⚠️ CZEGO TU NIE MA: sprawdzania, czy taki dokument juz kiedys wpisano. Ten sam Facebook
 // wystawia co miesiac dokument o podobnym numerze, a dwa wpisy tej samej faktury poznaje
 // czlowiek patrzacy na liste — natomiast automat, ktory „rozpozna dublet" po nazwie i kwocie,
-// predzej czy pozniej odmowi zapisania DRUGIEJ, prawdziwej faktury z tego samego dnia.
+// predzej czy pozniej odmowi zapisania DRUGIEJ, odrebnej faktury z tego samego dnia.
 
 // ⚠️⚠️ KLUCZ SYNTETYCZNY, BO KLUCZEM GLOWNYM TABELI JEST NUMER KSeF, a reczna faktura go nie ma.
 //

@@ -230,7 +230,7 @@ describe('mapujZamowienie', () => {
     expect(poStaremu).toBe(18901);
   });
 
-  // Dane ze zweryfikowanego, prawdziwego zamowienia: total='80.49' + total_tax='18.51' to
+  // Przyklad: total='80.49' + total_tax='18.51' to
   // faktycznie 99.00 zl brutto. Sama kolumna `total` (bez podatku) dawalaby 80.49 — za nisko.
   it('cena jednostkowa liczy total_tax, nie tylko total (realne dane)', () => {
     const zRealnaPozycja = {
@@ -295,8 +295,7 @@ describe('mapujZamowienie', () => {
   });
 
   // Uwagi klienta z zamówienia. WooCommerce trzyma je w `customer_note` na
-  // poziomie zamówienia (nie w meta_data, jak NIP/faktura) — sprawdzone na produkcji,
-  // zamówienia 1267 („moje uwagi") i 1276 („uwagi") mają to pole wypełnione.
+  // poziomie zamówienia (nie w meta_data, jak NIP/faktura).
   it('mapuje uwagi klienta z customer_note', () => {
     const z = mapujZamowienie({ ...surowe, customer_note: 'proszę zadzwonić przed dostawą' }, mapa);
     expect(z.uwagi).toBe('proszę zadzwonić przed dostawą');
@@ -315,18 +314,18 @@ describe('mapujZamowienie', () => {
 
   // ⚠️ ZAWSZE `product_id` RODZICA, NIGDY `variation_id` — adres produktu zlozony
   // z identyfikatora wariantu sie nie renderuje, a odnosnik raz dzialajacy, a raz nie,
-  // jest gorszy niz jego brak. Ksztalt z prawdziwej odpowiedzi sklepu (zamowienie 28046,
-  // notatka 2026-08-04-zamowienia-indywidualne-rozpoznanie.md): pozycja niesie
+  // jest gorszy niz jego brak. Ksztalt z prawdziwej odpowiedzi sklepu (zamowienie
+  // indywidualne): pozycja niesie
   // `product_id` i `variation_id: 0` obok siebie.
   it('pozycja niesie product_id ze sklepu', () => {
     const z = mapujZamowienie(
       {
         ...surowe,
-        line_items: [{ id: 1, name: 'A', quantity: 1, product_id: 28040, variation_id: 0 }],
+        line_items: [{ id: 1, name: 'A', quantity: 1, product_id: 50040, variation_id: 0 }],
       },
       mapa,
     );
-    expect(z.pozycje[0].produkt_id).toBe(28040);
+    expect(z.pozycje[0].produkt_id).toBe(50040);
   });
 
   // ⚠️ TEN TEST POWSTAL GALEZI: mutacja preferujaca `variation_id`, gdy jest
@@ -344,11 +343,11 @@ describe('mapujZamowienie', () => {
     const z = mapujZamowienie(
       {
         ...surowe,
-        line_items: [{ id: 1, name: 'A', quantity: 1, product_id: 28040, variation_id: 28041 }],
+        line_items: [{ id: 1, name: 'A', quantity: 1, product_id: 50040, variation_id: 50041 }],
       },
       mapa,
     );
-    expect(z.pozycje[0].produkt_id).toBe(28040);
+    expect(z.pozycje[0].produkt_id).toBe(50040);
   });
 
   // ⚠️ Brak identyfikatora ma dac NULL, a nie zero: „produkt numer 0" nie istnieje,
@@ -414,7 +413,7 @@ describe('mapujZamowienie', () => {
   });
 
   // Kupony rabatowe (kampania WRZESIEN30) — mapowanie przenosi je z coupon_lines
-  // ta sama reguła, co przeliczenie wstecz (domain/kupony.js). Dane zamówienia 28224.
+  // ta sama reguła, co przeliczenie wstecz (domain/kupony.js).
   describe('kupony', () => {
     it('przenosi kod i rabat brutto z coupon_lines', () => {
       const zKuponem = {
@@ -431,7 +430,7 @@ describe('mapujZamowienie', () => {
 
   // ⚠️ TE ASERCJE POWSTALY PO WERYFIKACJI MUTACYJNEJ: testy widoku podaja
   // `atrybucja` WPROST w atrapie zamowienia, wiec przechodzily takze wtedy, gdy mapowanie
-  // gubilo ja calkowicie. Na produkcji znaczyloby to poller, ktory przestaje zapisywac
+  // gubilo ja calkowicie. Oznaczaloby to poller, ktory przestaje zapisywac
   // zrodlo NOWYCH zamowien — a stare i tak maja je z przeliczenia wstecz, wiec ekran
   // wygladalby na dzialajacy.
   describe('atrybucja', () => {
@@ -454,7 +453,7 @@ describe('mapujZamowienie', () => {
     });
 
     // ⚠️ `null`, nie pusty obiekt: „sklep tego nie zapisał" to CO INNEGO niż „wejście
-    // bezpośrednie" (21 produkcyjnych zamówień powstało przed włączeniem atrybucji).
+    // bezpośrednie" (część zamówień powstała przed włączeniem atrybucji).
     it('zamówienie bez pól atrybucji → null', () => {
       expect(mapujZamowienie(surowe, mapa).atrybucja).toBeNull();
     });

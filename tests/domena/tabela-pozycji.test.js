@@ -340,8 +340,7 @@ describe('podsumowaniePozycji', () => {
 });
 
 // ============================================================================
-// ZAMÓWIENIE Z OFERTY (wtyczka panelu indywidualnego) — 2026-08-21, zgłoszenie
-// właściciela z zam. 1184 (nr 28216 w sklepie): „zobacz co tu się stało z wysyłką".
+// ZAMÓWIENIE Z OFERTY (wtyczka panelu indywidualnego).
 //
 // Takie zamówienie przychodzi ze sklepu BEZ `shipping_lines` — transport jest zwykłą
 // POZYCJĄ („wysyłka kurierem DPD", 19 zł, SKU zaślepki). Karta rysowała wtedy DWA wiersze
@@ -449,11 +448,11 @@ describe('wierszePozycji — zamówienie z oferty (wysyłka jako pozycja)', () =
 });
 
 describe('wierszePozycji — SKU zaślepki', () => {
-  // ⚠️⚠️ REGRESJA Z 21.08.2026, ZGLOSZONA SLOWAMI „dlaczego te produkty są linkami?".
+  // ⚠️⚠️ REGRESJA, ZGLOSZONA SLOWAMI „dlaczego te produkty są linkami?".
   // Pierwsza wersja tej poprawki gasila SKU WPROST w polu `sku` — a to po nim
   // `odnosnikPozycji` (domain/link-pozycji.js) poznaje pozycje z oferty. Napis znikal razem
   // z jedyna przeslanka reguly i KAZDA pozycja zamowienia z oferty dostawala odnosnik do
-  // ukrytego produktu-zaslepki (`p=28040`, ten sam pod obiema pozycjami zam. 1184).
+  // ukrytego produktu-zaslepki (ten sam pod obiema pozycjami zamowienia).
   it('wiersz NIESIE prawdziwe SKU, choć go nie pokazuje', () => {
     const w = wierszePozycji(zOferty())[0];
     expect(w.skuDoPokazania).toBeNull();

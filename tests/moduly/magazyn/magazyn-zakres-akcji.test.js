@@ -147,7 +147,7 @@ function formularzAkcji(body) {
  *
  * ⚠️⚠️ I TO JEST CALY SENS TEJ FUNKCJI. Test, ktory sam wpisuje `zakres: 'pasujace'`,
  * sprawdza TRASE, a nie EKRAN — i przeszedlby tak samo wtedy, gdyby przycisk zniknal ze
- * strony albo niosl inna wartosc. Zgloszenie wlasciciela dotyczylo wlasnie EKRANU.
+ * strony albo niosl inna wartosc. Sprawdzany jest wlasnie EKRAN.
  */
 async function klikniecie(app, adresListy, idPanelu, wartoscZakresu, dodatkowe = {}) {
   const strona = await get(app, adresListy);

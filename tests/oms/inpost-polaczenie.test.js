@@ -1,6 +1,6 @@
 // „Sprawdź połączenie” kuriera InPost z Ustawień: sprawdzPolaczenie() klienta ShipX.
 // Jedno żądanie GET /organizations/{id} — odczyt organizacji, niczego nie nadaje i nie tworzy. Ten adres i pole
-// `services` w odpowiedzi są zmierzone na żywym koncie (src/domena/usluga-inpost.js); fikstura
+// `services` w odpowiedzi opisuje src/domena/usluga-inpost.js; fikstura
 // tests/oms/fixtures/inpost/organizacja.json ma ten kształt, wartości są zmyślone. Ani jedno żądanie nie idzie do InPostu.
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';

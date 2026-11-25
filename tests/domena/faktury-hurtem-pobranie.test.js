@@ -28,8 +28,8 @@ describe('faktura hurtem dla pobrania', () => {
     expect(wariantFakturyHurtem(z, '2026-10-14')).toEqual({ termin: 'przy_odbiorze', dataSprzedazy: '2026-10-14' });
   });
 
-  // ⚠️ Sklep zapisuje „wpłatę” z metodą „Za pobraniem” przy oznaczeniu zamówienia (pomiar
-  // 31.08, zamówienie 1259) — suma wpłat kłamie, że zapłacono. Karta to odsiewa, hurt też.
+  // ⚠️ Sklep zapisuje „wpłatę” z metodą „Za pobraniem” przy oznaczeniu zamówienia —
+  // suma wpłat kłamie, że zapłacono. Karta to odsiewa, hurt też.
   it('inkaso kuriera zapisane jako wpłata NIE robi z pobrania „zapłacone”', () => {
     const z = zam({
       pobranie: 1,

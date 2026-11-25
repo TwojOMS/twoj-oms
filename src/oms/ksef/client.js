@@ -240,10 +240,9 @@ export function createKsefClient({
     // straznik mial chronic. Domyslna odpowiedzia na „nie wiadomo" jest odmowa.
     //
     // ⚠️ NIEROZSTRZYGNIETE: co KSeF wpisuje w `status.code` przy uwierzytelnieniu, ktore
-    // sie NIE POWIODLO (spodziewamy sie 4xx-owego kodu, ale nikt tego nie zmierzyl na zywym
-    // API). Dzis kazdy LICZBOWY kod rozny od 100 traktujemy jak „skonczone" i idziemy po tokeny
-    // — jesli to bledny odczyt, `redeem` odmowi i sekwencje trzeba bedzie powtorzyc. Do
-    // rozstrzygniecia przy pomiarze na prawdziwym koncie.
+    // sie NIE POWIODLO (spodziewamy sie 4xx-owego kodu). Kazdy LICZBOWY kod
+    // rozny od 100 traktujemy jak „skonczone" i idziemy po tokeny
+    // — jesli to bledny odczyt, `redeem` odmowi i sekwencje trzeba bedzie powtorzyc.
     const kodStanu = stan?.status?.code;
     const znanyStanKoncowy = typeof kodStanu === 'number' && kodStanu !== STATUS_W_TOKU;
     if (!znanyStanKoncowy) {
@@ -360,11 +359,8 @@ export function createKsefClient({
     // ktore w danym kontekscie nie ma zastosowania (`isTruncated` ma sens tylko przy
     // `hasMore: true`). Gdyby KSeF tak robil, twardy wymog obu znacznikow kazalby
     // odmawiac na OSTATNIEJ stronie kazdego przebiegu — czyli kazdej nocy bez nowych faktur.
-    // Tego zachowania NIE ZMIERZONO na zywym API, wiec dzis nie
-    // wolno zakladac ostrzejszego kontraktu, niz naprawde wiemy. Dlatego brakujace albo
+    // Nie wolno zakladac ostrzejszego kontraktu, niz naprawde znamy. Dlatego brakujace albo
     // niebulowskie `hasMore`/`isTruncated` schodza do bezpiecznego `false`, a nie do odmowy.
-    // Po pomiarze na zywym koncie: jesli KSeF zawsze oddaje oba pola, ten straznik mozna
-    // zaostrzyc z powrotem do wymogu jawnej wartosci bulowskiej.
     if (!Array.isArray(dane?.invoices)) {
       throw bladOperatora(
         'KSeF nie oddał poprawnej listy faktur (brak tablicy faktur) — panel nie pokaże ' +
@@ -412,9 +408,6 @@ export function createKsefClient({
     // To jest ta sama lekcja, co przy `zapiszBladPobrania` (db/koszty.js), i cena za nia
     // bylaby tu placona co noc.
     //
-    // Do rozstrzygniecia na zywym koncie: jesli KSeF zawsze oddaje `hasMore`,
-    // ten znacznik jest zawsze `false` i caly straznik mozna wtedy zaostrzyc z powrotem
-    // do wymogu jawnej wartosci bulowskiej.
     //
     // `isTruncated` osobnego znacznika nie potrzebuje: ma znaczenie WYLACZNIE przy
     // `hasMore: true`, a wtedy zejscie do `false` daje zwykla kolejna strone, czyli petle

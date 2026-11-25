@@ -221,7 +221,7 @@ export function createDpdClient({
     const lista = zdarzenia(odp);
     if (!lista.length) return null;
 
-    // ⚠️ ZDARZENIA-NOTYFIKACJE POMIJAMY PRZY WYBORZE (zmierzone na prawdziwych paczkach):
+    // ⚠️ ZDARZENIA-NOTYFIKACJE POMIJAMY PRZY WYBORZE:
     // „Powiadomienie mail"/„Powiadomienie SMS" to wpis o wysłaniu wiadomości do odbiorcy,
     // nie o paczce — a bywa NAJNOWSZY w historii i przykrywał faktyczne „Przesyłka
     // doręczona" (spora część paczek pokazywała notyfikację jako status). Gdy poza

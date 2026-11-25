@@ -8,15 +8,14 @@ import {
   KODY_ALLEGRO,
 } from '../../src/domena/etap-przesylki.js';
 
-// ETAP PRZESYLKI — klasa stanu liczona z OPISU zdarzenia kuriera (audyt 22.08, zgoda właściciela
-// 23.08: „w drodze (N dni) / w doręczeniu / doręczona" + ostrzezenie bez ruchu >3 dni ROBOCZE).
+// ETAP PRZESYLKI — klasa stanu liczona z OPISU zdarzenia kuriera („w drodze (N dni) / w doręczeniu / doręczona" + ostrzezenie bez ruchu >3 dni ROBOCZE).
 //
 // ⚠️ ETAP GRUPUJE, NIE TLUMACZY. Surowy opis kuriera zostaje na ekranie ZAWSZE — etap sluzy
 // pastylce, filtrom zakladki i regule „bez ruchu". Nieznany opis z historia zdarzen to
 // z definicji paczka W DRODZE (ma zdarzenia, nie zna wzorca konca) — to klasa, nie zdanie
 // wypowiedziane za kuriera, wiec nie klamie.
 //
-// Wzorce DPD sa ZMIERZONE (sonda na zywym API zdarzen 23.08 + produkcyjna baza); wzorce
+// Wzorce DPD pochodza z opisow zdarzen API; wzorce
 // InPost to NASZE WLASNE opisy z OPISY_STANOW (kurierzy/inpost.js) — jedno zrodlo etykiet.
 
 describe('etapPrzesylki', () => {
@@ -71,8 +70,6 @@ describe('etapPrzesylki', () => {
 // tlumaczeniem, zmienia sie najlatwiej ze wszystkiego. Klasyfikowanie polskiego opisu
 // dzialaloby dzis i zamilkloby po cichu przy pierwszej korekcie tekstu u Allegro.
 //
-// Kody i opisy ZMIERZONE sonda na zywym API 25.08.2026 (konto allegro_swietlik, paczki
-// #42 AD0SSC8LN5Q06GPJN i #50 A005DUH6H5 — obie Allegro Punkt, nadane POZA panelem).
 describe('etapPrzesylki — kod Allegro', () => {
   it('kod rozstrzyga etap', () => {
     expect(etapPrzesylki('Przesyłka została doręczona', 'DELIVERED')).toBe('doreczona');

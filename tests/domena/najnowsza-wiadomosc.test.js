@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { najnowszaWiadomosc } from '../../src/domena/najnowsza-wiadomosc.js';
 
-// ⚠️⚠️ ZMIERZONE NA PRODUKCJI 29.08.2026: `GET /messaging/messages` ODDAJE OD NAJNOWSZEJ.
-// Poller brał `wiadomosci[wiadomosci.length - 1]`, czyli — przy prawdziwej kolejności —
-// NAJSTARSZĄ wiadomość wątku, prawie zawsze pytanie kupującego. Skutek: wszystkie 18 wątków
-// swietlik miało `ostatnia_od_kupujacego = 1` i NIGDY BY NIE ZGASŁO, mimo że właściciel
-// odpisał na każdy z nich jeszcze 7 sierpnia. Dokładnie ta „lampka na zawsze", przed którą
+// ⚠️⚠️ `GET /messaging/messages` ODDAJE OD NAJNOWSZEJ.
+// Poller brał `wiadomosci[wiadomosci.length - 1]`, czyli — przy takiej kolejności —
+// NAJSTARSZĄ wiadomość wątku, prawie zawsze pytanie kupującego. Skutek: wątki
+// miałyby `ostatnia_od_kupujacego = 1` i NIGDY BY NIE ZGASŁY, mimo że sprzedawca
+// odpisał na każdy z nich. Dokładnie ta „lampka na zawsze", przed którą
 // ostrzega komentarz w `czyj-ruch-watku.js`.
 //
 // Prawdziwy wątek, wypisany z sondy (bez treści):
@@ -14,8 +14,8 @@ import { najnowszaWiadomosc } from '../../src/domena/najnowsza-wiadomosc.js';
 // `lastMessageDateTime` wątku = 2026-08-07T07:14:04.265Z, czyli element ZEROWY.
 //
 // ⚠️ GROŹNIEJSZE NIŻ ZŁY KOLOR: czuwacz formułki wysyła DOKŁADNIE do wątków z
-// `ostatnia_od_kupujacego`. Przy tej usterce kwalifikowało się wszystkie 18 — czyli
-// włączenie autorespondera wysłałoby formułkę osiemnastu osobom, które pytały trzy tygodnie
+// `ostatnia_od_kupujacego`. Przy tej usterce kwalifikowały się wszystkie — czyli
+// włączenie autorespondera wysłałoby formułkę osobom, które pytały dawno
 // temu i JUŻ dostały odpowiedź. Nie wystrzeliło wyłącznie dlatego, że autoresponder nie był
 // jeszcze włączony.
 //

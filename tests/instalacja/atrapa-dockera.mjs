@@ -1,6 +1,6 @@
 // Atrapa dockera dla testów aktualizatora. Stan (obrazy, tagi, kontenery) w pliku JSON,
 // więc test sprawdza SKUTKI całej sekwencji, a nie kolejność wywołań. `docker run` naprawdę wykonuje
-// node z kopia.mjs na prawdziwej bazie SQLite (ścieżki kontenera zamienione na ścieżki z -v).
+// node z kopia.mjs na bazie SQLite (ścieżki kontenera zamienione na ścieżki z -v).
 // Zachowanie „obrazu” wynika z plików w katalogu wydania, z którego go zbudowano:
 //   TEST_ZEPSUTY       — proces pada przy starcie: /health nie odpowiada, RestartCount rośnie
 //   TEST_WISI          — kontener działa bez restartów, ale /health nie odpowiada (zawieszony start)

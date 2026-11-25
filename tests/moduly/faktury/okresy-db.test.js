@@ -149,7 +149,6 @@ describe('rezerwacja faktury okresu', () => {
 
 // Bez tej furtki okres w stanie 'do_wyjasnienia'/'zawieszona' zostawal zablokowany NA ZAWSZE
 // — a 'zawieszona' powstaje przy zwyklym restarcie panelu w trakcie wywolania inFaktu.
-// Jedynym wyjsciem byla reczna edycja pliku SQLite na produkcji.
 describe('odblokujFaktureOkresu', () => {
   const nowy = () => {
     const db = openOmsDb();

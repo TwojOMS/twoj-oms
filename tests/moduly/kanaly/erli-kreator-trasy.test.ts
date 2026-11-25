@@ -280,7 +280,7 @@ it.each(['2025-11-11', '2026-11-11'])(
     ).toBe(od);
   },
 );
-it('katalog i Moje połączenia pokazują logo ERLI (Adam 11.11: „tak, wstaw logo erli”) i nie pokazują sekretu', async () => {
+it('katalog i Moje połączenia pokazują logo ERLI i nie pokazują sekretu', async () => {
   const f = await setup(),
     p = await f.szkic();
   await f.post(p, 'sprawdz');

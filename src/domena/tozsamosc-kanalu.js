@@ -1,16 +1,14 @@
 // Z JAKIM KONTEM ALLEGRO KANAL JEST NAPRAWDE ZWIAZANY.
 //
-// ⚠️⚠️ POWOD ISTNIENIA. Operator kliknal „Polacz z Allegro" przy kanale `allegro_b`,
-// bedac zalogowanym w przegladarce na konto A. Device flow
-// zrobil dokladnie to, o co go poproszono, i zwiazal kanal z cudzym kontem. Panel nie mial
-// jak tego zauwazyc: kanal byl polaczony, bez bledu, z kompletem zakresow i waznym tokenem —
-// ZDROWY wedle kazdego sita, jakie mial (kanal-stan.js).
+// ⚠️⚠️ POWOD ISTNIENIA. Operator klika „Polacz z Allegro" przy kanale, bedac zalogowanym
+// w przegladarce na INNE konto. Device flow zwiaze wtedy kanal z cudzym kontem. Panel nie ma
+// jak tego zauwazyc: kanal jest polaczony, bez bledu, z kompletem zakresow i waznym tokenem —
+// ZDROWY wedle kazdego sita (kanal-stan.js).
 //
-// Przez kilkadziesiat minut poller ciagnal cudze zamowienia pod nazwa allegro_b: zdublowane
-// zamowienia, zdublowane PLATNOSCI (przychod policzony dwa razy w raportach), watki i wiadomosci
+// Poller ciagnie wtedy cudze zamowienia pod nazwa kanalu: zdublowane zamowienia,
+// zdublowane PLATNOSCI (przychod policzony dwa razy w raportach), watki i wiadomosci
 // w lustrze, a na koniec PRZESTAWIONY KURSOR POLLERA — ten ostatni po cichu
-// pomijalby prawdziwe zamowienia allegro_b z calego okna. Wyszlo to na jaw dopiero po
-// tym, jak czlowiek zobaczyl ten sam watek dwa razy na ekranie.
+// pomija wlasciwe zamowienia kanalu z calego okna.
 //
 // ⚠️ IDENTYFIKATOR KONTA NIE JEST POSWIADCZENIEM (reguła: sekrety nie wychodzą — dotyczy tokenow i hasel).
 // Wolno go pokazac — i trzeba, bo to JEDYNA rzecz, po ktorej czlowiek pozna, ze przewiazal
@@ -22,7 +20,7 @@ import { payloadTokenu } from './token-jwt.js';
  * Identyfikator konta Allegro z tokenu, albo `null`, gdy tokenu nie da sie odczytac.
  *
  * ⚠️ ZAWSZE NAPIS. Allegro potrafi podac `user_name` jako liczbe, a porownanie miedzy
- * kanalami musi isc miedzy tymi samymi typami — inaczej 75246625 !== '75246625'
+ * kanalami musi isc miedzy tymi samymi typami — inaczej 10000029 !== '10000029'
  * i kolizja przechodzi niezauwazona.
  */
 export function kontoZTokenu(accessToken) {

@@ -124,7 +124,7 @@ describe('sprzedaz', () => {
     expect(k2.uwagi).toContain('korekta do faktury id 99');
   });
   // ⚠️ Encja korekty inFaktu NIESIE numer faktury pierwotnej w `corrected_invoice_number`
-  // (sprawdzone na zywym koncie, patrz services/korekta.js) — i to jest zrodlo
+  // (patrz services/korekta.js) — i to jest zrodlo
   // PIERWSZE, bo dziala takze dla korekty do faktury spoza tej paczki, gdzie mapa po id nic
   // nie wie. `parent_id` bywa wtedy nieprzydatne albo wskazuje poza miesiac.
   it('korekta bierze numer pierwotnej z corrected_invoice_number, nawet gdy parent_id wskazuje poza paczke', () => {

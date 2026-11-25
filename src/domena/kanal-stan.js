@@ -96,7 +96,7 @@ export function stanKanalu(wejscie) {
   // ⚠️⚠️ KANAL NA CUDZYM KONCIE — AWARIA DANYCH, NIE UPRZEDZENIE. Sprawdzane PRZED terminem
   // i przed uprawnieniami, bo tamte dwa moga poczekac, a ten kanal W TEJ CHWILI sciaga cudze
   // zamowienia pod swoja nazwa: dubluje zamowienia i platnosci (przychod liczony dwa razy)
-  // i przestawia kursor pollera, przez co prawdziwe zamowienia zostaja po cichu pominiete.
+  // i przestawia kursor pollera, przez co wlasciwe zamowienia zostaja po cichu pominiete.
   //
   // ⚠️ TU LEZY POWOD, DLA KTOREGO W TYM STANIE MUSI BYC PRZYCISK. Kanal na cudzym koncie
   // przechodzi przez pozostale sita jako zdrowy — polaczony, bez bledu, komplet zakresow,

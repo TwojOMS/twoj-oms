@@ -45,8 +45,7 @@ beforeEach(() => {
 });
 
 // ⚠️ DOPASOWANIE PO `corrected_invoice_number`, NIE PO REFERENCJI ZADANIA. Encja korekty
-// NIE NIESIE `invoice_task_reference_number` — sprawdzone wprost na zywym koncie (notatka
-// 2026-08-14-oms-zwroty-pomiar.md: `REF? null`, klucza nie ma na liscie pol).
+// NIE NIESIE `invoice_task_reference_number` — klucza nie ma na liscie pol.
 // Numer korygowanej faktury panel zna z `z.faktura.numer`.
 describe('doczytanie numeru korekty', () => {
   it('znajduje korekte po numerze KORYGOWANEJ faktury i zapisuje numer', async () => {

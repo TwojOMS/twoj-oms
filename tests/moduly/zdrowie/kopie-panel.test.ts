@@ -153,7 +153,7 @@ describe('usługa zdrowie.kopie i /health (kompozycja jak u klienta)', () => {
   }
   const UWAGA_TF = `${NAZWA_TWOJEFAKTURY.mianownik} trzyma faktury tylko w bazie, a nadzór kopii jest wyłączony (brak OMS_KOPIE_KATALOG) — kopia bazy musi trafiać poza ten dysk (oms-kopia).`;
 
-  // Zrzut sprzed B16a (e265efe): inFakt bez OMS_KOPIE_KATALOG — produkcja właściciela. Umowa z czujką monitoring.
+  // Zrzut sprzed B16a (e265efe): inFakt bez OMS_KOPIE_KATALOG. Umowa z czujką monitoring.
   const HEALTH_PRZED =
     '{"ok":true,"alarmy":[],"uwagi":[],"poller":{"zdrowy":true,"zrodla":[]},"czuwaczKsef":{"wlaczony":false,"zdrowy":true,"okAt":null,"wiekS":null,"blad":null,"bladAt":null,"bladSwiezszy":false},"czuwaczPrzesylek":{"wlaczony":false,"zdrowy":true,"okAt":null,"wiekS":null,"blad":null,"bladAt":null,"bladSwiezszy":false},"czuwaczOstrzezen":{"wlaczony":true,"zdrowy":true,"okAt":null,"wiekS":null,"blad":null,"bladAt":null,"bladSwiezszy":false},"czuwaczKosztow":{"wlaczony":false,"zdrowy":true,"ostatnieUdaneAt":null,"wiekS":null,"blad":null,"bladAt":null,"stan":"brak tokenu KSeF"},"czuwaczPowiadomien":{"wlaczony":true,"zdrowy":true,"odswiezoneAt":null,"wiekS":null,"czasMs":null,"blad":null,"bladAt":null},"kanaly":[],"proces":{"startAt":"2026-10-28T10:00:00.000Z","wiekS":0}}';
 

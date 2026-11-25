@@ -4,7 +4,7 @@ import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';
 import { rozpocznijPrzesylke, zakonczPrzesylke, zapiszStatusDpd } from '../../../src/moduly/wysylka/db/przesylki.js';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 
-// UKLAD ZAKLADKI /przesylki — trzy zgloszenia właściciela z 18.09.2026:
+// UKLAD ZAKLADKI /przesylki — trzy wymagania:
 //  1. zmiana filtra WYRZUCALA ze statusu, na ktorym operator stal (formularz szedl GET-em
 //     bez `pokaz`, wiec trasa spadala na domyslne `w_drodze`);
 //  2. brak gotowych przedzialow „Ten miesiac" i „Ostatnie 7 dni";

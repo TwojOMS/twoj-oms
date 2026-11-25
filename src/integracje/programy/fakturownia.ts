@@ -87,7 +87,7 @@ const POLA_SPRZEDAWCY = [
 const DNI_PRZED_SPRZEDAZA = 30;
 
 const odmowa = (komunikat: string) => bladOperatora(komunikat, { status: 400 });
-// Profil próby Fakturowni (prywatna piaskownica) — KSeF tylko na atrapie, nigdy przez prawdziwe konto.
+// Profil próby Fakturowni (prywatna piaskownica) — KSeF tylko na atrapie, nigdy przez konto programu.
 export const ODMOWA_KSEF_PIASKOWNICY =
   'Piaskownica: wysyłka do KSeF przez prawdziwą Fakturownię jest wyłączona — sprawdzisz ją na atrapie.';
 

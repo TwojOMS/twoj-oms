@@ -131,9 +131,8 @@ describe('KSeF w kliencie inFaktu', () => {
   // ⚠️⚠️ WYSYLKA JEST PER DOKUMENT — SPROSTOWANIE Z 07.08.2026. Do tego dnia testy tutaj
   // opisywaly wywolanie WSADOWE (`/v3/ksef2/documents/send.json` z `{uuids: [...]}`) i byly
   // ZIELONE, bo caly ich swiat to atrapa `fetch`: zgadzaly sie same ze soba, a nie z API.
-  // Zasob wsadowy NIE ISTNIEJE — kazda prawdziwa wysylka konczyla sie 404 („wysylka FV do
-  // KSeF nie dziala", zgloszenie wlasciciela). Zmierzone sonda na zywym API, wylacznie
-  // zmyslonymi identyfikatorami:
+  // Zasob wsadowy NIE ISTNIEJE — wysylka na niego konczy sie 404.
+  // Odpowiedzi API dla zmyslonych identyfikatorow:
   //   POST /v3/ksef/documents/{uuid}/send.json    → 410 „API KSeF 1.0 zostalo wylaczone"
   //   POST /v3/ksef2/documents/send.json          → 404 z ROUTERA (HTML)
   //   POST /v3/ksef2/documents/{uuid}/send.json   → 404 JSON-owy = TRASA ISTNIEJE
@@ -141,8 +140,8 @@ describe('KSeF w kliencie inFaktu', () => {
   // Literowka w KTORYMKOLWIEK segmencie i kazda inna metoda HTTP daja 404 z routera.
   //
   // ⚠️ LEKCJA, KTORA ZOSTAJE: atrapa `fetch` nie odrzuci tego, czego wymaga prawdziwy serwer.
-  // Ta sama rodzina bledu co fikstura nadawcy bez telefonu i e-maila przy pierwszym
-  // paczkomacie (05.08) — suita byla zielona, a nadanie odbilo sie od InPostu.
+  // Ta sama rodzina bledu co fikstura nadawcy bez telefonu i e-maila przy nadaniu
+  // do paczkomatu — suita byla zielona, a nadanie odbilo sie od InPostu.
   it('wysyłka idzie na ksef2, PO JEDNYM dokumencie, z uuid w ŚCIEŻCE', async () => {
     let adres = null;
     let metoda = null;

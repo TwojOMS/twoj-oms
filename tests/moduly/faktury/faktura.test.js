@@ -110,10 +110,10 @@ describe('faktura — nabywca z kartoteki', () => {
     expect(k.city).toBe('Warszawa');
   });
 
-  // Zamówienie 1275 z briefu: sklep na pro.swietlik.example.test rozbija adres na billing.address_1
+  // Zamówienie z briefu: sklep na pro.swietlik.example.test rozbija adres na billing.address_1
   // (ulica) i billing.address_2 (numer budynku) — faktura wychodziłaby bez numeru budynku
   // nabywcy, mimo że dokument ma być dowodem księgowym z poprawnym adresem.
-  it('adres nabywcy z rozbitym address_1/address_2 (zamówienie 1275) trafia do street Z numerem', async () => {
+  it('adres nabywcy z rozbitym address_1/address_2 trafia do street Z numerem', async () => {
     const rozbity = {
       klient: {
         first_name: 'Jan',
@@ -155,7 +155,7 @@ describe('faktura — nabywca z kartoteki', () => {
 
 describe('faktura — kwoty', () => {
   // `gross_price` pozycji to SUMA LINII, nie cena za sztuke — sprawdzone na prawdziwej
-  // fakturze z konta (quantity=18, unit_net_price=2602, net_price=46829, gross_price=57600).
+  // fakturze z konta.
   // Wysylanie tu ceny jednostkowej PRZY jednoczesnym `quantity` zanizalo dokument
   // *quantity*-krotnie: 61,50 zamiast 123,00 zl.
   it('gross_price pozycji to suma linii (cena × ilość), nie cena jednostkowa', async () => {
@@ -209,7 +209,7 @@ describe('faktura — kwoty', () => {
   // ono od bariery arytmetycznej i NIGDY nie dostanie faktury z panelu — poller go nie
   // odswiezy, bo pobiera tylko to, co zmienilo sie po kursorze.
   it('zamówienie sprzed dołożenia kolumny, z PŁATNĄ dostawą, daje się zafakturować po restarcie', async () => {
-    // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+    // Odmowa niezgodnego baseline + prawidłowe reopen.
     potwierdzOdmoweHistorycznegoSchema(
       ['ALTER TABLE zamowienia DROP COLUMN koszt_dostawy_brutto'],
       ['koszt_dostawy_brutto'],
@@ -383,7 +383,7 @@ describe('faktura — kwoty', () => {
     // Poller go nie odswiezy (pobiera tylko po kursorze), wiec bez uzupelnienia z surowe_json
     // odbijaloby sie od bariery na zawsze — dokladnie ta sama pulapka, co przy koszcie dostawy.
     it('zamówienie sprzed dołożenia kolumny daje się zafakturować po restarcie', async () => {
-      // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+      // Odmowa niezgodnego baseline + prawidłowe reopen.
       potwierdzOdmoweHistorycznegoSchema(['ALTER TABLE pozycje DROP COLUMN brutto_linii'], ['brutto_linii']);
       const plik = join(mkdtempSync(join(tmpdir(), 'oms-brutto-')), 'oms.sqlite');
       const surowe = zeSklepu({
@@ -514,13 +514,13 @@ describe('faktura — termin płatności i data wystawienia', () => {
 
 // ⚠️ SZEW `datyFaktury(termin, kwotaOczekiwanaGrosze(z))` W services/faktura.js. Domena umie
 // policzyc `sale_date` i `paid_price`, trasa umie je przekazac — ale to, ze USLUGA faktycznie
-// je sklada i wsypuje do payloadu, do 2026-08-04 nie bylo trzymane NICZYM. Zmierzone: obie
+// je sklada i wsypuje do payloadu, do tej zmiany nie bylo trzymane NICZYM. Zmierzone: obie
 // mutacje przechodzily pelna suite:
 //   - `kwotaOczekiwanaGrosze(z) - 1` → dokument mowiacy „Zaplacono 122,99" przy sumie 123,00;
 //   - `datyFaktury(termin, null)` → wariant „zaplacone" ZAWSZE rzuca, cala galaz martwa.
 describe('faktura — data sprzedaży i wariant „zapłacone" w payloadzie', () => {
-  // Wplata dopisywana RECZNIE ta sama funkcja, co na karcie — wariant „zaplacone" ma od
-  // 2026-08-04 wlasna bariere (nizej), wiec zamowienie musi byc naprawde oplacone.
+  // Wplata dopisywana RECZNIE ta sama funkcja, co na karcie — wariant „zaplacone" ma
+  // wlasna bariere (nizej), wiec zamowienie musi byc naprawde oplacone.
   const zestawOplacony = (nad = {}, dopiski = []) => {
     const { db, infakt, id, faktura } = zestaw(nad);
     for (const p of dopiski) dodajPozycjeReczna(db, id, parsujNowaPozycje(p));
@@ -896,7 +896,7 @@ describe('faktura — jedna faktura na zamówienie', () => {
 describe('faktura — awaria PRZED wystawieniem nie blokuje zamówienia', () => {
   const bezStatusu = (komunikat) => Object.assign(new Error(komunikat), { dlaOperatora: true });
 
-  // Przypadek CODZIENNY przy kartotece z ~275 wpisow zakladanych latami: blad czysto
+  // Przypadek CODZIENNY przy kartotece z wieloma wpisami zakladanymi latami: blad czysto
   // lokalny, rzucany bez `status`, naprawialny w inFakcie w pol minuty. Operator czytal
   // na ekranie ostrzezenie o dokumencie, o ktory nigdy nie poproszono.
   it('duplikat NIP-u w kartotece → zwolnienie i ponowienie po naprawie w inFakcie', async () => {
@@ -1065,7 +1065,7 @@ describe('faktura — odmowy przed dotknięciem inFaktu', () => {
 });
 
 // ⚠️ USTERKA ZGLOSZONA PRZEZ WLASCICIELA: faktura wystawiona z panelu jako
-// „zaplacona" ma w inFakcie status „nieoplacona". Odczyt 60 ostatnich faktur z zywego konta:
+// „zaplacona" ma w inFakcie status „nieoplacona". Odczyt ostatnich faktur z zywego konta:
 // nasze dokumenty maja `paid_price: 15800`, `left_to_pay: 0` (czyli DOKUMENT DLA KLIENTA
 // jest poprawny i drukuje „Zaplacono"), ale `paid_date: null` i `status: 'sent'`. Faktura
 // oplacona z reki inFaktu ma `paid_date` wypelnione i `status: 'paid'`.

@@ -59,26 +59,23 @@ describe('rachunek zarzadczy', () => {
   it('przychod minus koszty daje wynik, a po ZUS i PIT — „zostaje"', () => {
     sprzedaz('2026-06-10', '12300.00'); // netto 10 000
     koszt('K1', '2026-06-05', '2000.00');
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', pit5: '779.00' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', pit5: '700.00' });
     const r = rachunekOkresu(db, { od: '2026-06-01', do: '2026-06-30' });
     expect(r.przychodNettoGrosze).toBe(1_000_000);
     expect(r.kosztyNettoGrosze).toBe(200_000);
     expect(r.wynikGrosze).toBe(800_000);
-    expect(r.zostajeGrosze).toBe(800_000 - 282_106 - 77_900);
+    expect(r.zostajeGrosze).toBe(800_000 - 242_000 - 70_000);
   });
 
   it('VAT STOI OSOBNO — to pieniadz przechodni, nie zysk', () => {
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '100.00', vat7: '1617.00' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '100.00', vat7: '1500.00' });
     const r = rachunekOkresu(db, { od: '2026-06-01', do: '2026-06-30' });
-    expect(r.vatGrosze).toBe(161_700);
+    expect(r.vatGrosze).toBe(150_000);
     expect(r.zostajeGrosze).toBe(-10_000); // VAT nie wszedl do rachunku
   });
 
   it('BRAK WIERSZA ZUS daje ostrzezenie i pusta sekcje, NIGDY zera', () => {
-    // ⚠️ MIESIAC MUSI BYC SPOZA `wgrajDaneStartowe` (db/dane-miesieczne.js) — ta migracja
-    // wgrywa 2026-01…2026-06 z zus.csv przy KAZDYM otwarciu bazy, takze ':memory:'. Test
-    // pisany na czerwcu nie sprawdzalby wiec niczego: wiersz tam JEST i zawsze bedzie, wiec
-    // sciezka „brak danych" nigdy by sie nie wykonala. Lipiec jest pierwszym niewgranym.
+    // Lipiec bez wpisu danych miesiecznych — sciezka „brak danych" musi sie wykonac.
     // Sprzedaz stoi 1 lipca, bo granica historii testu to 2026-07-02 — dzieki temu przychod
     // jest niezerowy i widac, ze `null` bierze sie z BRAKU ZUS-u, a nie z pustego okresu.
     sprzedaz('2026-07-01', '12300.00');
@@ -91,10 +88,10 @@ describe('rachunek zarzadczy', () => {
   it('POKRYCIE PONIZEJ 95% wylacza kategorie i prog rentownosci', () => {
     sprzedaz('2026-03-10', '12300.00');
     koszt('K1', '2026-03-05', '500.00');
-    zapiszDaneMiesiaca(db, '2026-03', { zusRazem: '2359.30', pit5: '0.00', kpirKoszty: '4245.83' });
+    zapiszDaneMiesiaca(db, '2026-03', { zusRazem: '2020.00', pit5: '0.00', kpirKoszty: '4000.00' });
     const r = rachunekOkresu(db, { od: '2026-03-01', do: '2026-03-31' });
     expect(r.kosztyZnane).toBe(false);
-    expect(r.pokrycieKosztow).toBeCloseTo(11.8, 1);
+    expect(r.pokrycieKosztow).toBeCloseTo(12.5, 1);
     expect(r.kategorie).toBeNull();
     // ⚠️ Wskazniki gasna RAZEM z kategoriami. Prog rentownosci policzony z jednej osmej
     // wydatkow wychodzi niski i wiarygodny naraz — to jest dokladnie to zmyslenie, przed
@@ -104,23 +101,23 @@ describe('rachunek zarzadczy', () => {
 
   it('POKRYCIE POWYZEJ 95% wpuszcza kategorie', () => {
     sprzedaz('2026-06-10', '12300.00');
-    koszt('K1', '2026-06-05', '2881.04');
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', kpirKoszty: '2881.04' });
+    koszt('K1', '2026-06-05', '2900.00');
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', kpirKoszty: '2900.00' });
     const r = rachunekOkresu(db, { od: '2026-06-01', do: '2026-06-30' });
     expect(r.kosztyZnane).toBe(true);
     expect(r.kategorie.length).toBeGreaterThan(0);
     // Faktura ma NIP Allegro, wiec `wgrajKategorieStartowe` daje jej „Prowizje sprzedażowe"
     // (typ `zmienny`) — koszt obslugi liczy sie z tej jednej kategorii na jedno zamowienie.
-    expect(r.wskazniki.kosztObslugiGrosze).toBe(288_104);
-    expect(r.wskazniki.marzaPoZmiennych).toBeCloseTo(71.19, 1);
+    expect(r.wskazniki.kosztObslugiGrosze).toBe(290_000);
+    expect(r.wskazniki.marzaPoZmiennych).toBeCloseTo(71.0, 1);
     // Numer „K1" nie niesie okresu, wiec prowizja zostaje przy miesiacu WYSTAWIENIA.
-    expect(r.prowizjaAllegro).toEqual({ nettoGrosze: 288_104, dokumentow: 1 });
+    expect(r.prowizjaAllegro).toEqual({ nettoGrosze: 290_000, dokumentow: 1 });
   });
 
   it('BEZ pola kontrolnego KPiR raport powstaje normalnie i o nim milczy', () => {
     sprzedaz('2026-06-10', '12300.00');
     koszt('K1', '2026-06-05', '2000.00');
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00' });
     const r = rachunekOkresu(db, { od: '2026-06-01', do: '2026-06-30' });
     expect(r.pokrycieKosztow).toBeNull();
     expect(r.roznicaPrzychodu).toBeNull();
@@ -145,10 +142,8 @@ describe('rachunek zarzadczy', () => {
   it('KATEGORIA DOKUMENTU wchodzi do rachunku, a nie kategoria z mapy NIP-u', () => {
     koszt('K9', '2026-06-05', '1000.00'); // NIP Allegro → mapa daje „Prowizje sprzedażowe"
     przypnijKategorieDoDokumentu(db, 'K9', 'Reklama', 'zmienny');
-    // ⚠️ `wgrajDaneStartowe` wgrywa czerwiec z `kpir_koszty = 2881.04` przy KAZDYM otwarciu
-    // bazy, takze ':memory:' — bez nadpisania pokrycie wychodzi 35% i rozbicie na kategorie
-    // W OGOLE SIE NIE LICZY (prog 95%). Test swiecilby wtedy na `null`, nie na regule.
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', kpirKoszty: '1000.00' });
+    // KPiR rowny kosztom dokumentow: pokrycie 100%, wiec rozbicie na kategorie sie liczy (prog 95%).
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', kpirKoszty: '1000.00' });
     const r = rachunekOkresu(db, { od: '2026-06-01', do: '2026-06-30' });
     expect(r.kategorie.map((k) => k.kategoria)).toEqual(['Reklama']);
     expect(r.kategorie[0].nettoGrosze).toBe(100_000);
@@ -169,7 +164,7 @@ describe('rachunek zarzadczy', () => {
       kategoriaDokumentu: 'Reklama',
       typDokumentu: 'zmienny',
     });
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', kpirKoszty: '400.00' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', kpirKoszty: '400.00' });
     const r = rachunekOkresu(db, { od: '2026-06-01', do: '2026-06-30' });
     expect(r.kategorie).toEqual([{ kategoria: 'Reklama', typ: 'zmienny', nettoGrosze: 40_000, dokumentow: 1 }]);
     // ⚠️ TYP JEDZIE RAZEM Z KATEGORIA — na nim stoi prog rentownosci. Wpadniety do „drobne"
@@ -221,8 +216,8 @@ describe('rachunek zarzadczy', () => {
     sprzedaz('2026-06-10', '24600.00');
     koszt('K1', '2026-05-05', '1000.00');
     koszt('K2', '2026-06-05', '2000.00');
-    zapiszDaneMiesiaca(db, '2026-05', { zusRazem: '2369.59', pit5: '287.00' });
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', pit5: '779.00' });
+    zapiszDaneMiesiaca(db, '2026-05', { zusRazem: '2040.00', pit5: '250.00' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', pit5: '700.00' });
     const r = rachunekOkresu(db, { od: '2026-05-01', do: '2026-06-30' });
     const suma = r.miesiacami.reduce((s, m) => s + m.wynikGrosze, 0);
     expect(suma).toBe(r.wynikGrosze);

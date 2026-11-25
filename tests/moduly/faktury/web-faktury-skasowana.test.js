@@ -4,8 +4,6 @@ import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';
 
 // ODNOTOWANIE „SKASOWAŁEM TĘ FAKTURĘ W inFAKCIE" — PO PRZEPROWADZCE Z KARTY NA /faktury
-// (prośba właściciela 2026-09-01: „na co dzień jest to nieużywane — chyba ani razu nie
-// skorzystałem z tego").
 //
 // ⚠️⚠️ NAJWAŻNIEJSZA RZECZ W TYM PLIKU: lista kandydatów idzie Z BAZY PANELU, nigdy z inFaktu.
 // Zakładka /faktury pokazuje dokumenty pobrane z inFaktu NA ŻYWO, a faktura tam skasowana

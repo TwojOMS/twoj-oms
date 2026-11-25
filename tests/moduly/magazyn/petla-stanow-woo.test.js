@@ -1,5 +1,5 @@
 // Pętla stanów Woo (D24, D53, D54, D61, D64). Sklep tylko przez atrapę `fetchImpl`
-// podaną prawdziwemu klientowi Woo — żadnego żądania do prawdziwego sklepu.
+// podaną klientowi Woo — żadnego żądania do sklepu.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { modulyDla } from '../../../src/moduly/lista.ts';

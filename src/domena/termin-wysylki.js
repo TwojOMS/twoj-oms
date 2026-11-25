@@ -172,8 +172,8 @@ export function dniPoTerminie(termin, chwila) {
 /**
  * Dni robocze od startu do wysłania — albo `null`, gdy pytanie nie ma sensu.
  *
- * ⚠️⚠️ WYSŁANE PRZED OPŁACENIEM ODDAJE `null`, NIE ZERO. W danych z produkcji zdarzają się
- * zamówienia z `wyslane_at` wcześniejszym niż `oplacone_at` (nawet o kilka dni). Arytmetyka
+ * ⚠️⚠️ WYSŁANE PRZED OPŁACENIEM ODDAJE `null`, NIE ZERO. Zamówienie może mieć
+ * `wyslane_at` wcześniejsze niż `oplacone_at`. Arytmetyka
  * bez tego warunku dałaby liczbę ujemną albo — po `Math.max(0, …)` — zero, czyli „wysłane
  * tego samego dnia": NAJLEPSZY możliwy wynik dla przypadku, który w ogóle nie powinien
  * wchodzić do statystyki.

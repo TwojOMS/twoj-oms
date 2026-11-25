@@ -12,13 +12,13 @@ import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 
-// Zgloszenie wlasciciela ze zrzutu: karta zamowienia i ekran nadania pokazuja
-// w polu „Firma" IMIE I NAZWISKO klienta przy KAZDYM zamowieniu od osoby prywatnej.
+// Karta zamowienia i ekran nadania nie moga pokazywac w polu „Firma" imienia i nazwiska klienta
+// przy zamowieniu od osoby prywatnej.
 //
 // ⚠️ TO NIE JEST KOSMETYKA — i dlatego ten plik istnieje osobno. Podstawienie nazwiska pod
 // `company` bylo CELOWE (DPD wymaga niepustego <company> na etykiecie), ale siedzialo
 // w `adresZeSklepu()` / `adresOdbiorcy()`, czyli we WSPOLNYM zrodle dla karty, ekranu
-// nadania i klienta kuriera. Skutek zmierzony sonda na modulach domeny:
+// nadania i klienta kuriera. Skutek:
 //
 //   1. Operator, ktory WYKASUJE nazwisko z pola „Firma", widzi, ze pole wraca do tej samej
 //      wartosci i NIE dostaje znacznika „zmienione recznie" — czyli klikniecie wyglada na
@@ -102,7 +102,7 @@ describe('pole „Firma": warstwa domenowa NIE podstawia juz nazwiska', () => {
     expect(adresZeSklepu(z).company).toBe('Lustrzanka Sp. z o.o.');
   });
 
-  // firmaZPlatnosci() zostaje NIETKNIETA — to osobna regula (zamowienie 1277) i nie ma nic
+  // firmaZPlatnosci() zostaje NIETKNIETA — to osobna regula i nie ma nic
   // wspolnego z fallbackiem na nazwisko.
   it('firma z bloku PLATNOSCI przy tym samym adresie dalej dziala', () => {
     const z = osobaPrywatna({

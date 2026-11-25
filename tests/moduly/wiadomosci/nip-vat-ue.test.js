@@ -6,16 +6,15 @@ import { znormalizujKlienta } from '../../../src/domena/klient-staly.js';
 import { normalizujNip } from '../../../src/domena/klient-zbiorczy.js';
 import { nipDoZapytania } from '../../../src/domena/gus.js';
 
-// NUMER VAT-UE NA KARCIE STAŁEGO KLIENTA (26.08.2026, zgłoszenie właściciela: słowackiego
-// klienta Alfatrend „nie da się wpisać do karty stałych klientów ani założyć mu zamówienia
-// okresowego").
+// NUMER VAT-UE NA KARCIE STAŁEGO KLIENTA: numer z prefiksem kraju (np. słowacki) ma się dać wpisać
+// do karty i ma pozwolić założyć zamówienie okresowe.
 //
-// Zmierzone przyczyny były DWIE i żadna nie krzyczała:
+// Przyczyny usterki były DWIE i żadna nie krzyczała:
 //
 //  1. `body.nip ?? faktura.nip` — `??` łapie wyłącznie `null`/`undefined`, a formularz
 //     zawsze wysyła pole `nip`, więc PUSTY napis wygrywał z wypełnionym „NIP na fakturze".
 //     Karta zapisywała się BEZ NIP-u, a bez niego panel nie wskaże nabywcy faktury
-//     okresowej (web/routes/okresy.js) — stąd „nie da się założyć zamówienia okresowego".
+//     okresowej (web/routes/okresy.js) — więc nie da się założyć zamówienia okresowego.
 //
 //  2. `normalizujNip` kasowała wszystko, co nie jest cyfrą, więc „SK1000000001" zapisywało
 //     się jako „1000000001" — dziesięć cyfr, czyli numer WYGLĄDAJĄCY NA POLSKI NIP.

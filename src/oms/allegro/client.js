@@ -943,7 +943,7 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
    * identyfikatora — smiec w miejscu id daje to samo 400, podczas gdy zasob nadrzedny oddaje
    * na tym samym smieciu 422 z komunikatem walidacji.
    *
-   * Zostaja dwie hipotezy, nierozroznialne bez pierwszej prawdziwej faktury: albo GET nie jest
+   * Zostaja dwie hipotezy, nierozroznialne bez odpowiedzi dla zamowienia z faktura: albo GET nie jest
    * wspierany mimo obecnosci w dokumentacji, albo `400` znaczy „to zamowienie nie ma ZADNEJ
    * faktury" (a nasze wszystkie jej nie maja, tak samo jak zamowienie o zmyslonym id).
    *
@@ -1338,9 +1338,8 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
   // obsługiwane WYŁĄCZNIE przez `/messaging`. Gdy to nastąpi, ta metoda ma ZNIKNĄĆ razem
   // z moduly/wiadomosci/services/dyskusje.js, a nie zostac „na wszelki wypadek".
   //
-  // ⚠️ KSZTAŁT ODPOWIEDZI — ZMIERZONY na żywym koncie, nie założony. Odpowiedz ma
-  // DOKLADNIE JEDNO pole najwyzszego poziomu: `issues` (tablica). Nazwa kolekcji byla wczesniej
-  // zgadnieta i trafiona.
+  // ⚠️ KSZTAŁT ODPOWIEDZI. Odpowiedz ma
+  // DOKLADNIE JEDNO pole najwyzszego poziomu: `issues` (tablica).
   //
   // ⚠️⚠️ `totalCount` NIE ISTNIEJE w tej odpowiedzi, wiec `razem` jest ZAWSZE `null`. Dzis nic
   // na nim nie stoi (moduly/wiadomosci/services/dyskusje.js czyta wyłącznie pierwszą stronę), ale ktokolwiek

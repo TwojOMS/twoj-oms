@@ -10,10 +10,9 @@ import {
   PROG_ZAJECIA_MS,
 } from '../../../src/moduly/faktury/db/kolejka-druku-faktur.js';
 
-// ⚠️ DRUK FAKTURY NA BROTHERZE (2026-08-09, prośba właściciela: przycisk „Drukuj" obok
-// „Pobierz PDF").
+// ⚠️ DRUK FAKTURY NA BROTHERZE: przycisk „Drukuj" obok „Pobierz PDF".
 //
-// ⚠️⚠️ SEDNO, ZMIERZONE PRZED BUDOWĄ: **Brother MFC-J6510DW nie przyjmuje PDF-a.** Jego IPP
+// ⚠️⚠️ SEDNO: **Brother MFC-J6510DW nie przyjmuje PDF-a.** Jego IPP
 // ogłasza `document-format-supported`: image/urf, application/octet-stream,
 // application/vnd.brother-hbp — bez `application/pdf`, bez PostScriptu, bez PCL-a. Surowy
 // tekst na port 9100 nie wydrukował ani jednej strony (licznik stron drukarki bez zmian).
@@ -193,8 +192,7 @@ describe('czuwacz pobiera PDF i potwierdza wydruk', () => {
   });
 });
 
-// ⚠️⚠️ CZUWACZ WOLNO URUCHOMIC NA KILKU KOMPUTERACH NARAZ (prośba właściciela 2026-08-09:
-// „na produkcyjnym też jest brother, czy można to na obu odpalić?"). Oba mają sterownik
+// ⚠️⚠️ CZUWACZ WOLNO URUCHOMIC NA KILKU KOMPUTERACH NARAZ. Oba mają sterownik
 // TEJ SAMEJ drukarki WiFi, więc bez zajmowania zadań każda faktura wyjechałaby tyle razy,
 // ile czuwaczy akurat działa. To jest jedyna rzecz, która o tym decyduje — stąd te testy.
 describe('dwa stanowiska nie drukują tego samego dwa razy', () => {

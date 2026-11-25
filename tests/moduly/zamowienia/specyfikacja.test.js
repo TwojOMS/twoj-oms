@@ -250,14 +250,14 @@ describe('dane specyfikacji zamowienia', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Cztery uzupelnienia kartki z 24.08.2026 (prosba wlasciciela): paragon zamiast ciszy
+// Cztery uzupelnienia kartki: paragon zamiast ciszy
 // przy sprzedazy bez faktury, data platnosci, uwagi klienta oraz jednoznaczny podpis
 // pod data u gory dokumentu.
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('data zamowienia i data platnosci', () => {
   // Pytanie wlasciciela wprost: „czy data na gorze to data zamowienia?". Tak — i ten test
-  // ma to utrwalic, zeby odpowiedz nie zalezala od pamieci.
+  // ma to utrwalic.
   it('data u gory to dzien ZLOZENIA zamowienia, w czasie warszawskim', () => {
     // 22:30 UTC 4 sierpnia to juz 5 sierpnia w Polsce — gdyby data szla z UTC, wyszedlby 04.
     const d = daneSpecyfikacji(zam({ utworzone_at: '2026-08-04T22:30:00.000Z' }), { sprzedawca: SPRZEDAWCA });
@@ -345,10 +345,9 @@ describe('uwagi klienta', () => {
 //
 // `zamowienia.uwagi` niesie DWIE rozne rzeczy: slowa klienta (`customer_note`,
 // `messageToSeller`) oraz slad, ktory panel indywidualny wpisuje KAZDEMU zamowieniu
-// zalozonemu z karty — razem z wewnetrznym odnosnikiem do niej. Pomiar na produkcji
-// Z pieciu ostatnich zamowien z niepustymi uwagami CZTERY mialy wlasnie
-// ten znacznik. Bez filtra kazda taka paczka wyjechalaby z kartka „Uwagi klienta:
-// Zamówienie indywidualne — karta e218b78e-… https://…".
+// zalozonemu z karty — razem z wewnetrznym odnosnikiem do niej.
+// Bez filtra kazda taka paczka wyjechalaby z kartka „Uwagi klienta:
+// Zamówienie indywidualne — karta <id> https://…".
 describe('znacznik techniczny panelu nie jest uwagami klienta', () => {
   // Format znacznika DOSLOWNIE jak w panelu indywidualnym (przedrostek + id karty + \n + adres karty),
   // celowo bez stalej z OMS-u: zmiana UWAGA_Z_KARTY bez zmiany panelu ma tu zaczerwienic test.

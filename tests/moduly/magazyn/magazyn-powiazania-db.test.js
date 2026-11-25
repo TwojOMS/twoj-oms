@@ -62,7 +62,7 @@ describe('niepowiazaneOfertyAllegro — co wchodzi na liste roboty', () => {
     produkt({ nazwa: 'Jeszcze nie' });
     powiazProdukt(db, powiazana, kartaId);
 
-    // Rozstrzygniecie wlasciciela: „Ofertę raz powiązaną panel ma przestać proponować".
+    // Ofertę raz powiązaną panel ma przestać proponować.
     expect(nazwy(niepowiazaneOfertyAllegro(db, ['allegro_swietlik', 'allegro_polcien2']))).toEqual(['Jeszcze nie']);
   });
 
@@ -110,7 +110,7 @@ describe('kartyDoPowiazania — katalog kandydatow', () => {
   });
 
   it('pusty rejestr oddaje pusto — to jest STAN DZISIEJSZY produkcji, nie przypadek krancowy', () => {
-    // Na produkcji jest 447 ofert Allegro i ZERO kart: zakladanie kart to osobny przycisk.
+    // Lustro moze miec setki ofert Allegro i ZERO kart: zakladanie kart to osobny przycisk.
     produkt({ nazwa: 'Oferta bez katalogu' });
     expect(kartyDoPowiazania(db)).toEqual([]);
   });
@@ -138,7 +138,7 @@ describe('powiazOfertyHurtem — zatwierdzenie wielu par w JEDNEJ transakcji', (
   });
 
   // ⚠️⚠️ STRAZNIK STANU NIEAKTUALNEGO. Panel nie ma JavaScriptu, wiec formularz zyje
-  // w karcie przegladarki tak dlugo, jak dlugo jest otwarta — a przy 447 wierszach jest
+  // w karcie przegladarki tak dlugo, jak dlugo jest otwarta — a przy setkach wierszy jest
   // otwarty dlugo. Druga karta, przycisk Wstecz albo powtorzone wyslanie tego samego
   // formularza przyniosly by pare, ktora ktos juz rozstrzygnal INACZEJ. Bezwarunkowy
   // UPDATE nadpisalby tamten wybor po cichu.

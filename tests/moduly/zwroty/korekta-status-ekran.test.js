@@ -1,4 +1,4 @@
-// „zlecenie sprzed wydania” (dopisek właściciela): zwrot z rezerwacją korekty i referencją, które zostawił
+// „zlecenie sprzed wydania”: zwrot z rezerwacją korekty i referencją, które zostawił
 // stary kod, a inFakt dla tej referencji oddaje 422. Wejście na ekran zwrotu ma to odblokować samo: odczyt statusu →
 // `korekta_blad` po polsku + zwolnienie rezerwacji → przycisk „Wystaw korektę” wraca. Bez operacji na bazie.
 //

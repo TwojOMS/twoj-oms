@@ -36,15 +36,14 @@ import { czyKanalAllegro } from './wysylka.js';
 // ⚠️⚠️ BIAŁA LISTA JEST OGRANICZENIEM NASZYM, NIE ALLEGRO: usługa, której tu nie ma, nie nada
 // się z OMS-u, choć Allegro by ją przyjęło. Usługa spotykana w zamówieniach wymaga wpisu.
 //
-// ⚠️ IDENTYFIKATORY ZMIERZONE, NIE PRZEPISANE Z KATALOGU PO NAZWIE. Źródło: `delivery.method.id`
-// z SUROWYCH prawdziwych zamówień, zestawione z `GET /shipment-management/delivery-services`.
+// ⚠️ IDENTYFIKATORY BIERZEMY Z `delivery.method.id` ZAMÓWIEŃ, NIE Z KATALOGU PO NAZWIE;
+// zestawiamy je z `GET /shipment-management/delivery-services`.
 // Dopasowanie po nazwie jest zawodne i dlatego go nie użyto: „Allegro Kurier DPD" daje
 // w katalogu CZTERY trafienia, a usługi DHL z zamówień nie pasują do katalogu wcale — tam noszą
 // sufiks „(AD)".
 //
 // ⚠️ PUNKT ODBIORU PRZECHODZI SAM i to nie jest założenie: `delivery-proposals` oddaje
-// `receiver.point` równy naszej kolumnie `punkt_odbioru` (zmierzone na zamówieniu
-// z automatem ORLEN), a adapter WzA rozlewa całą podpowiedź przez `...p`.
+// `receiver.point` równy naszej kolumnie `punkt_odbioru`, a adapter WzA rozlewa całą podpowiedź przez `...p`.
 // Gdyby Allegro tego pola kiedyś nie przysłało, paczka pojechałaby pod adres DOMOWY
 // kupującego zamiast do automatu — dlatego zmiana tego rozlania wymaga ponownego pomiaru.
 //
@@ -88,8 +87,8 @@ export const METODY_WZA = {
   '0b257488-c85d-4507-b967-9b45ffbfa2e8': { nazwa: 'Allegro One Box, DPD', pobranie: false, wymagaKonta: false },
   // Zmierzone w katalogu: owner ALLEGRO, credentialsId null,
   // cashOnDelivery {"limit":6000,"currency":"PLN","paymentType":"WALLET_TRANSFER","forceRequireIban":false}
-  // — ten sam profil pobrania, co „Kurier DPD pobranie (AD)". `delivery-proposals` prawdziwego zamówienia
-  // oddało `receiver.point` równy `punkt_odbioru` i kwotę pobrania równą kwocie zamówienia.
+  // — ten sam profil pobrania, co „Kurier DPD pobranie (AD)". `delivery-proposals` oddaje
+  // `receiver.point` równy `punkt_odbioru` i kwotę pobrania równą kwocie zamówienia.
   // Wariant bez pobrania (`06af1169-…`) jest w katalogu, ale nie w żadnym zamówieniu — nie wpisany.
   '16af1169-db74-4e94-a16d-f2c599280e3c': {
     nazwa: 'Allegro Odbiór w Punkcie DPD Pickup pobranie (AD)',

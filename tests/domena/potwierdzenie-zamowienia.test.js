@@ -109,8 +109,8 @@ describe('treść potwierdzenia', () => {
     expect(t).toContain('00-950 Warszawa');
   });
 
-  // ⚠️ SEKCJA FAKTURY POKAZUJE SIĘ ZAWSZE — także z odpowiedzią „Nie” (21.08.2026,
-  // prośba właściciela). Wcześniej znikała, gdy klient faktury nie chciał — czyli jedyny
+  // ⚠️ SEKCJA FAKTURY POKAZUJE SIĘ ZAWSZE — także z odpowiedzią „Nie”.
+  // Gdyby znikała, gdy klient faktury nie chce, jedyny
   // moment, w którym da się to bezkosztowo sprostować, przechodził bez śladu.
   it('o fakturze mówi ZAWSZE — „Nie” też jest odpowiedzią', () => {
     expect(trescPotwierdzenia(zam()).tekst).toContain('FAKTURA\n  Nie');
@@ -133,7 +133,7 @@ describe('treść potwierdzenia', () => {
 });
 
 describe('adres dostawy w mailu', () => {
-  // ⚠️ Zmierzone na zywym zamowieniu R/2026/013: zamowienie telefoniczne bywa
+  // ⚠️ Zamowienie telefoniczne bywa
   // zakladane z samym e-mailem klienta, a panel pokazuje ten e-mail w polu nazwy odbiorcy.
   // Bez warunku mail twierdzilby, ze dostawa pojdzie „na odbiorca@example.test".
   it('sama nazwa bez ulicy i miasta NIE jest adresem', () => {

@@ -102,7 +102,7 @@ export function zakresMiesiaca(miesiac) {
 /**
  * Stan dokumentu wobec KSeF — TRZY odpowiedzi, nie dwie.
  *
- * ⚠️ ROZSTRZYGA `ksef_number`, A NIE `ksef_data`. Zmierzone na żywym koncie: faktura VAT pola
+ * ⚠️ ROZSTRZYGA `ksef_number`, A NIE `ksef_data`. Faktura VAT pola
  * `ksef_data` w ogóle nie oddaje (także przy `fields=…,ksef_data`); ma je dopiero korekta.
  * Reguła oparta na obiekcie działałaby na korektach i milczała na fakturach — czyli tam,
  * gdzie jest cały ruch.
@@ -173,8 +173,7 @@ const PLATNOSC_POBRANIE = 'delivery';
  * Czy inFakt uważa ten dokument za zapłacony — TRZY odpowiedzi, nie dwie.
  *
  * ⚠️⚠️ POWSTAŁA Z ROZJECHANIA SIĘ DWÓCH KOPII TEJ SAMEJ ODPOWIEDZI. Pas długów pytał
- * o `status`, a kolumna „Płatność" obok — o `left_to_pay`. Zmierzone na żywym koncie:
- * dokumenty ze `status: paid` i niezerowym `left_to_pay` istnieją, więc pas milczał, a kolumna
+ * o `status`, a kolumna „Płatność" obok — o `left_to_pay`. Dokumenty ze `status: paid` i niezerowym `left_to_pay` istnieją, więc pas milczał, a kolumna
  * świeciła na czerwono przy tej samej fakturze.
  *
  * ⚠️ OBA WARUNKI SĄ POTRZEBNE i każdy stoi przed INNĄ awarią:
@@ -207,8 +206,8 @@ export function stanZaplaty(dok) {
 /**
  * Czy ten dokument to pieniądze, na które CZEKAMY NA PRZELEW — czyli wiersz pasa długów.
  *
- * ⚠️⚠️ TO NIE JEST „left_to_pay > 0" I NIE WOLNO DO TEGO WRÓCIĆ. Pomiar na żywym koncie:
- * wśród dokumentów z `left_to_pay > 0` zdecydowana większość ma status `paid` i wypełnione
+ * ⚠️⚠️ TO NIE JEST „left_to_pay > 0" I NIE WOLNO DO TEGO WRÓCIĆ.
+ * Wśród dokumentów z `left_to_pay > 0` zdecydowana większość ma status `paid` i wypełnione
  * `paid_date`; zalegają tylko te, których status nie jest `paid`.
  *
  * Oznaczenie zapłaty w inFakcie ustawia `status` i `paid_date`, ale **`left_to_pay` zostawia

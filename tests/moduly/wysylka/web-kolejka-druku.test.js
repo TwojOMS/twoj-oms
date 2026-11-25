@@ -47,7 +47,7 @@ beforeEach(async () => {
 
 // Zbuduj jedną "nadaną" przesyłkę z prawdziwym plikiem ZPL na dysku — dokładnie stan, w
 // jakim zostawia ją services/nadanie.js po udanym nadaniu.
-function przesylkaZZpl({ numer = '1301', numerListu = '1000000000001U', tresc = '^XA^XZ' } = {}) {
+function przesylkaZZpl({ numer = '1301', numerListu = '1000000000101U', tresc = '^XA^XZ' } = {}) {
   const zamowienieId = zapiszZamowienie(db, 'pro', zmapowane({ numer }), {});
   const p = rozpocznijPrzesylke(db, zamowienieId, 'dpd');
   const sciezkaZpl = join(katalog, `${numer}-${numerListu}.zpl`);
@@ -78,7 +78,7 @@ describe('GET /kolejka-druku', () => {
     const w = dodajDoKolejki(db, przesylkaId);
     const r = await serwer.inject({ method: 'GET', url: '/kolejka-druku', headers: naglowek });
     const pozycje = JSON.parse(r.body);
-    expect(pozycje).toEqual([{ id: w.id, numerListu: '1000000000001U', zamowienie: '1301' }]);
+    expect(pozycje).toEqual([{ id: w.id, numerListu: '1000000000101U', zamowienie: '1301' }]);
   });
 
   // MUTACJA OBOWIĄZKOWA z briefu: GET /kolejka-druku oddaje też pozycje „wydrukowano" →
@@ -113,8 +113,8 @@ describe('GET /kolejka-druku', () => {
   });
 
   it('dwie pozycje w kolejce → obie wracają', async () => {
-    const a = przesylkaZZpl({ numer: '1301', numerListu: '1000000000001U' });
-    const b = przesylkaZZpl({ numer: '1302', numerListu: '1048069488099X' });
+    const a = przesylkaZZpl({ numer: '1301', numerListu: '1000000000101U' });
+    const b = przesylkaZZpl({ numer: '1302', numerListu: '1000000000102X' });
     dodajDoKolejki(db, a.przesylkaId);
     dodajDoKolejki(db, b.przesylkaId);
     const r = await serwer.inject({ method: 'GET', url: '/kolejka-druku', headers: naglowek });

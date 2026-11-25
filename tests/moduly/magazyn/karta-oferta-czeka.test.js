@@ -81,9 +81,9 @@ it('nagłówek oferty przed wysłaniem: nazwa konta, bez klucza konta i bez ext:
 
 it('nagłówek oferty wysłanej ma numer oferty Allegro i nie ma zdania o czekaniu', async () => {
   czynne(false);
-  const { kartaId } = kartaZOferta({ idZewnetrzne: '19137921550', stan: 'nieaktywna' });
+  const { kartaId } = kartaZOferta({ idZewnetrzne: '18000000102', stan: 'nieaktywna' });
   const k = await get(`/magazyn/${kartaId}`);
-  expect(naglowki(k.body)).toContain(`Allegro · ${NAZWA} · oferta 19137921550`);
+  expect(naglowki(k.body)).toContain(`Allegro · ${NAZWA} · oferta 18000000102`);
   expect(k.body).toContain('Ostatni odczyt: jeszcze nie odczytano');
   expect(k.body).not.toContain('Czeka');
 });

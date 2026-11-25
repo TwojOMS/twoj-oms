@@ -1,5 +1,5 @@
 // PRZ-160.E3.15 — atrapa wystawiania ofert Allegro dla piaskownicy i demo. To SUROWY serwer HTTP (fetchImpl):
-// za nim chodzi PRAWDZIWY createAllegroClient, więc kształty żądań i odpowiedzi pilnuje ten sam kod co na produkcji
+// za nim chodzi PRAWDZIWY createAllegroClient, więc kształty żądań i odpowiedzi pilnuje ten sam kod co w działającym OMS-ie
 // (wzór: atrapa inFaktu). Stan w bazie piaskownicy (atrapa_allegro_oferty / _operacje / _zdjecia), reset demo kasuje
 // ją razem z plikiem bazy. Kształty z pomiarów sandboxa P12–P18 (tests/fixtures/allegro/e3-pomiar-*.json);
 // `tax-settings` i błąd duplikatu nie były mierzone — kształt z dokumentacji, oznaczony niżej.

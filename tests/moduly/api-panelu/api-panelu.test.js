@@ -30,7 +30,7 @@ const naglowkiPost = { ...naglowkiGet, origin: 'http://localhost' };
 // WooCommerce. 2 x 61,50 = 123,00 zl, bez dostawy.
 const zeSklepu = (nad = {}) => ({
   zrodlo_id: 5001,
-  numer: '28060',
+  numer: '50060',
   klient: {
     first_name: 'Jan',
     last_name: 'Kowalski',
@@ -82,7 +82,7 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
 
   // ⚠️⚠️ TEN TEST JEST O PIENIADZACH I JEST POWODEM ISTNIENIA PARAMETRU `sklep`.
   // NUMER ZAMOWIENIA NIE JEST UNIKALNY MIEDZY SKLEPAMI: swietlik.example.test i pro.swietlik.example.test
-  // numeruja NIEZALEZNIE, wiec `28060` istnieje w obu naraz i zadna kolumna w bazie tego
+  // numeruja NIEZALEZNIE, wiec `50060` istnieje w obu naraz i zadna kolumna w bazie tego
   // nie zabrania. Trasa, ktora bierze „pierwsze trafienie", podpina karte panelu pod CUDZE
   // zamowienie — a wtedy panel czyta cudza zaplate, oznacza karte jako oplacona i ETAP IV
   // rusza za pieniadze, ktorych ten klient nie przelal. To dokladnie ta klasa bledu, ktora
@@ -112,11 +112,11 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
     );
     expect(idSwietlik).not.toBe(idPro);
 
-    const zeSwietlik = await pytaj('28060', '?sklep=swietlik');
+    const zeSwietlik = await pytaj('50060', '?sklep=swietlik');
     expect(zeSwietlik.statusCode).toBe(200);
     expect(zeSwietlik.json()).toMatchObject({ id: idSwietlik, sklep: 'swietlik', kwotaBrutto: '123.00' });
 
-    const zPro = await pytaj('28060', '?sklep=pro');
+    const zPro = await pytaj('50060', '?sklep=pro');
     expect(zPro.statusCode).toBe(200);
     expect(zPro.json()).toMatchObject({ id: idPro, sklep: 'pro', kwotaBrutto: '456.00' });
   });
@@ -133,11 +133,11 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
       }),
       {},
     );
-    const res = await pytaj('28060', '?sklep=swietlik');
+    const res = await pytaj('50060', '?sklep=swietlik');
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       id,
-      numer: '28060',
+      numer: '50060',
       sklep: 'swietlik',
       oplacone: true,
       anulowane: false,
@@ -152,13 +152,13 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
   // klient jeszcze nie oplacil.
   it('zamowienie bez zaplaty oddaje oplacone:false', async () => {
     zapiszZamowienie(db, 'swietlik', zeSklepu(), {});
-    const res = await pytaj('28060', '?sklep=swietlik');
+    const res = await pytaj('50060', '?sklep=swietlik');
     expect(res.json().oplacone).toBe(false);
   });
 
   it('anulowane zamowienie oddaje anulowane:true', async () => {
     zapiszZamowienie(db, 'swietlik', zeSklepu({ anulowane: 1 }), {});
-    const res = await pytaj('28060', '?sklep=swietlik');
+    const res = await pytaj('50060', '?sklep=swietlik');
     expect(res.json().anulowane).toBe(true);
   });
 
@@ -171,14 +171,14 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
   // ze trasa i tak nic by nie znalazla.
   it('bez parametru sklep — 400, mimo ze trafienie jest DOKLADNIE JEDNO', async () => {
     const id = zapiszZamowienie(db, 'swietlik', zeSklepu(), {});
-    const res = await pytaj('28060');
+    const res = await pytaj('50060');
     expect(res.statusCode).toBe(400);
     expect(res.json().powod).toMatch(/sklep/i);
     // Zadnych danych zamowienia w odmowie — panel nie ma dostac niczego, co da sie wziac
     // za odpowiedz na pytanie „ktore to zamowienie".
     expect(res.json().id).toBeUndefined();
 
-    const zSklepem = await pytaj('28060', '?sklep=swietlik');
+    const zSklepem = await pytaj('50060', '?sklep=swietlik');
     expect(zSklepem.statusCode).toBe(200);
     expect(zSklepem.json().id).toBe(id);
   });
@@ -191,7 +191,7 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
   it('pusty albo bialy sklep — 400, tak samo jak brak parametru', async () => {
     zapiszZamowienie(db, 'swietlik', zeSklepu(), {});
     for (const zapytanie of ['?sklep=', '?sklep=%20']) {
-      const res = await pytaj('28060', zapytanie);
+      const res = await pytaj('50060', zapytanie);
       expect(res.statusCode, `dla ${zapytanie}`).toBe(400);
       expect(res.json().powod).toMatch(/sklep/i);
     }
@@ -213,7 +213,7 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
   // tylko wtedy, gdy trafien jest wiecej niz jedno, swiecilaby na zielono.
   it('numer istnieje, ale w INNYM sklepie — 404, nie cudze zamowienie', async () => {
     zapiszZamowienie(db, 'swietlik', zeSklepu(), {});
-    const res = await pytaj('28060', '?sklep=pro');
+    const res = await pytaj('50060', '?sklep=pro');
     expect(res.statusCode).toBe(404);
     expect(res.json().powod).toMatch(/nie ma zamówienia/i);
     expect(res.json().id).toBeUndefined();
@@ -229,7 +229,7 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
     const b = zapiszZamowienie(db, 'swietlik', zeSklepu({ zrodlo_id: 5002 }), {});
     expect(a).not.toBe(b);
 
-    const res = await pytaj('28060', '?sklep=swietlik');
+    const res = await pytaj('50060', '?sklep=swietlik');
     expect(res.statusCode).toBe(409);
     expect(res.json().powod).toMatch(/więcej niż jedn/i);
     // Ani jednego identyfikatora „na wszelki wypadek": panel, ktory dostanie `id`, uzyje go.
@@ -242,7 +242,7 @@ describe('GET /api/zamowienia/po-numerze/:numer', () => {
     zapiszZamowienie(db, 'swietlik', zeSklepu(), {});
     const res = await app.inject({
       method: 'GET',
-      url: '/api/zamowienia/po-numerze/28060?sklep=swietlik',
+      url: '/api/zamowienia/po-numerze/50060?sklep=swietlik',
       headers: { host: 'localhost' },
     });
     expect(res.statusCode).toBe(401);

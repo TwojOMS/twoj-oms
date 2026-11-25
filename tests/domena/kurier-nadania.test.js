@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { wymagaWyboruKuriera, kurierzyDoWyboru, metodaNadania, nadanieDaZpl } from '../../src/domena/kurier-nadania.js';
 
-// ZGŁOSZENIE (zam. 1120 i 1126): do zamówienia z Allegro trzeba
-// dosłać paczkę WŁASNYM kurierem — DPD albo paczkomatem. Panel tego nie potrafił, a karta
-// mimo to pokazywała „Nadaj paczkę" i ekran nadania wypełniał komplet pól: odmowa padała
+// Do zamówienia z Allegro trzeba dosłać paczkę WŁASNYM kurierem — DPD albo paczkomatem.
+// Karta nie może pokazywać „Nadaj paczkę" ani wypełniać kompletu pól, gdy odmowa padłaby
 // dopiero z `wybierzKuriera`, po zapakowaniu paczki.
 
 const zam = (o = {}) => ({ sklep: 'allegro_swietlik', metoda_wysylki: 'allegro_dpd', pobranie: 0, ...o });
@@ -41,11 +40,11 @@ describe('kogo wolno wskazać', () => {
   });
 
   // ⚠️ PIENIĄDZE. Pobranie paczkomatowe jest zbudowane, ale UMOWA Z INPOSTEM NA NIE NIE
-  // ZOSTAŁA POTWIERDZONA — wszystkie 44 przesyłki konta mają `cod` puste, a lista usług
+  // ZOSTAŁA POTWIERDZONA — żadna przesyłka konta nie ma `cod`, a lista usług
   // organizacji nie ma wariantu pobraniowego. Paczka pojechałaby bez inkasa i bez błędu.
-  // ⚠️ 11.08.2026: przy pobraniu doszło „Wysyłam z Allegro". Ograniczenie chroniło przed
+  // ⚠️ Przy pobraniu doszło „Wysyłam z Allegro". Ograniczenie chroniło przed
   // PACZKOMATEM bez inkasa (umowa z InPostem na pobranie NIEPOTWIERDZONA), a nie przed
-  // Allegro — tam inkaso jest częścią usługi (limit 6000 zł, zmierzone na zam. #1148).
+  // Allegro — tam inkaso jest częścią usługi (limit 6000 zł).
   // Paczkomat DALEJ odpada i to jest treść tej bariery.
   it('przy pobraniu na paczce nr 1: WzA i DPD, NIGDY paczkomat', () => {
     const lista = kurierzyDoWyboru(zam({ pobranie: 1 }), 1).map((k) => k.klucz);
@@ -209,10 +208,10 @@ describe('paczkomat z Allegro idzie naszym InPostem, bez pytania', () => {
     expect(metodaNadania(paczkomat, 'dpd')).toMatchObject({ metoda: 'inpost_paczkomat' });
   });
 
-  // ⚠️⚠️ PACZKOMAT ALLEGROWY ZA POBRANIEM — DECYZJA WŁAŚCICIELA 27.08.2026 (zam. 1233).
+  // ⚠️⚠️ PACZKOMAT ALLEGROWY ZA POBRANIEM.
   //
   // `kurierzyDoWyboru` zostawia przy pobraniu na paczce nr 1 sam DPD, bo umowa z InPostem na
-  // pobranie była NIEPOTWIERDZONA (rozpoznanie 01.08: 0 przesyłek z `cod` na 49). Ta metoda
+  // pobranie była NIEPOTWIERDZONA (rozpoznanie: żadna przesyłka z `cod`). Ta metoda
   // tamtego strażnika NIE KONSULTUJE — `NADAJEMY_SAMI` prowadzi wprost do `inpost_paczkomat`
   // i tak ma być, ale niech to będzie NAPISANE, a nie wywnioskowane z braku testu.
   //

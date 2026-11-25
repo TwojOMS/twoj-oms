@@ -67,7 +67,7 @@ it('sklep Woo i konto Allegro z panelu: połączone są na liście, odłączone 
   }
 });
 
-// Zasada właściciela (17.11): kanał dodany w konfiguratorze MUSI pojawić się na ekranie Łączność. Strażnik po rejestrze
+// Zasada: kanał dodany w konfiguratorze MUSI pojawić się na ekranie Łączność. Strażnik po rejestrze
 // typów: nowy typ kanału bez wpisu tutaj (i bez opisu w src/moduly/kanaly/lacznosc-kanalow.ts) = czerwony test.
 const KANAL_Z_KONFIGURATORA: Record<string, (db: any) => string> = {
   woo: (db) => {

@@ -49,7 +49,7 @@ describe('metadane KSeF → wiersz panelu', () => {
   //     `toFixed(2)` ucina to u źródła: wartości z KSeF mają najwyżej dwa miejsca po przecinku,
   //     więc zaokrąglenie do dwóch miejsc jest tu wierne, a nie „prawie wierne".
   // Ujemna kwota (korekta) i zero mają przejść tą samą drogą — bez nich pułapka
-  // „pusta kwota rzuca w `grosze()`" (zero to nie brak) wyszłaby dopiero na produkcji.
+  // „pusta kwota rzuca w `grosze()`" (zero to nie brak) wyszłaby dopiero w działającej aplikacji.
   it.each([
     [1067, '1067.00', 106700],
     [245.41, '245.41', 24541],
@@ -122,16 +122,18 @@ describe('metadane KSeF → wiersz panelu', () => {
 });
 
 // ⚠️⚠️ TEST, DLA KTÓREGO POWSTAŁ CAŁY TEN MODUŁ. Sens zakładki kosztów stoi na jednym
-// zdaniu: suma miesiąca ma wyjść CO DO GROSZA (maj 2026 = 2 269,55 zł, czerwiec = 2 881,04 zł).
+// zdaniu: suma miesiąca ma wyjść CO DO GROSZA, tak jak w zestawieniu z KSeF.
 // Jeśli arytmetyka potrafi się rozjechać sama z siebie, to przy pierwszej niezgodności nikt
 // nie odróżni błędu integracji z KSeF od błędu dodawania — a to jest dokładnie ta pomyłka,
 // która kosztuje dzień szukania w złym miejscu.
 //
-// Czternaście kwot jednego miesiąca, sumujących się dokładnie do 2 269,55 zł. RÓŻNICA JEST
+// Czternaście kwot jednego miesiąca, sumujących się dokładnie do 2 502,00 zł. RÓŻNICA JEST
 // WYŁĄCZNIE W KOLEJNOŚCI — te same faktury, raz posortowane tak, jak przyszły, raz tak, jak
 // pokazuje je zakładka (`ORDER BY data_wystawienia, numer_dokumentu`).
-const KWOTY_MAJA = [1067, 245.41, 36.9, 12.3, 199.99, 45.67, 88.88, 7.77, 123.45, 64.2, 310.15, 15.99, 5.55, 46.29];
-const INNA_KOLEJNOSC = [45.67, 15.99, 5.55, 199.99, 310.15, 88.88, 1067, 46.29, 36.9, 123.45, 7.77, 12.3, 245.41, 64.2];
+const KWOTY_MAJA = [1299.45, 245.41, 36.9, 12.3, 199.99, 45.67, 88.88, 7.77, 123.45, 64.2, 310.15, 15.99, 5.55, 46.29];
+const INNA_KOLEJNOSC = [
+  45.67, 15.99, 5.55, 199.99, 310.15, 88.88, 1299.45, 46.29, 36.9, 123.45, 7.77, 12.3, 245.41, 64.2,
+];
 
 const sumaGroszy = (kwoty) =>
   kwoty.map((k) => naWiersz({ ...przyklad, grossAmount: k })).reduce((acc, w) => acc + grosze(w.brutto, 'brutto'), 0);
@@ -140,8 +142,8 @@ const sumaFloatow = (kwoty) => kwoty.reduce((acc, k) => acc + k, 0);
 
 describe('suma miesiaca — grosze kontra floaty', () => {
   it('suma kilkunastu kwot przez grosze() jest DOKLADNA i nie zalezy od kolejnosci', () => {
-    expect(sumaGroszy(KWOTY_MAJA)).toBe(226955);
-    expect(sumaGroszy(INNA_KOLEJNOSC)).toBe(226955);
+    expect(sumaGroszy(KWOTY_MAJA)).toBe(250200);
+    expect(sumaGroszy(INNA_KOLEJNOSC)).toBe(250200);
     expect(sumaGroszy(KWOTY_MAJA)).toBe(sumaGroszy(INNA_KOLEJNOSC));
   });
 
@@ -153,20 +155,20 @@ describe('suma miesiaca — grosze kontra floaty', () => {
   //
   // Tak wygląda ta sama seria dodana na liczbach zmiennoprzecinkowych — DWA różne wyniki,
   // zależnie od kolejności sumowania:
-  //   [1067, 245.41, ...]  → 2269.55
-  //   [45.67, 15.99, ...]  → 2269.5499999999997
-  // Uczciwie: po `Math.round(suma * 100)` obie te liczby wracają jeszcze do 226955 — szukałem
+  //   [1299.45, 245.41, ...]  → 2502
+  //   [45.67, 15.99, ...]     → 2501.9999999999995
+  // Uczciwie: po `Math.round(suma * 100)` obie te liczby wracają jeszcze do 250200 — szukałem
   // serii kilkunastu realnych kwot faktur, w której samo dodawanie przesuwa GROSZ, i nie
   // znalazłem (3 mln losowań). Nie jest to jednak argument za floatami, tylko opis, jak ta
-  // awaria wygląda ZANIM urośnie: porównanie `suma === 2269.55` jest tu prawdą albo fałszem
+  // awaria wygląda ZANIM urośnie: porównanie `suma === 2502` jest tu prawdą albo fałszem
   // ZALEŻNIE OD SORTOWANIA LISTY, a każde kolejne działanie (VAT, podział na kategorie,
   // przeliczenie netto↔brutto) dokłada do tego błędu zamiast go zdejmować. Na liczbach
   // całkowitych ta klasa pytań w ogóle nie istnieje.
   it('DOKUMENTACJA (nie straznik): floaty zaleza od kolejnosci, NASZA sciezka nie', () => {
     // Sam silnik JS — żadnego kodu z `src/`:
-    expect(sumaFloatow(KWOTY_MAJA)).toBe(2269.55);
-    expect(sumaFloatow(INNA_KOLEJNOSC)).not.toBe(2269.55);
-    expect(sumaFloatow(INNA_KOLEJNOSC)).toBe(2269.5499999999997);
+    expect(sumaFloatow(KWOTY_MAJA)).toBe(2502);
+    expect(sumaFloatow(INNA_KOLEJNOSC)).not.toBe(2502);
+    expect(sumaFloatow(INNA_KOLEJNOSC)).toBe(2501.9999999999995);
     expect(sumaFloatow(KWOTY_MAJA)).not.toBe(sumaFloatow(INNA_KOLEJNOSC));
     // ...i asercja o NASZEJ ścieżce tuż obok, dla kontrastu z floatami powyżej — to ona
     // pilnuje, żeby `naWiersz` nie zaczął oddawać liczb zamiast napisów.
@@ -177,6 +179,6 @@ describe('suma miesiaca — grosze kontra floaty', () => {
     // która by ją zapaliła. Sumę przez `sumaGroszy` niezależną od kolejności sprawdza już test
     // wyżej („suma kilkunastu kwot przez grosze() jest DOKŁADNA…") — powtarzanie jej tutaj było
     // pozorem drugiego dowodu.
-    expect(naWiersz({ ...przyklad, grossAmount: 2269.55 }).brutto).toBe('2269.55');
+    expect(naWiersz({ ...przyklad, grossAmount: 2501.95 }).brutto).toBe('2501.95');
   });
 });

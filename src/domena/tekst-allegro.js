@@ -1,7 +1,7 @@
 // TEKST WIADOMOSCI Z CENTRUM WIADOMOSCI ALLEGRO → zwykly tekst.
 //
-// ⚠️⚠️ ALLEGRO ODDAJE `text` Z ENCJAMI HTML. Pomiar na kopii prawdziwych danych: mniej więcej co
-// trzecia wiadomość w lustrze ma `&oacute;`, trafiają się `&Oacute;` i `&quot;`, do tego
+// ⚠️⚠️ ALLEGRO ODDAJE `text` Z ENCJAMI HTML. Częste są
+// `&oacute;`, trafiają się `&Oacute;` i `&quot;`, do tego
 // wielokrotnie `&zwnj;`. Litery spoza Latin-1 (ą, ę, ł, ś, ź, ż, ć, ń) przychodza jako zwykle
 // znaki, wiec zepsute wygladalo WYLACZNIE „ó/Ó".
 // Szablon EJS ucieka `&` drugi raz i na ekranie stalo dosłownie „&Oacute;".

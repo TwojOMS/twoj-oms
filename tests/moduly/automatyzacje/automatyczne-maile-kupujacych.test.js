@@ -2,7 +2,7 @@
 // „Wyślij mail do kupującego” (usługa wiadomości z atrapą poczty), warunki w chwili wykonania.
 //
 // Czas: `vi.useFakeTimers({ toFake: ['Date'] })` — zapis statusu (zapiszFaktyStatusu, oznaczWyslane), paczki i silnik
-// liczą czas z tego samego zegara, jak na produkcji. Timery i obietnice zostają prawdziwe.
+// liczą czas z tego samego zegara. Timery i obietnice nie są podmieniane.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { MODULY } from '../../../src/moduly/lista.ts';

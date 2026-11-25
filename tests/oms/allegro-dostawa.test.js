@@ -19,7 +19,7 @@ describe('metody dostawy Allegro', () => {
     expect(metodaZId('2488f7b7-5d1c-4d65-b85c-4cbcf253fd93', '').metoda).toBe('allegro_paczkomat');
   });
 
-  it('nieznane id NIE JEST awarią — osiem metod na 60 zamówień znaczy, że słownik nigdy nie będzie pełny', () => {
+  it('nieznane id NIE JEST awarią — kilka metod w ofercie kuriera znaczy, że słownik nigdy nie będzie pełny', () => {
     const w = metodaZId('nowe-id-ktorego-nie-znamy', 'Allegro Kurier Jutro');
     expect(w.metoda).toBe('allegro_inne');
     expect(w.etykieta).toBe('Allegro Kurier Jutro');
@@ -88,15 +88,11 @@ describe('metody dostawy Allegro', () => {
     ['0d83955a-4297-4169-adef-9790d53b11ff', 1, 'Allegro One Kurier - dostawa jutro', 'allegro_kurier'],
     ['0fe5b4af-9f09-443d-9d49-62331a20b5b2', 1, 'Allegro Automat DHL BOX 24/7 (AD)', 'allegro_punkt'],
     ['0b9bed2c-0bc1-4e1f-9694-29bb39ebb483', 1, 'Allegro One Box, One Kurier', 'allegro_punkt'],
-    // ⚠️ DOPISANE 27.08.2026, PO ZAMÓWIENIU, KTÓREGO PANEL NIE UMIAŁ NADAĆ (zam. 1233).
-    // Pobraniowy wariant paczkomatu ma WŁASNY identyfikator, a słownik znał tylko ten bez
-    // pobrania (`2488f7b7-…`) — zamówienie wpadało więc do `allegro_inne`, panel żądał
-    // wskazania kuriera i przy pobraniu na paczce nr 1 zostawiał do wyboru SAM DPD.
-    // Czyli jedyne, co dało się kliknąć, to kurier pod adres domowy, przy dostawie
-    // opłaconej jako paczkomat.
+    // ⚠️ Pobraniowy wariant paczkomatu ma WŁASNY identyfikator, różny od wariantu bez pobrania
+    // (`2488f7b7-…`). Bez niego zamówienie wpada do `allegro_inne`, a panel żąda wskazania kuriera.
     //
-    // ⚠️ ZMIERZONE, NIE PRZEPISANE: `GET /shipment-management/delivery-services` na koncie
-    // `allegro_swietlik` oddaje dla tego id `owner: CLIENT` i `credentialsId: null`, czyli
+    // ⚠️ `GET /shipment-management/delivery-services` oddaje dla tego id
+    // `owner: CLIENT` i `credentialsId: null`, czyli
     // Allegro tej etykiety NIE SPRZEDAJE — paczka jedzie na NASZEJ umowie InPostu, tak samo
     // jak wariant bez pobrania. Dlatego `allegro_paczkomat`, a nie wpis do `METODY_WZA`.
     ['b20ef9e1-faa2-4f25-9032-adbea23e5cb9', 1, 'Allegro Paczkomaty InPost pobranie', 'allegro_paczkomat'],
@@ -296,7 +292,7 @@ describe('sprawdzZmianeMetody — kanał Allegro nie da się przestawić na dost
 // o paczce, ktora juz jedzie (trasa /przesylki/reczna) — i to jest jedyna droga, ktora
 // zamowienie z Allegro w ogole przejdzie. Zapasowe 'dpd' znaczylo tu, ze numer listu
 // z Allegro („AD…") linkuje na tracktrace.dpd.com.pl, a petla odswiezania pyta DPD o CUDZA
-// przesylke — usterka naprawiona 04.08.2026 przy paczkomatach, jeden do jednego.
+// przesylke — ta sama usterka, naprawiona wczesniej przy paczkomatach, jeden do jednego.
 describe('kurier wpisu ręcznego dla kanału Allegro', () => {
   it('każda metoda allegrowa daje kuriera „allegro”, a nie zapasowe „dpd”', () => {
     for (const m of METODY_ALLEGRO) expect(kurierWpisuRecznego(m)).toBe('allegro');

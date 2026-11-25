@@ -8,7 +8,7 @@
 //  • `przejeta_at` — dowód przejęcia paczki „Wysyłam z Allegro” (domena/przejecie-przesylki.js);
 //  • Allegro — maszynowy kod zasobu śledzenia; KOD ROZSTRZYGA (opis to tłumaczenie zależne od Accept-Language), więc
 //    paczka z nieznanym kodem nie przechodzi po opisie. Lista = PRZEJETE_ALLEGRO (wszystko z KODY_ALLEGRO poza PENDING);
-//  • DPD — opisy zdarzeń z sondy na żywym API i z bazy produkcyjnej: PRZEJETE_DPD (domena/przejecie-przesylki.js);
+//  • DPD — opisy zdarzeń DPD: PRZEJETE_DPD (domena/przejecie-przesylki.js);
 //  • InPost — NASZE opisy stanów z OPISY_STANOW (oms/kurierzy/inpost.js) dla stanów PO przyjęciu przez InPost. Każdy stan
 //    słownika ma tu jawną decyzję (strażnik w tests/domena/dowod-odbioru.test.js): nowy stan bez decyzji = czerwony test;
 //  • historia ostatniej odpowiedzi (DPD oddaje całą listę zdarzeń, Allegro też): czuwacz pyta co godzinę, więc najnowsze
@@ -45,7 +45,7 @@ const GODZINA_MS = 3600 * 1000;
 
 /**
  * Chwila zdarzenia kuriera jako ms. DPD oddaje `eventTime` BEZ STREFY („2026-07-29T20:07:14.918”) — to czas warszawski
- * (usługa DPD Polska; sonda na żywym API), więc liczymy przesunięcie Europe/Warsaw dla tej chwili (lato +2, zima +1; w godzinie
+ * (usługa DPD Polska), więc liczymy przesunięcie Europe/Warsaw dla tej chwili (lato +2, zima +1; w godzinie
  * zmiany czasu błąd do 1 h — bez znaczenia przy progu 48 h). Allegro (`Z`) i InPost (przesunięcie strefy) — jak podano.
  */
 export function msCzasuKuriera(tekst) {

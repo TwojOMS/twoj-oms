@@ -75,7 +75,7 @@ function klientAllegro(n = {}) {
           n.przesylka ?? {
             labelFormat: 'PDF',
             packages: [
-              { waybill: 'AD0TEST123', transportingInfo: [{ carrierId: 'DPD', carrierWaybill: '1048798161135U' }] },
+              { waybill: 'AD0TEST123', transportingInfo: [{ carrierId: 'DPD', carrierWaybill: '1000000000104U' }] },
             ],
           }
         );
@@ -337,8 +337,8 @@ describe('kurier allegro_wza — nadanie', () => {
   // ⚠️⚠️ Etykieta kupiona RECZNIE w panelu Allegro nie przechodzi przez nasza rezerwacje,
   // wiec `commandId` przed nia nie chroni. Pytamy Allegro, bo tylko ono wie o obu drogach.
   it('ODMAWIA, gdy Allegro ma już przesyłkę do tego zamówienia — nic nie kupuje', async () => {
-    const { k, wolania } = zbuduj({ juzNadane: [{ waybill: 'AD05GHH189GZVPJHF' }] });
-    await expect(k.nadaj({ zamowienie, paczka, kolejnosc: 1 })).rejects.toThrow(/AD05GHH189GZVPJHF/);
+    const { k, wolania } = zbuduj({ juzNadane: [{ waybill: 'AD0TESTPACZKA0003' }] });
+    await expect(k.nadaj({ zamowienie, paczka, kolejnosc: 1 })).rejects.toThrow(/AD0TESTPACZKA0003/);
     expect(wolania.some((x) => x.nazwa === 'utworz')).toBe(false);
   });
 
@@ -370,8 +370,8 @@ describe('kurier allegro_wza — nadanie', () => {
     expect(wolania.find((x) => x.nazwa === 'utworz').a[0].commandId).toBe(commandIdDlaPaczki(1125, 2));
   });
 
-  // ⚠️ Wymiary z podpowiedzi biora sie z OFERTY i bywaja fikcyjne — zmierzone: 120×80×55 cm
-  // przy 0,5 kg. O wlasnej paczce wiemy wiecej niz Allegro.
+  // ⚠️ Wymiary z podpowiedzi biora sie z OFERTY i bywaja fikcyjne — zmierzone: potrafia byc
+  // rzedu metra przy wadze pol kilograma. O wlasnej paczce wiemy wiecej niz Allegro.
   it('bierze WŁASNE wymiary paczki, nie te z podpowiedzi', async () => {
     const { k, wolania } = zbuduj();
     await k.nadaj({ zamowienie, paczka, kolejnosc: 1 });
@@ -475,13 +475,12 @@ describe('kurier allegro_wza — sprawdzenie ponowne', () => {
   });
 });
 
-// ⚠️⚠️ KSZTAŁT ZMIERZONY NA PIERWSZEJ PRAWDZIWEJ PACZCE (`AD0LHNWJ8L661FQRL`).
+// ⚠️⚠️ KSZTAŁT ODPOWIEDZI ALLEGRO.
 //
-// Pierwsza wersja szukała numeru listu w `shipment.waybill` / `waybill` odpowiedzi KOMENDY —
-// pól, których Allegro nie zwraca nigdzie. Skutek na produkcji: paczka kupiona i opłacona
-// kończyła jako „tworzona u kuriera", bez etykiety, mimo statusu SUCCESS. Kształt był
-// ZGADNIĘTY, a atrapa w teście zwracała to, co założyłem — więc test potwierdzał założenie,
-// a nie rzeczywistość. Ten opis przepisuje ODPOWIEDZI DOSŁOWNIE z produkcji.
+// Numeru listu nie ma w `shipment.waybill` / `waybill` odpowiedzi KOMENDY —
+// pól, których Allegro nie zwraca nigdzie. Skutek: paczka kupiona i opłacona
+// kończyła jako „tworzona u kuriera", bez etykiety, mimo statusu SUCCESS. Atrapa musi oddawać
+// kształt odpowiedzi Allegro, a nie założenie.
 describe('kształt odpowiedzi Allegro — przepisany z pomiaru, nie założony', () => {
   const KOMENDA_SUCCESS = {
     commandId: '47f59230-8db1-5141-93de-24dae495564a',
@@ -496,9 +495,9 @@ describe('kształt odpowiedzi Allegro — przepisany z pomiaru, nie założony',
     labelFormat: 'PDF',
     packages: [
       {
-        waybill: 'AD0LHNWJ8L661FQRL',
+        waybill: 'AD0TESTPACZKA0002',
         type: 'PACKAGE',
-        transportingInfo: [{ carrierId: 'DPD', carrierWaybill: '1048798161135U' }],
+        transportingInfo: [{ carrierId: 'DPD', carrierWaybill: '1000000000104U' }],
       },
     ],
   };
@@ -515,18 +514,18 @@ describe('kształt odpowiedzi Allegro — przepisany z pomiaru, nie założony',
       przesylka: PRZESYLKA,
     });
     const w = await k.nadaj({ zamowienie, paczka, kolejnosc: 1 });
-    expect(w.numerListu).toBe('AD0LHNWJ8L661FQRL');
+    expect(w.numerListu).toBe('AD0TESTPACZKA0002');
     expect(w.wTrakcieTworzenia).toBe(false);
     // Zasób przesyłki MUSI zostać odpytany — bez niego numeru nie ma skąd wziąć.
     expect(wolania.find((x) => x.nazwa === 'przesylka').a[0]).toBe(KOMENDA_SUCCESS.shipmentId);
   });
 
-  // Numer u DPD (`1048798161135U`) jest INNY niż allegrowy „AD…" — śledzenie u przewoźnika
+  // Numer u DPD jest INNY niż allegrowy „AD…" — śledzenie u przewoźnika
   // działa wyłącznie po tym drugim, więc zapisujemy oba.
   it('wyciąga też numer u przewoźnika spod transportingInfo', async () => {
     const { k } = zbuduj({ stan: () => KOMENDA_SUCCESS, przesylka: PRZESYLKA });
     const w = await k.nadaj({ zamowienie, paczka, kolejnosc: 1 });
-    expect(w.numerPrzewoznika).toBe('1048798161135U');
+    expect(w.numerPrzewoznika).toBe('1000000000104U');
   });
 
   // Przesyłka bez numeru to dalej „w toku", a NIE błąd — inaczej wiersz poszedłby na 'blad',
@@ -545,7 +544,7 @@ describe('kształt odpowiedzi Allegro — przepisany z pomiaru, nie założony',
 
 // ⚠️⚠️ TYPY MUSZĄ PASOWAĆ DO KOLUMN — awaria PO ZAKUPIE jest najdroższa z możliwych.
 //
-// Zamówienia 1142 i 1145: adapter oddawał `surowa` jako OBIEKT, a kolumna
+// Adapter nie może oddawać `surowa` jako OBIEKTU, a kolumna
 // `przesylki.odpowiedz_surowa` jest tekstowa. `node:sqlite` rzucił „Provided value cannot be
 // bound to SQLite parameter 4" — DOPIERO PO tym, jak przewóz u Allegro powstał i kosztował.
 // Na karcie stanęło „błąd techniczny panelu", a paczka była kupiona. Ta sama rodzina co
@@ -576,7 +575,7 @@ describe('wynik nadania nadaje się do zapisania w bazie', () => {
   });
 });
 
-// ⚠️⚠️ W KOLUMNIE `id_przesylki_kuriera` ŻYJĄ DWA RÓŻNE IDENTYFIKATORY (zam. 1145).
+// ⚠️⚠️ W KOLUMNIE `id_przesylki_kuriera` ŻYJĄ DWA RÓŻNE IDENTYFIKATORY.
 //
 // Droga udana zapisuje `shipmentId`, droga awaryjna zapisuje to, co niósł wyjątek — raz
 // `commandId`, raz `shipmentId`. „Sprawdź ponownie" pytało zawsze jak o `commandId`, więc
@@ -675,7 +674,7 @@ describe('„Sprawdź ponownie" przyjmuje OBA identyfikatory', () => {
   });
 });
 
-// ⚠️⚠️ POBRANIE OD STRONY ADAPTERA. Zmierzone na zamówieniu #1148.
+// ⚠️⚠️ POBRANIE OD STRONY ADAPTERA.
 describe('kurier allegro_wza — pobranie', () => {
   const DPD_POBRANIE = '13f26351-26fb-48d4-b5dd-f2c599280e3c';
   const KONTO = { nazwa: 'Pracownia Półcień Anna Wzorcowa', rachunek: '34109010140000000000000000' };
@@ -713,10 +712,10 @@ describe('kurier allegro_wza — pobranie', () => {
     return { k, wolania };
   };
 
-  // ⚠️⚠️ BEZ NASZEGO KONTA. Zgłoszenie właściciela: „pobranie idzie na konto
-  // allegro a nie na nasze" — potwierdzone pomiarem (`WALLET_TRANSFER`, `forceRequireIban:
-  // false`) i dokumentacją Allegro: „środki w ramach pobrania (COD) otrzymasz na swoje
-  // subkonto w Allegro". Pierwsza wersja wysyłała tam nasz IBAN.
+  // ⚠️⚠️ BEZ NASZEGO KONTA. Pobranie idzie na konto Allegro,
+  // a nie na nasze (`WALLET_TRANSFER`, `forceRequireIban:
+  // false`) — tak mówi dokumentacja Allegro: „środki w ramach pobrania (COD) otrzymasz na swoje
+  // subkonto w Allegro". Wysyłanie tam naszego IBAN-u jest błędem.
   it('wysyła inkaso z SAMĄ kwotą Allegro — bez naszego rachunku', async () => {
     const { k, wolania } = zPobraniem();
     await k.nadaj({ zamowienie, paczka, kolejnosc: 1 });

@@ -4,7 +4,7 @@
 // chce go zmienić. Panel musi umieć tę poprawkę zapisać — ale poller synchronizuje sklep
 // CO KILKA MINUT i przy każdym przebiegu przepisuje `klient_json`, `dostawa_json`, `nip`
 // i `chce_fakture` (patrz UPDATE w oms/db/zamowienia.js). Poprawka zapisana w TAMTYCH polach
-// działałaby w testach jednostkowych i znikała na produkcji, zanim ktokolwiek zdążyłby
+// działałaby w testach jednostkowych i znikała po synchronizacji, zanim ktokolwiek zdążyłby
 // nadać paczkę. Dlatego poprawki mieszkają w OSOBNYCH kolumnach, których synchronizacja
 // nigdy nie dotyka — dokładnie tak samo jak `oplacone_recznie`.
 //

@@ -111,7 +111,7 @@ describe('podzielDoNadania', () => {
   // jednostkowe, z powodem wpisywanym do logu — nie coś, co wychodzi z zaznaczenia wiersza.
   it('pomija zamówienie, które ma już żywą paczkę', () => {
     const { doNadania, pominiete } = podzielDoNadania([
-      zam({ przesylki: [{ status: 'nadana', numer_listu: '1048123722945U' }] }),
+      zam({ przesylki: [{ status: 'nadana', numer_listu: '1000000000105U' }] }),
     ]);
     expect(doNadania).toEqual([]);
     expect(pominiete[0].powod).toMatch(/paczk/i);

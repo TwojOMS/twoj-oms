@@ -3,12 +3,9 @@ import { createAllegroSledzenieClient } from '../../src/oms/kurierzy/allegro.js'
 
 // KLIENT SLEDZENIA KANALU ALLEGRO.
 //
-// Do 25.08 wiersz z `kurier = 'allegro'` nie mial klienta w mapie i bylo to udokumentowane
-// jako stan poprawny („panel o te paczke nikogo nie pyta, bo nadal jej nie my" —
-// kurierzy/index.js). Sonda na zywym API tego dnia pokazala, ze zalozenie bylo za szerokie:
+// Wiersz z `kurier = 'allegro'` ma klienta w mapie, bo
 // `GET /order/carriers/{carrierId}/tracking?waybill=` oddaje PELNA historie takze dla
-// przesylek nadanych POZA panelem (Allegro Punkt, Allegro One). Szesc paczek wiszacych
-// wtedy w „bez ruchu" bylo w rzeczywistosci DORECZONYCH.
+// przesylek nadanych POZA panelem (Allegro Punkt, Allegro One).
 //
 // KONTRAKT IDENTYCZNY JAK `dpd.statusPrzesylki` / `inpost.statusPrzesylki`: `{ opis, at }`
 // najnowszego zdarzenia albo `null`. Roznica jest jedna i jawna — dokladamy `kod`, bo
@@ -48,7 +45,7 @@ describe('klient sledzenia Allegro', () => {
     const { klient } = klientZ({
       waybills: [
         {
-          waybill: 'A005DUH6H5',
+          waybill: 'A00TEST001',
           trackingDetails: {
             statuses: [
               zdarzenie('2026-08-18T09:14:06.705Z', 'PENDING', 'Przesyłka przygotowana przez nadawcę'),
@@ -59,7 +56,7 @@ describe('klient sledzenia Allegro', () => {
       ],
     });
 
-    const w = await klient.statusPrzesylki('A005DUH6H5', { carrier: 'ALLEGRO', kanal: KANAL });
+    const w = await klient.statusPrzesylki('A00TEST001', { carrier: 'ALLEGRO', kanal: KANAL });
 
     expect(w).toEqual({
       opis: 'Przesyłka została doręczona',

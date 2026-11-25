@@ -112,9 +112,9 @@ describe('poller wiadomosci Allegro', () => {
     const db = openOmsDb(':memory:');
     const klient = klientAtrapa({
       strony: [strona([w('a', '2026-08-28T20:00:00Z')], 1)],
-      // ⚠️ KOLEJNOSC JAK W PRAWDZIWYM ALLEGRO: OD NAJNOWSZEJ. Poprzednio fixture szedl
+      // ⚠️ KOLEJNOSC JAK W ALLEGRO: OD NAJNOWSZEJ. Poprzednio fixture szedl
       // rosnaco i test przechodzil PRZYPADKIEM — brany element [-1] byl wtedy nasza
-      // odpowiedzia. Na produkcji [-1] to najstarszy wpis, czyli pytanie kupujacego.
+      // odpowiedzia. W Allegro [-1] to najstarszy wpis, czyli pytanie kupujacego.
       wiadomosci: {
         a: [
           msg('nasza odpowiedz', false, '2026-08-07T07:14:04.265Z'),

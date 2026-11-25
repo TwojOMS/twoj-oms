@@ -13,18 +13,18 @@ import { adresOdbiorcy } from '../../src/domena/adres-odbiorcy.js';
 
 // ⚠️ ANI JEDNO WYWOLANIE NIE IDZIE DO PRAWDZIWEGO INPOSTU. Kazda utworzona przesylka jest
 // nieodwracalna i platna, wiec caly ten plik rozmawia wylacznie z atrapa `fetch`.
-// Ksztalty odpowiedzi sa ODWZOROWANE z rozpoznania na zywym koncie
-// (docs/superpowers/notatki/2026-08-01-inpost-shipx-rozpoznanie.md, 44 prawdziwe przesylki),
+// Ksztalty odpowiedzi sa ODWZOROWANE z rozpoznania API ShipX
+// (docs/superpowers/notatki/2026-08-01-inpost-shipx-rozpoznanie.md),
 // a token jest wymyslony.
 
 const TOKEN = 'eyJTESTOWY.TOKEN-INPOST.SEKRET-KTORY-NIE-MA-PRAWA-WYCIEC';
 const ORGANIZACJA = 13235;
 const URL_API = 'https://shipx.test/v1';
 
-// ⚠️ TELEFON I E-MAIL NADAWCY SA CZESCIA FIKSTURY OD 05.08.2026. InPost odrzuca nadawce
+// ⚠️ TELEFON I E-MAIL NADAWCY SA CZESCIA FIKSTURY. InPost odrzuca nadawce
 // bez nich (`sender: email: required, phone: required`) — a fikstura bez tych pol opisywala
-// nadawce, ktory NIGDY nie moglby nadac prawdziwej paczki. Dlatego cala suita byla zielona,
-// podczas gdy produkcja odmawiala pierwszego nadania do paczkomatu (zam. 28173). Nie usuwac.
+// nadawce, ktory NIGDY nie moglby nadac paczki. Dlatego cala suita bylaby zielona,
+// a InPost odmawialby nadania do paczkomatu. Nie usuwac.
 const nadawca = {
   nazwa: 'Pracownia Półcień Anna Wzorcowa',
   ulica: 'ul. Przykładowa 1',
@@ -35,10 +35,10 @@ const nadawca = {
   email: 'sklep@swietlik.example.test',
 };
 
-// Zamowienie 28045 z rozpoznania: telefon w Woo ma prefiks '+48', a w przesylce InPostu
-// leza gole dziewiec cyfr. Paczkomat SLN06M to jeden z trzech kodow zmierzonych na koncie.
+// Zamowienie z rozpoznania: telefon w Woo ma prefiks '+48', a w przesylce InPostu
+// leza gole dziewiec cyfr. Paczkomat SLN06M to jeden z kodow zmierzonych na koncie.
 const zamowienie = {
-  numer: '28045',
+  numer: '50045',
   kwota_pobrania: null,
   punkt_odbioru: 'SLN06M',
   punkt_odbioru_opis: 'Przy myjni bezdotykowej',
@@ -50,7 +50,7 @@ const zamowienie = {
     city: 'Warszawa',
     country: 'PL',
   },
-  klient: { email: 'j@k.pl', phone: '+48500900008' },
+  klient: { email: 'j@k.pl', phone: '+48512345678' },
 };
 
 // Dla InPostu paczka to WAGA + GABARYT (szablon skrytki), nigdy trzy wymiary.
@@ -113,15 +113,15 @@ describe('createInpostClient.nadaj — kształt żądania z rozpoznania', () => 
     expect(opcje.headers.Authorization).toBe(`Bearer ${TOKEN}`);
   });
 
-  it('wysyła usługę, sposób nadania i kod paczkomatu tak, jak leżą w prawdziwych przesyłkach', async () => {
+  it('wysyła usługę, sposób nadania i kod paczkomatu tak, jak wymaga InPost', async () => {
     const { c, fetchImpl } = klient(OK());
     await c.nadaj({ zamowienie, paczka });
     const body = cialoPost(fetchImpl);
     expect(body.service).toBe('inpost_locker_standard');
-    // 44/44 przesylek na koncie ma `any_point` — wlasciciel nadaje w automacie.
+    // Sposob nadania `any_point` — nadawca nadaje w automacie.
     expect(body.sending_method).toBe('any_point');
     expect(body.custom_attributes).toMatchObject({ target_point: 'SLN06M', sending_method: 'any_point' });
-    expect(body.reference).toBe('28045');
+    expect(body.reference).toBe('50045');
   });
 
   it('paczka jedzie jako SZABLON skrytki i waga w kg, bez wymiarów', async () => {
@@ -158,13 +158,13 @@ describe('createInpostClient.nadaj — kształt żądania z rozpoznania', () => 
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  // PULAPKA POTWIERDZONA NA ZYWYM KONCIE: Woo oddaje '+48500900008', a InPost przyjmuje
+  // PULAPKA: Woo oddaje '+48512345678', a InPost przyjmuje
   // dokladnie dziewiec cyfr. To ta sama rodzina co kod pocztowy w DPD, gdzie odrzucenie
   // bylo CICHE.
   it('telefon odbiorcy jedzie jako dziewięć cyfr, bez prefiksu +48', async () => {
     const { c, fetchImpl } = klient(OK());
     await c.nadaj({ zamowienie, paczka });
-    expect(cialoPost(fetchImpl).receiver.phone).toBe('500900008');
+    expect(cialoPost(fetchImpl).receiver.phone).toBe('512345678');
   });
 
   it('telefonu nie da się sprowadzić do dziewięciu cyfr → odmowa przed wywołaniem API', async () => {
@@ -244,7 +244,7 @@ describe('createInpostClient.nadaj — kształt żądania z rozpoznania', () => 
   it('paczka nr 2 dostaje własną referencję z sufiksem', async () => {
     const { c, fetchImpl } = klient(OK());
     await c.nadaj({ zamowienie, paczka, kolejnosc: 2 });
-    expect(cialoPost(fetchImpl).reference).toBe('28045/2');
+    expect(cialoPost(fetchImpl).reference).toBe('50045/2');
   });
 
   // ⚠️ INPOST_URL moze miec koncowy ukosnik — konfiguracja go NIE obcina (inaczej niz SHOP_*_URL).
@@ -285,7 +285,7 @@ describe('createInpostClient.nadaj — pobranie', () => {
     expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).not.toHaveProperty('cod');
   });
 
-  // ⚠️ FIKSTURA MUSI ODESLAC POBRANIE (poprawione 27.08.2026). Do tego dnia stalo tu `OK()`,
+  // ⚠️ FIKSTURA MUSI ODESLAC POBRANIE. Dawniej stalo tu `OK()`,
   // czyli odpowiedz BEZ pola `cod` — ksztalt, ktorego prawdziwy ShipX przy pobraniu nigdy nie
   // oddaje. Test byl zielony, bo panel ogladal wylacznie WYSLANE ciało i nie pytal, co wrocilo.
   it('za pobraniem wysyła kwotę i walutę', async () => {
@@ -328,7 +328,7 @@ describe('createInpostClient.nadaj — pobranie', () => {
 // Do tego dnia panel sprawdzał WYŁĄCZNIE, co WYSŁAŁ — testy wyżej oglądają ciało żądania
 // i na tym kończą. To wystarczało, dopóki pobranie jeździło samym DPD. Pierwsze allegrowe
 // zamówienie na paczkomat ZA POBRANIEM odsłoniło dziurę: umowa z InPostem na przesyłki
-// pobraniowe jest NIEPOTWIERDZONA (rozpoznanie 01.08.2026 — 0 przesyłek z `cod` na 49,
+// pobraniowe jest NIEPOTWIERDZONA (rozpoznanie — zadna przesyłka z `cod`,
 // a lista usług organizacji nie ma wariantu pobraniowego).
 //
 // Tryb awarii, przed którym stoi ten blok, jest CICHY i najdroższy z możliwych: InPost
@@ -337,7 +337,7 @@ describe('createInpostClient.nadaj — pobranie', () => {
 // się o tym nie dowiaduje, bo po drodze nie było ani jednego błędu.
 //
 // Zmierzony kształt: przesyłka BEZ pobrania niesie `cod: { amount: null, currency: null }`
-// (rozpoznanie, 44 przesyłki) — czyli pole ISTNIEJE zawsze i `null` w nim jest odpowiedzią
+// (rozpoznanie) — czyli pole ISTNIEJE zawsze i `null` w nim jest odpowiedzią
 // „pobrania nie ma", a nie brakiem danych.
 describe('createInpostClient.nadaj — pobranie MUSI wrócić z InPostu', () => {
   const zPobraniem = { ...zamowienie, kwota_pobrania: '41.29' };
@@ -728,8 +728,8 @@ describe('createInpostClient — twarde limity czasu', () => {
 // ═══════════════════════════════════════════════════════════════════════════════════
 // NADAWCA: e-mail i telefon — WYMAGANE PRZEZ InPost, NIEWYMAGANE PRZEZ DPD.
 //
-// ⚠️ TO JEST USTERKA Z PIERWSZEGO PRAWDZIWEGO NADANIA DO PACZKOMATU (05.08.2026,
-// zam. 28173). Zywe API oddalo:
+// ⚠️ TO JEST USTERKA Z PIERWSZEGO PRAWDZIWEGO NADANIA DO PACZKOMATU.
+// Zywe API oddalo:
 //   „There are some validation errors. … sender: email: required, phone: required"
 // Adres nadawcy powstal pod DPD, ktore ani maila, ani telefonu nie wymaga — wiec pola
 // `email` w ogole nie bylo w konfiguracji, a `phone` jechalo WARUNKOWO. Wszystkie
@@ -742,7 +742,7 @@ describe('createInpostClient — twarde limity czasu', () => {
 // zamowienia. Dlatego `createInpostClient` wstaje, a odmawia dopiero `nadaj()` — glosno
 // i z nazwa brakujacej zmiennej srodowiskowej.
 // ═══════════════════════════════════════════════════════════════════════════════════
-describe('createInpostClient — e-mail i telefon nadawcy (usterka 05.08.2026)', () => {
+describe('createInpostClient — e-mail i telefon nadawcy (usterka z pierwszego nadania)', () => {
   const pelnyNadawca = { ...nadawca, phone: '338451234', email: 'sklep@swietlik.example.test' };
 
   it('sender w żądaniu niesie e-mail i telefon nadawcy', async () => {

@@ -488,7 +488,7 @@ export function createNadanie({
       // numeru listu. Znaczy to, ze `POST /shipments` SIE UDAL — przesylka u kuriera
       // ISTNIEJE — a padlo dopiero odpytywanie o numer. Oznaczenie takiego wiersza jako
       // 'blad' (droga DPD, bo numeru nie ma) zwolniloby indeks czesciowy i pozwolilo nadac
-      // DRUGA prawdziwa paczke, ktorej InPost nie odsieje po referencji. Patrz nizej.
+      // DRUGA paczke, ktorej InPost nie odsieje po referencji. Patrz nizej.
       // ⚠️⚠️ POBRANIE NIEPOTWIERDZONE PRZEZ KURIERA — WLASNE WYJSCIE, PRZED POZOSTALYMI.
       // Przesylka u kuriera ISTNIEJE, ale kurier NIE potwierdzil, ze zainkasuje
       // pieniadze (kurierzy/inpost.js). Bez tej galezi sprawa trafialaby — po samym

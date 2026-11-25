@@ -199,7 +199,7 @@ describe('GET /magazyn — tabela kart', () => {
     // napisie przeszlaby takze wtedy, gdyby SKU wrocilo do wlasnej kolumny.
     expect(r.body).toContain('<div class="sku">LMP-KAN-1</div>');
     expect(r.body).toContain('<div class="sku">bez SKU</div>');
-    // SKU nie ma wlasnej kolumny (prosba wlasciciela) — naglowek tabeli o nim milczy.
+    // SKU nie ma wlasnej kolumny — naglowek tabeli o nim milczy.
     expect(r.body).not.toMatch(/<th[^>]*>\s*SKU\s*<\/th>/);
   });
 
@@ -248,7 +248,7 @@ describe('GET /magazyn — tabela kart', () => {
     kartaZProduktem({ nazwa: 'Kandelabr' }, [
       {
         kanal: 'swietlik',
-        produkt_id: '7179',
+        produkt_id: '71103',
         zdjecia_json: JSON.stringify([
           'https://sklep-polcien.example.invalid/wp-content/uploads/2024/03/kandelabr.jpg',
         ]),
@@ -262,13 +262,13 @@ describe('GET /magazyn — tabela kart', () => {
       'src="https://sklep-polcien.example.invalid/wp-content/uploads/2024/03/kandelabr-247x296.jpg"',
     );
     expect(komorka).not.toContain('-150x150');
-    // ~1010 wierszy razy jedno zdjecie — bez `lazy` przegladarka rusza po komplet naraz.
+    // Setki wierszy razy jedno zdjecie — bez `lazy` przegladarka rusza po komplet naraz.
     expect(komorka).toContain('loading="lazy"');
   });
 
   // ⚠️⚠️ PARA MILCZENIA I NAJWAZNIEJSZY STRAZNIK TEJ POPRAWKI: wiersz, ktorego miniatury
   // lustro NIE ZNA, ma nie pokazac NICZEGO. Ani adresu zgadnietego (to on daje 404), ani
-  // oryginalu — 608 oryginalow po ~250 kB to ponad 150 MB na JEDNEJ stronie listy, czyli
+  // oryginalu — setki oryginalow po ~250 kB to dziesiatki MB na JEDNEJ stronie listy, czyli
   // lekarstwo gorsze od choroby. Pusta komorka jest dzis i tak stanem widocznym; wypelni sie
   // sama po najblizszym odczycie katalogow.
   it('wiersz bez zapisanej miniatury nie pokazuje ani zgadnietego adresu, ani oryginalu', async () => {
@@ -408,7 +408,7 @@ const pasekOdczytu = (html) => /<div class="pasek-odczytu"[\s\S]*?<\/div>/.exec(
 describe('GET /magazyn — stan ostatniego odczytu', () => {
   it('blad kanalu widac PRZY KANALE, w pelnej tresci hamulca', async () => {
     const komunikat =
-      'Kanał pro: odczyt oddał 0 pozycji, a lustro trzyma 668 żywych. To wygląda na ' +
+      'Kanał pro: odczyt oddał 0 pozycji, a lustro trzyma 650 żywych. To wygląda na ' +
       'awarię sklepu (odmowa kodem 200: konflikt wtyczki, tryb konserwacji, przerwany import), a nie ' +
       'na pusty katalog — więc NIE oznaczam niczego jako zniknięte i zostawiam lustro bez zmian. ' +
       'Jeśli kanał naprawdę został wygaszony, oznacz jego wiersze ręcznie.';
@@ -452,16 +452,16 @@ describe('GET /magazyn — stan ostatniego odczytu', () => {
         ...STAN_PUSTY,
         trwa: true,
         zaczety_at: '2026-08-11T07:00:00.000Z',
-        postep: { kanal: 'swietlik', zrobione: 120, zTego: 668 },
+        postep: { kanal: 'swietlik', zrobione: 120, zTego: 650 },
       }),
     );
     const r = await get(wTrakcie, '/magazyn');
-    // Obie liczby w JEDNYM napisie i przy nazwie czytanego kanalu („120 z 668" to zdanie o postepie).
-    expect(pasekOdczytu(r.body)).toMatch(/swietlik\.example\.test: 120 z 668/);
+    // Obie liczby w JEDNYM napisie i przy nazwie czytanego kanalu („120 z 650" to zdanie o postepie).
+    expect(pasekOdczytu(r.body)).toMatch(/swietlik\.example\.test: 120 z 650/);
 
     const po = await get(serwer(), '/magazyn');
-    // Zdanie o postepie, nie gola liczba: znacznik wersji plikow (`?v=b04f52668f`) tez bywa „668” (kopia publiczna 20.11).
-    expect(po.body).not.toContain('120 z 668');
+    // Zdanie o postepie, nie gola liczba: znacznik wersji plikow (`?v=b04f52668f`) tez bywa „650”.
+    expect(po.body).not.toContain('120 z 650');
   });
 });
 
@@ -758,7 +758,7 @@ describe('GET /magazyn — wyszukiwarka i filtry', () => {
     //
     // Taki produkt jest stanem ZWYCZAJNYM, nie krancowym: po „Odczytaj katalogi" lustro ma
     // wszystko, co przyslal sklep, a karty powstaja dopiero z osobnego klikniecia. Czesc
-    // z nich nie powstanie NIGDY — ~26 wariantow bez rozmiaru i zaslepki, ktorych
+    // z nich nie powstanie NIGDY — wariantow bez rozmiaru i zaslepki, ktorych
     // `powodPominiecia` nie powiaze. Kategoria wystepujaca tylko u nich bylaby
     // martwa pozycja bez konca.
     zapiszProduktSklepowy(db, {

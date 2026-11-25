@@ -77,8 +77,8 @@ export async function sprawdzWdtWVies({ vies, nip, dopisz, nazwa = BEZ_NAZWY }) 
 
 /**
  * Rezerwuje numer wlasnej serii WDT na dzien wystawienia (`RRRR-MM-DD`) i sprawdza
- * straznikiem duplikatu, czy program juz takiego nie ma (iluMaNumer; w inFakcie q[number_eq]
- * sprawdzone na żywym koncie). KAZDA awaria tego kroku zwalnia licznik, zanim
+ * straznikiem duplikatu, czy program juz takiego nie ma (iluMaNumer; w inFakcie q[number_eq]).
+ * KAZDA awaria tego kroku zwalnia licznik, zanim
  * poleci wyzej — dokumentu na pewno jeszcze nie ma, wiec nie ma czego chronic.
  * Program bez numeracji wlasnej odmawia PRZED rezerwacja numeru (licznik nietkniety).
  */

@@ -365,8 +365,7 @@ describe('lista zamówień widzi te same wartości co karta', () => {
 });
 
 // Migracja idzie na PLIK, bo dwa razy ':memory:' to dwie osobne bazy i nie sprawdzałoby
-// niczego — ta sama zasada, co w backfill-uwagi.test.js. Na produkcji leżą trzy prawdziwe
-// zamówienia, przesyłka z prawdziwym numerem listu i wpłaty po wczorajszej migracji.
+// niczego — ta sama zasada, co w backfill-uwagi.test.js.
 describe('migracja na bazie z danymi', () => {
   const plikBazy = () => join(mkdtempSync(join(tmpdir(), 'oms-poz-')), 'oms.sqlite');
 
@@ -387,7 +386,7 @@ describe('migracja na bazie z danymi', () => {
   }
 
   // Poller chodzi po kursorze `date_modified`, więc zamówienia niezmienionego w sklepie nie
-  // odczyta już nigdy — bez przeliczenia pozycje na produkcji zostałyby bez identyfikatora
+  // odczyta już nigdy — bez przeliczenia pozycje zostałyby bez identyfikatora
   // linii i spadały na zapasowy klucz z numeru porządkowego.
   it('dokłada identyfikator linii ze sklepu do pozycji zapisanych wcześniej', async () => {
     const { db: druga, id } = await poPonownymOtwarciu();

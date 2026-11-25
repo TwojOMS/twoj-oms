@@ -161,7 +161,7 @@ describe('wolnoWyslacDoAllegro', () => {
     }
   });
 
-  // ⚠️⚠️ KOMUNIKAT SKROCONY 01.09.2026 (zgloszenie właściciela) DO JEDNEGO ZDANIA — i to nie byla
+  // ⚠️⚠️ KOMUNIKAT SKROCONY DO JEDNEGO ZDANIA — i to nie byla
   // sama kosmetyka. Zdanie „Wyślij ją do KSeF w inFakcie (panel tego nie robi)" bylo
   // NIEPRAWDA od czasu zakladki FAKTURY (panel wysyla do KSeF sam: POST /faktury/ksef/wyslij),
   // a trzecie zdanie kierowalo do przycisku, ktorego dzis nie ma. Odmowa ma mowic FAKT, a nie

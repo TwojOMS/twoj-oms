@@ -27,7 +27,7 @@ import { wierszePozycji } from '../../src/domena/tabela-pozycji.js';
 // jest jawnie fikcyjny; gdyby którekolwiek wywołanie poszło naprawdę, test padłby na DNS-ie,
 // a nie przeszedł po cichu.
 //
-// Zmierzone na żywym koncie 05.08.2026 (i tylko wtedy):
+// Kształt odpowiedzi Allegro:
 //   * formularz zakupowy zdjęcia NIE NIESIE — `lineItems[].offer` to
 //     `{ id, name, external, productSet, hsNumber }`;
 //   * `GET /sale/product-offers/{offerId}` → 200, pole `images` to tablica ADRESÓW;
@@ -37,8 +37,8 @@ import { wierszePozycji } from '../../src/domena/tabela-pozycji.js';
 const __dir = dirname(fileURLToPath(import.meta.url));
 const zrodlo = (...czesci) => readFileSync(join(__dir, '..', '..', 'src', 'oms', ...czesci), 'utf8');
 
-const ORYGINAL = 'https://9.allegroimg.com/original/03e7d6/772bd11044a79ce6967b62cfa489';
-const MINIATURA = 'https://9.allegroimg.com/s150/03e7d6/772bd11044a79ce6967b62cfa489';
+const ORYGINAL = 'https://9.allegroimg.com/original/0a1b2c/f00dfacecafebeef0badc0de0001';
+const MINIATURA = 'https://9.allegroimg.com/s150/0a1b2c/f00dfacecafebeef0badc0de0001';
 
 // ---------------------------------------------------------------------------------
 // 1. DOMENA — co zapisujemy i co pokazujemy
@@ -154,10 +154,10 @@ describe('klient Allegro — pobranie oferty', () => {
     const { wywolania, fetchImpl } = szpiegOferty();
     const k = createAllegroClient({ ustawienia, tokeny, fetchImpl });
 
-    const oferta = await k.pobierzOferte('17169409755');
+    const oferta = await k.pobierzOferte('18000000101');
 
     expect(wywolania).toHaveLength(1);
-    expect(wywolania[0].url).toBe('https://api.test/sale/product-offers/17169409755');
+    expect(wywolania[0].url).toBe('https://api.test/sale/product-offers/18000000101');
     expect(wywolania[0].opcje.headers.Authorization).toBe('Bearer TOKEN');
     expect(wywolania[0].opcje.headers.Accept).toBe('application/vnd.allegro.public.v1+json');
     expect(wywolania[0].opcje.headers['User-Agent']).toBe(ustawienia.userAgent);
@@ -255,13 +255,13 @@ const klientZ = (odpowiedzi) => ({
 
 describe('pamięć podręczna zdjęć ofert', () => {
   it('pobranie zapisuje adres, a drugie wywołanie NIE IDZIE DO SIECI', async () => {
-    zamowienieAllegro('17169409755');
-    const klient = klientZ({ 17169409755: { images: [ORYGINAL] } });
+    zamowienieAllegro('18000000101');
+    const klient = klientZ({ 18000000101: { images: [ORYGINAL] } });
     const usluga = createZdjeciaAllegro({ db, klienci: { allegro_swietlik: klient } });
 
     expect(await usluga.uzupelnij()).toEqual({ pobrane: 1, bezZdjecia: 0, nieudane: 0 });
     expect(klient.pobierzOferte).toHaveBeenCalledTimes(1);
-    expect(zdjecieOfertyZBazy(db, '17169409755').zdjecie_url).toBe(ORYGINAL);
+    expect(zdjecieOfertyZBazy(db, '18000000101').zdjecie_url).toBe(ORYGINAL);
 
     // ⚠️ TO JEST CAŁY POWÓD ISTNIENIA TABELI: bez niej poller pytałby o to samo 720 razy
     // na dobę, bo pozycje są kasowane i wstawiane co dwie minuty (niezmiennik 4.7).

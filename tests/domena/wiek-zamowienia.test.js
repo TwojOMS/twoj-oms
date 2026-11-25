@@ -55,7 +55,7 @@ describe('Allegro — odcięcie 12:00 w czasie polskim', () => {
     expect(w.poTerminie).toBe(false);
     expect(wiekZamowienia(allegro(start), '2026-08-18T09:00:00Z').poTerminie).toBe(true);
   });
-  // ⚠️ Dopisek 12:00 stoi WYŁĄCZNIE przy starcie PRZED odcięciem (prośba właściciela 23.08):
+  // ⚠️ Dopisek 12:00 stoi WYŁĄCZNIE przy starcie PRZED odcięciem:
   // tam tłumaczy, czemu paczka ma wyjechać jeszcze dziś. Przy „jutro" nie tłumaczy niczego,
   // czego termin już nie mówi — więc go nie ma, i to jest cała różnica między tymi gałęziami.
   it('równo 12:00 to już PO odcięciu — samo „wysyłka: jutro", bez dopisku', () => {

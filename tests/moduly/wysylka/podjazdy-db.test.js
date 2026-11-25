@@ -71,7 +71,7 @@ function podglad(baza, id = 'podglad-1') {
 
 describe('podjazdy: trwała rezerwacja', () => {
   it('migruje starą paczkę bez zmiany jej statusu ani zapisanych etykiet', () => {
-    // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+    // Odmowa niezgodnego baseline + prawidłowe reopen.
     potwierdzOdmoweHistorycznegoSchema(
       [
         'ALTER TABLE przesylki DROP COLUMN przejeta_at',

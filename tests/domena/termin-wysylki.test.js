@@ -171,8 +171,8 @@ describe('poTerminie / dniRoboczeDoWysylki / tegoSamegoDnia', () => {
     expect(tegoSamegoDnia(z)).toBeNull();
   });
 
-  // ⚠️ Zmierzone na produkcji: 15 zamówień ma `wyslane_at` PRZED `oplacone_at`, jedno
-  // o 217 godzin (28171). `Number(null)`-owa arytmetyka dałaby tu 0, czyli „tego samego
+  // ⚠️ Zamówienie może mieć `wyslane_at` PRZED `oplacone_at`, także
+  // o kilka dni. `Number(null)`-owa arytmetyka dałaby tu 0, czyli „tego samego
   // dnia" — najlepszy możliwy wynik dla najgorszego przypadku.
   it('wysłane PRZED opłaceniem oddaje null, nie zero', () => {
     const z = sklepowe({
@@ -191,9 +191,9 @@ describe('poTerminie / dniRoboczeDoWysylki / tegoSamegoDnia', () => {
   // przypadku, który w ogóle nie powinien wchodzić do statystyki, a wiersz „wysłane przed
   // wpłatą" pokazywał przy tym 0.
   //
-  // Żaden dotychczasowy test tego nie łapał: odstępy w nich to 9 dni (28171) i przez dobę.
-  // Na produkcji 13 z 15 takich zamówień różni się „o sekundy", czyli mieści się w tym samym
-  // dniu — ekran obiecywał 15, a pokazywał 1–2.
+  // Żaden dotychczasowy test tego nie łapał: odstępy w nich to 9 dni i przez dobę.
+  // Takie zamówienia mogą różnić się „o sekundy", czyli mieścić się w tym samym
+  // dniu — ekran musi wykluczać je wszystkie, nie tylko te z odstępem w dniach.
   it('wysłane przed wpłatą TEGO SAMEGO DNIA też oddaje null — liczą się chwile, nie dni', () => {
     // opłacone 18:00Z = 20:00 PL, wysłane 06:00Z = 08:00 PL — 12 h UJEMNEGO czasu
     // realizacji w obrębie jednej daty warszawskiej.

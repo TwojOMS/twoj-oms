@@ -1,21 +1,17 @@
 // KTORA WIADOMOSC WATKU JEST NAJNOWSZA — po DACIE, nigdy po pozycji w tablicy.
 //
-// ⚠️⚠️ ZMIERZONE NA PRODUKCJI: `GET /messaging/messages` ODDAJE OD NAJNOWSZEJ.
-// Poller bral `wiadomosci[wiadomosci.length - 1]` w przekonaniu, ze Allegro oddaje watek
-// chronologicznie — czyli bral NAJSTARSZA wiadomosc, prawie zawsze pytanie kupujacego.
-// Przykladowy watek z sondy (bez tresci):
-//     [0] 2026-08-07T07:14:04.265Z  isInterlocutor=false   <- NASZA odpowiedz
-//     [1] 2026-08-06T18:22:05.982Z  isInterlocutor=true    <- pytanie kupujacego
-// `lastMessageDateTime` watku wskazywalo na element ZEROWY.
+// ⚠️⚠️ `GET /messaging/messages` ODDAJE OD NAJNOWSZEJ.
+// Branie `wiadomosci[wiadomosci.length - 1]` w przekonaniu, ze Allegro oddaje watek
+// chronologicznie, wybiera NAJSTARSZA wiadomosc, prawie zawsze pytanie kupujacego.
+// `lastMessageDateTime` watku wskazuje na element ZEROWY.
 //
-// SKUTEK: wszystkie watki kanalu mialy `ostatnia_od_kupujacego = 1` i NIGDY BY
+// SKUTEK: wszystkie watki kanalu mialyby `ostatnia_od_kupujacego = 1` i NIGDY BY
 // NIE ZGASLO, mimo ze sprzedawca odpisal na kazdy. Dokladnie ta „lampka
 // na zawsze", przed ktora ostrzega komentarz w `czyj-ruch-watku.js`.
 //
 // ⚠️ GROZNIEJSZE NIZ ZLY KOLOR NA EKRANIE: `moduly/wiadomosci/services/czuwacz-formulki.js` wysyla formulke
-// DOKLADNIE do watkow z `ostatnia_od_kupujacego`. Przy tej usterce kwalifikowalyby sie
-// wszystkie — wlaczenie autorespondera wyslaloby formulke osobom, ktore pytaly dawno
-// temu i JUZ dostaly odpowiedz.
+// DOKLADNIE do watkow z `ostatnia_od_kupujacego`. Przy blednym wyborze kwalifikowalyby sie
+// wszystkie — autoresponder wyslalby formulke osobom, ktore JUZ dostaly odpowiedz.
 //
 // ⚠️ ZADNYCH ZALOZEN O KOLEJNOSCI. Allegro nie obiecuje jej ani przy `GET /messaging/threads`
 // (poller wie o tym od poczatku i dlatego nie przerywa na pierwszym znanym watku), ani przy

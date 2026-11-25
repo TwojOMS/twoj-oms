@@ -15,17 +15,10 @@ import { normalizujMetode } from './metody-platnosci.js';
  * Przy nabywcy instytucjonalnym — ksiegowosc placaca Z DOKUMENTU, nie z pamieci o paczce —
  * to jest prosta droga do drugiej zaplaty i do zwrotu nadplaty.
  *
- * ⚠️ WARTOSC `delivery` JEST ZMIERZONA NA ZYWYM KONCIE, NIE WZIETA Z DOKUMENTACJI —
+ * ⚠️ WARTOSC `delivery` NIE POCHODZI Z DOKUMENTACJI —
  * dokumentacja API v3 listy dopuszczalnych wartosci nie podaje, a zgadywanie nazwy pola
- * dokumentu ksiegowego jest dokladnie tym, czego ten modul unika. Pomiar na kilkuset
- * fakturach konta: najczesciej wystepowal `transfer`, a `delivery` (kilka procent),
- * `przelewy24`, `payu` i `cash` byly rzadkie.
- * Wszystkie faktury z `delivery` wystawił zewnętrzny integrator sprzedaży, nie ten panel —
- * rozpoznanie po niepustym `notes`.
- *
- * Ze `delivery` znaczy WLASNIE pobranie, potwierdza korelacja z drugiej strony, a nie sama
- * nazwa: sprawdzona faktura z `delivery` miała kwotę i numer zamówienia w `notes` zgodne z jedynym
- * zamówieniem za pobraniem w tamtym okresie.
+ * dokumentu ksiegowego jest dokladnie tym, czego ten modul unika. Wartosc odczytano
+ * z istniejacych dokumentow: obok `transfer`, `przelewy24`, `payu` i `cash` wystepuje `delivery`.
  *
  * ⚠️ CZEGO TEN POMIAR NIE ROZSTRZYGA: wartosci odczytane z dokumentow nie musza byc tym
  * samym zbiorem, ktory API przyjmuje przy ZAPISIE (integrator moglby je ustawiac inna droga).

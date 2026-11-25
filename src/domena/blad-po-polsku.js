@@ -19,7 +19,7 @@
 //
 // ⚠️ FRAZY NIEZNANEJ NIE RUSZAMY. Komunikat spoza slownika przechodzi w calosci — lepiej
 // angielskie zdanie, ktore da sie wkleic w wyszukiwarke, niz polskie zgadywanie o czyms,
-// czego nie rozumiemy. Slownik ma rosnac o frazy WIDZIANE na produkcji, nie wyobrazone.
+// czego nie rozumiemy. Slownik ma rosnac o frazy REALNE, nie wyobrazone.
 
 // Kolejnosc MA ZNACZENIE: frazy dluzsze i bardziej szczegolowe stoja przed krotszymi,
 // bo podmiana idzie po kolei (`connect ETIMEDOUT` przed golym `ETIMEDOUT`).

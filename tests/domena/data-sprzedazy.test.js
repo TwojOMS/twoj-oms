@@ -298,9 +298,9 @@ describe('proponowana data sprzedaży — dzień warszawski, nigdy UTC ani lokal
 //
 // ⚠️⚠️ POWÓD ISTNIENIA: sklep PRO przy oznaczaniu zamówienia jako zrealizowane zapisuje
 // `date_paid`, a poller czyta to jako WPŁATĘ o źródle `sklep` i metodzie „Za pobraniem".
-// Zmierzone na produkcji 31.08.2026 (zamówienie 1259): panel proponował datę sprzedaży
-// ze zdaniem „zapłacono 31.08 — obowiązek podatkowy powstał w dniu zapłaty (art. 19a
-// ust. 8)", podczas gdy paczka była W DRODZE, a `left_to_pay` na fakturze wynosiło 99,90.
+// Skutek: panel proponował datę sprzedaży
+// ze zdaniem „zapłacono — obowiązek podatkowy powstał w dniu zapłaty (art. 19a
+// ust. 8)", podczas gdy paczka była W DRODZE, a `left_to_pay` na fakturze było dodatnie.
 //
 // Art. 19a ust. 8 wymaga zapłaty PRZED dostawą. Przy pobraniu kurier inkasuje przy
 // doręczeniu — czyli NIGDY przed. Wpłata pobraniowa nie ma więc prawa uruchamiać tej

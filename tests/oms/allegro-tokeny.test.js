@@ -805,8 +805,8 @@ describe('klucz tabeli tokenów nie przyjmuje NULL-a', () => {
   });
 });
 
-// ⚠️ Tabela ma powstac takze w bazie JUZ ISTNIEJACEJ na produkcji — tej z prawdziwymi
-// numerami listow przewozowych. Tabele (inaczej niz KOLUMNY, ktore dokladamy lista DOLOZ
+// ⚠️ Tabela ma powstac takze w bazie JUZ ISTNIEJACEJ, z danymi (np. numerami listow
+// przewozowych). Tabele (inaczej niz KOLUMNY, ktore dokladamy lista DOLOZ
 // w db/db.js) zaklada `CREATE TABLE IF NOT EXISTS` w schema.sql, wykonywany przy KAZDYM
 // otwarciu bazy — ten test pilnuje, ze tak faktycznie jest i ze zalozenie tabeli niczego
 // w tej bazie nie rusza.

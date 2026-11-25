@@ -7,10 +7,9 @@ const wolaj = (n = {}) =>
   pobranieDoWysylki({ pobranieUslugi: true, cashOnDelivery: COD, limit: '6000', ...KONTO, ...n });
 
 describe('pobranie przez Wysyłam z Allegro — pieniądze kupującego', () => {
-  // ⚠️⚠️ NASZEGO KONTA W INKASIE NIE MA — poprawka po zgłoszeniu właściciela 11.08.2026:
-  // „pobranie idzie na konto allegro a nie na nasze".
+  // ⚠️⚠️ NASZEGO KONTA W INKASIE NIE MA — pobranie idzie na konto Allegro, a nie na nasze.
   //
-  // Zmierzone na usłudze `13f26351-…`: `paymentType: WALLET_TRANSFER`, `forceRequireIban: false`.
+  // Usługa ma `paymentType: WALLET_TRANSFER`, `forceRequireIban: false`.
   // Gotówkę inkasuje ALLEGRO i rozlicza przez portfel sprzedawcy — nie przewoźnik na nasz
   // rachunek. Pierwsza wersja tej reguły WYMAGAŁA naszego IBAN-u i bez niego odmawiała.
   it('składa inkaso z SAMĄ kwotą — bez naszego rachunku', () => {

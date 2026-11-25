@@ -190,12 +190,12 @@ export function createInfaktClient({
    * paginacją co listy dat, zamiast dorabiać sobie drugą pętlę po stronach.
    *
    * ⚠️ PUŁAPKA SORTOWANIA: inFakt oddaje HTTP 200 na `order` z NIEISTNIEJĄCYM polem —
-   * zmierzone: `order=nie_ma_takiego asc` odpowiada normalnie i zwraca ten sam
+   * `order=nie_ma_takiego asc` odpowiada normalnie i zwraca ten sam
    * pierwszy wiersz, co zapytanie bez sortowania. Literówka w nazwie pola NIE wywali się,
    * tylko po cichu zmieni kolejność: na ekranie nieopłaconych znaczyłoby to „najstarszy dług"
-   * pokazany gdzieś w środku listy. Każdą nazwę pola tutaj trzeba sprawdzić na żywym API.
+   * pokazany gdzieś w środku listy. Każdą nazwę pola tutaj trzeba sprawdzić w API inFaktu.
    *
-   * ⚠️ Spację w wartości `order` `URLSearchParams` koduje jako `+` i TAK MA ZOSTAĆ: zmierzone,
+   * ⚠️ Spację w wartości `order` `URLSearchParams` koduje jako `+` i TAK MA ZOSTAĆ:
    * `order=payment_date+asc` i `order=payment_date%20asc` dają IDENTYCZNY wynik.
    * Nie ma tu czego podmieniać po stronie klienta.
    */
@@ -316,7 +316,7 @@ export function createInfaktClient({
    * Ilu dokumentow ma DOKLADNIE ten numer — straznik duplikatu wlasnej serii WDT
    * (moduly/faktury/services/wdt-faktury.js) przed wystawieniem z polem `number`.
    *
-   * `q[number_eq]` ZWERYFIKOWANE na żywym koncie: znany numer → total_count 1,
+   * `q[number_eq]` działa: znany numer → total_count 1,
    * zmyslony → 0. To wazne, bo NIEZNANY klucz ransacka nie wywala sie, tylko ROZSZERZA
    * zapytanie do calego archiwum — ten klucz dziala i wolno na nim polegac.
    *
@@ -394,9 +394,8 @@ export function createInfaktClient({
   /**
    * KOREKTA — zasob ASYNCHRONICZNY, inaczej niz faktura (`/v3/invoices.json`, synchroniczna).
    *
-   * ⚠️⚠️ `201` NIE ZNACZY „WYSTAWIONO" — I NIE ZNACZY NAWET „TRESC BYLA POPRAWNA". Zmierzone
-   * na żywym koncie: `POST` z PUSTYM cialem `{}` dostal `201 „Zlecenie przyjete"`,
-   * a dokument NIE POWSTAL (liczba korekt na koncie bez zmian). Walidacja odbywa sie w tle,
+   * ⚠️⚠️ `201` NIE ZNACZY „WYSTAWIONO" — I NIE ZNACZY NAWET „TRESC BYLA POPRAWNA". `POST` z PUSTYM
+   * cialem `{}` dostaje `201 „Zlecenie przyjete"`, a dokument NIE POWSTAJE. Walidacja odbywa sie w tle,
    * juz po odpowiedzi, i jej wynik NIE WRACA ta droga.
    *
    * Konsekwencja: kod uznajacy `201` za sukces twierdzilby, ze korekta istnieje, przy KAZDEJ
@@ -547,7 +546,7 @@ export function createInfaktClient({
    * Jej brak znaczy BRAK POLA, nigdy `undefined`.
    *
    * ⚠️ Ścieżka `/v3/async/invoices/{uuid}/paid.json` pochodzi z dokumentacji, ale została
-   * POTWIERDZONA na żywym API (zwraca 201 i referencję zadania, a status faktury zmienia się
+   * potwierdzona (zwraca 201 i referencję zadania, a status faktury zmienia się
    * na `paid`). Mimo to wołający MUSI traktować awarię jako
    * nieszkodliwą — patrz moduly/faktury/services/faktura.js.
    */
@@ -656,8 +655,7 @@ export function createInfaktClient({
    * z `{uuids: [...]}`, „jedno zgłoszenie, cała partia, wszystko albo nic") nie istnieje —
    * taki zasób oddaje 404 przy każdej próbie.
    *
-   * Zmierzone sondą na żywym API (wyłącznie zmyślone identyfikatory, żaden prawdziwy dokument
-   * nie mógł pojechać):
+   * Odpowiedzi API:
    *   `POST /v3/ksef/documents/{uuid}/send.json`   → 410 „API KSeF 1.0 zostało wyłączone"
    *   `POST /v3/ksef2/documents/send.json`         → 404 z ROUTERA (HTML)
    *   `POST /v3/ksef2/documents/{uuid}/send.json`  → 404 JSON-owy = TRASA ISTNIEJE, handler

@@ -937,7 +937,7 @@ describe('ilość Allegro — bezpieczniki masowe, przerwy i wznowienia', () => 
     expect(e.allegro.komendaIlosci).toHaveBeenCalledTimes(0);
   });
 
-  it('prawdziwy ofertaAllegroKarty — null ilości nie daje problemu karty, cena i treść idą', async () => {
+  it('niepodmieniony ofertaAllegroKarty — null ilości nie daje problemu karty, cena i treść idą', async () => {
     vi.resetModules();
     vi.doUnmock('../../../src/moduly/magazyn/services/tresc-oferty-allegro.js');
     const { createPetlaOfertAllegro: petlaPrawdziwa } =

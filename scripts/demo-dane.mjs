@@ -1389,7 +1389,7 @@ function uzupelnieniaPrz087(db, { pomocnicy }) {
   const oplacone = (ms, platnosc) =>
     ['cod', 'allegro_pobranie', 'bacs', 'przelew'].includes(platnosc) ? null : ms + 4 * 60000;
 
-  // Góra listy demo (właściciel: Allegro One Kurier, sklep DPD z fakturą, ERLI paczkomat — ERLI dokłada atrapa):
+  // Góra listy demo (Allegro One Kurier, sklep DPD z fakturą, ERLI paczkomat — ERLI dokłada atrapa):
   // te dwa liczą się od końca dnia demo, nie od godziny — są przy każdym resecie i nigdy nie trafią w przyszłość.
   const GORA_ALLEGRO = { przedKoncemMin: 1 },
     GORA_SKLEP = { przedKoncemMin: 2, chceFakture: true };
@@ -2251,7 +2251,7 @@ async function wypelnijMagazyn(db, { dzis, koniecDnia }) {
     zapiszCeneZakupu(db, id, { gr, od }, opcjeCenyZakupu);
   }
   (await import('./demo-dane-katalog.mjs')).zasiejProducentowDemo(db, { teraz });
-  // Pozycje zamówień demo powstały przed lustrem i niosą samo SKU — prawdziwe zamówienia z Woo mają
+  // Pozycje zamówień demo powstały przed lustrem i niosą samo SKU — zamówienia z Woo mają
   // produkt_id/variation_id, z Allegro oferta_id. Uzupełniamy je z lustra po SKU w kanale zamówienia (tylko demo).
   const naLustro = db.prepare(
     'SELECT produkt_id, wariant_id FROM produkty_sklepowe WHERE kanal = ? AND sku_sklepu = ? LIMIT 1',

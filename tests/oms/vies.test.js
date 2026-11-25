@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createVies } from '../../src/oms/services/vies.js';
 
-// Kształt odpowiedzi VIES zmierzony 26.08.2026 na żywym API dla SK1000000001.
+// Kształt odpowiedzi VIES.
 const ODPOWIEDZ_WAZNA = {
   isValid: true,
   requestDate: '2026-08-26T16:25:44.909Z',

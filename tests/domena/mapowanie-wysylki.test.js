@@ -13,7 +13,7 @@ const SWIETLIK = MAPOWANIE_SKLEPOW.swietlik;
 // Ksztalty ODWZOROWANE Z ZYWEGO SKLEPU, nie zmyslone.
 const zLinia = (instanceId, methodId, tytul) => ({
   id: 1,
-  number: '28079',
+  number: '50079',
   total: '212.90',
   status: 'processing',
   shipping_lines: [{ instance_id: instanceId, method_id: methodId, method_title: tytul }],
@@ -22,7 +22,7 @@ const zLinia = (instanceId, methodId, tytul) => ({
 
 const zOferty = () => ({
   id: 2,
-  number: '28163',
+  number: '50163',
   total: '386.00',
   status: 'processing',
   shipping_lines: [],
@@ -72,7 +72,7 @@ describe('metodaZLinii — droga główna, po instance_id', () => {
 
 describe('metodaZPozycji — warstwa zapasowa, gdy sklep nie zapisał metody', () => {
   // Zamowienia zlozone z oferty (panel indywidualny) nie maja `shipping_lines` w ogole —
-  // wysylka jest tam zwykla pozycja. W probce z zywego sklepu to 14 z 21 zamowien.
+  // wysylka jest tam zwykla pozycja. W probce z zywego sklepu to wiekszosc takich zamowien.
   it('rozpoznaje wysyłkę sprzedaną jako pozycja, po SKU zaślepki', () => {
     expect(metodaZPozycji(zOferty(), SWIETLIK.poPozycji)).toMatchObject({ metoda: 'dpd' });
   });
@@ -174,26 +174,26 @@ describe('mapujZamowienie — kwota pobrania idzie za rozpoznaną metodą', () =
 });
 
 // ============================================================================
-// PRO PO PRZEPROWADZCE WTYCZKI — 2026-08-21, zgłoszenie właściciela: „metoda wysyłki
-// w zamówieniu z panelu indyw jest nieznana w OMS, powinno wykrywać DPD".
+// PRO PO PRZEPROWADZCE WTYCZKI — metoda wysyłki zamówienia z panelu indywidualnego ma być
+// rozpoznana jako DPD.
 //
-// Wtyczka ofert przeniosła się na pro.swietlik.example.test 19.08. Reguła po pozycji istniała
+// Wtyczka ofert przeniosła się na pro.swietlik.example.test. Reguła po pozycji istniała
 // WYŁĄCZNIE pod `swietlik` — bo tam wtedy stała wtyczka — więc pierwsze zamówienie z oferty
-// złożone na PRO (nr 1294) wylądowało jako „Nieznana metoda": sklep nie daje ani jednej linii
+// złożone na PRO wylądowało jako „Nieznana metoda": sklep nie daje ani jednej linii
 // wysyłki, a warstwa zapasowa dla PRO była pusta.
 // ============================================================================
 const PRO = MAPOWANIE_SKLEPOW.pro;
 
 const zOfertyPro = (pozycje) => ({
   id: 3,
-  number: '1294',
+  number: '5294',
   total: '32.16',
   status: 'processing',
   shipping_lines: [],
   line_items: pozycje,
 });
 
-describe('PRO — zamówienie z oferty (wtyczka od 19.08.2026)', () => {
+describe('PRO — zamówienie z oferty (po przeprowadzce wtyczki)', () => {
   it('bez linii wysyłki schodzi do reguły po pozycji i daje DPD', () => {
     const z = zOfertyPro([
       { name: 'Lampa wisząca Szpulka 50cm', sku: 'psm-zam-placeholder', quantity: 1, total: '12.00' },
@@ -202,7 +202,7 @@ describe('PRO — zamówienie z oferty (wtyczka od 19.08.2026)', () => {
     expect(metodaWysylkiZamowienia(z, PRO)).toEqual({ metoda: 'dpd', pobranie: false });
   });
 
-  // ⚠️ Oferta BEZ osobnej pozycji transportowej (nr 1297 — projekt plus lampa, nic więcej)
+  // ⚠️ Oferta BEZ osobnej pozycji transportowej (projekt plus lampa, nic więcej)
   // też jedzie kurierem. Reguła dopasowuje po SKU zaślepki, nie po nazwie linii transportowej —
   // dokładnie tak samo, jak od początku działa na swietlik.example.test.
   it('oferta bez pozycji transportowej też daje DPD, nie „nieznaną"', () => {
@@ -218,7 +218,7 @@ describe('PRO — zamówienie z oferty (wtyczka od 19.08.2026)', () => {
   it('zwykłe zamówienie z PRO dalej idzie linią wysyłki, z pobraniem włącznie', () => {
     const z = {
       id: 4,
-      number: '1300',
+      number: '5300',
       total: '99.00',
       status: 'processing',
       shipping_lines: [{ instance_id: 2, method_id: 'flat_rate', method_title: 'Kurier DPD (pobranie)' }],

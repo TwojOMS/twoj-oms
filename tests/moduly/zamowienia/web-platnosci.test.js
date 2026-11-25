@@ -390,8 +390,8 @@ describe('POST /zamowienia/:id/wplata („Zaksięguj wpłatę")', () => {
 
 // ——— FORMULARZ WPŁATY: DWA POLA Z WARTOŚCIAMI DOMYŚLNYMI ————————————————
 //
-// Prośba właściciela: „powinny być dwa pola, jedno z datą, drugie z kwotą […] domyślnie
-// data dzisiejsza i cała kwota, bo tak jest najczęściej". Pole daty ISTNIAŁO, ale było
+// Dwa pola: jedno z datą, drugie z kwotą; domyślnie data dzisiejsza i cała kwota.
+// Pole daty ISTNIAŁO, ale było
 // jednym z czterech identycznych okienek z podpowiedzią w środku — nie do odróżnienia,
 // więc wyglądało na nieobecne.
 describe('formularz „Dodaj wpłatę” — pola i wartości domyślne', () => {

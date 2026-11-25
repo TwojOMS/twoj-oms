@@ -12,8 +12,8 @@ import { etapPrzesylki, bezRuchu } from './etap-przesylki.js';
 //
 // UWAGA — TO NIE JEST TEN SAM PROBLEM CO PRZY FAKTURZE, MIMO IDENTYCZNEGO KSZTALTU:
 // naiwne „odblokuj i ponow" byloby tu BLEDNE. DPD moglo juz przydzielic numer listu, a wtedy
-// ponowienie z ta sama referencja i tak wroci z DUPLICATED_PARCEL_SEARCH_KEY (zweryfikowane
-// na zywym API), a paczka u kuriera fizycznie istnieje. Dlatego panel po progu
+// ponowienie z ta sama referencja i tak wroci z DUPLICATED_PARCEL_SEARCH_KEY,
+// a paczka u kuriera fizycznie istnieje. Dlatego panel po progu
 // mowi „wisi, sprawdz w panelu DPD", a decyduje czlowiek — dokladnie jak przy fakturze w KSeF.
 //
 // Prog z zapasem: nadanie to DWA zadania SOAP (V10 + V4), kazde z twardym limitem
@@ -40,7 +40,7 @@ export function stanPrzesylki(p, teraz = Date.now()) {
   // „Zawieszona" znaczy „NIE WIADOMO, czy paczka u kuriera powstala — zajrzyj do panelu
   // i rozstrzygnij", a jej wyjscie (odblokujPrzesylke bez numeru listu) przestawia wiersz
   // na 'blad', czyli ZWALNIA miejsce w indeksie czesciowym. Tutaj wiemy na pewno, ze
-  // przesylka istnieje, wiec to samo wyjscie oznaczaloby DRUGA prawdziwa paczke —
+  // przesylka istnieje, wiec to samo wyjscie oznaczaloby DRUGA paczke —
   // a InPost, w odroznieniu od DPD, nie odsieje jej po referencji.
   if (p.id_przesylki_kuriera && !p.numer_listu) return 'tworzona_u_kuriera';
   const start = Date.parse(p.utworzona_at ?? '');

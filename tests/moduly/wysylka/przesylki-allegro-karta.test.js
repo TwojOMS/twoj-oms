@@ -13,7 +13,7 @@ import { zarejestrujPrzesylkeReczna } from '../../../src/moduly/wysylka/db/przes
 //  - poller chodzi co 2 minuty po WSZYSTKICH zamowieniach, a Allegro oddaje przesylki
 //    WYLACZNIE per zamowienie (`GET /order/checkout-forms/{id}/shipments`) — nie ma zapytania
 //    zbiorczego. Odpytywanie w kazdym przebiegu to liczba otwartych zamowien razy 720 na dobe,
-//    czyli ~14 000 zadan dziennie po informacje, ktora zmienia sie raz w zyciu paczki;
+//    czyli tysiace zadan dziennie po informacje, ktora zmienia sie raz w zyciu paczki;
 //  - karta juz dzis odswieza status kuriera przy otwarciu (odswiezStatusKuriera), z dlawikiem
 //    godzinowym. Ta sciezka jest tym samym wzorcem: koszt ograniczony UWAGA CZLOWIEKA,
 //    a nie zegarem, i zero ruchu w tle do uslugi, ktorej nie kontrolujemy.
@@ -24,12 +24,10 @@ import { zarejestrujPrzesylkeReczna } from '../../../src/moduly/wysylka/db/przes
 //   • zamowienie WYSLANE pytamy tylko, gdy nie ma ANI JEDNEJ paczki i minelo mniej niz
 //     30 dni od wyslania.
 //
-// ⚠️⚠️ DO 25.08.2026 STAL TU SAM WARUNEK `!wyslane_at` I GUBIL NUMERY PIERWSZYCH PACZEK.
-// Zmierzone na produkcji: 22 zamowienia Allegro oznaczone jako wyslane nie mialy w panelu
-// ani jednej przesylki, mimo ze numery po stronie Allegro byly. Wzorcowy przypadek to
-// zamowienie 1207 — przesylka powstala w Allegro o 09:11:40, czlowiek oznaczyl wysylke
-// o 09:12. Dwadziescia sekund. Ograniczenie bylo opisane WASKO, jako sprawa dosylek,
-// i przez to nikt nie zobaczyl, ze zjada takze przypadek zwykly.
+// ⚠️⚠️ WCZESNIEJ STAL TU SAM WARUNEK `!wyslane_at` I GUBIL NUMERY PIERWSZYCH PACZEK.
+// Zamowienie Allegro oznaczone jako wyslane moglo nie miec w panelu ani jednej przesylki,
+// mimo ze numery po stronie Allegro byly: przesylka powstala w Allegro chwile przed tym, jak
+// czlowiek oznaczyl wysylke.
 //
 // ⚠️ CENA TEGO WARUNKU, wprost i NADAL AKTUALNA: DOSYLKA nadana w Allegro PO oznaczeniu
 // wysylki nie zostanie dociagnieta, jesli pierwsza paczka jest juz zapisana. Dosylka jest
@@ -104,7 +102,7 @@ describe('karta zamówienia dociąga numer listu z Allegro', () => {
   it('numer z Allegro trafia do bazy i JEST WIDOCZNY na karcie', async () => {
     const id = zapiszZamowienie(db, 'allegro_swietlik', zmapowane('e2a1'), {});
     const odp = await otworzKarte(id, {
-      klienci: { allegro_swietlik: klientZ([{ waybill: 'AD0LK57DLG0756H4H', carrierId: 'ALLEGRO' }]) },
+      klienci: { allegro_swietlik: klientZ([{ waybill: 'AD0TESTPACZKA0001', carrierId: 'ALLEGRO' }]) },
     });
 
     expect(odp.statusCode).toBe(200);
@@ -112,8 +110,8 @@ describe('karta zamówienia dociąga numer listu z Allegro', () => {
     // odswiezeniem, wiec zapis bez ponownego odczytu dawalby numer w bazie i pusta sekcje
     // paczek na ekranie — az do nastepnego odswiezenia strony. Cel zadania brzmi „widoczne
     // w panelu", a nie „zapisane w panelu".
-    expect(odp.body).toContain('AD0LK57DLG0756H4H');
-    expect(przesylki(id)).toMatchObject([{ kurier: 'allegro', numer_listu: 'AD0LK57DLG0756H4H' }]);
+    expect(odp.body).toContain('AD0TESTPACZKA0001');
+    expect(przesylki(id)).toMatchObject([{ kurier: 'allegro', numer_listu: 'AD0TESTPACZKA0001' }]);
   });
 
   it('zamówienie ze SKLEPU nie powoduje żadnego zapytania do Allegro', async () => {
@@ -150,11 +148,9 @@ describe('karta zamówienia dociąga numer listu z Allegro', () => {
   // w bazie — dokladnie ta petla, ktora przy statusie DPD kosztowala zapytanie na kazde
   // otwarcie karty (patrz zapiszProbeStatusuDpd).
   //
-  // ⚠️⚠️ OD 25.08.2026 SAMO `wyslane_at` JUZ NIE WYSTARCZA jako warunek zatrzymania — i to
+  // ⚠️⚠️ TERAZ SAMO `wyslane_at` JUZ NIE WYSTARCZA jako warunek zatrzymania — i to
   // nie jest poluzowanie, tylko naprawa. Tamten warunek gubil numer PIERWSZEJ paczki, gdy
-  // operator oznaczal wysylke szybciej, niz panel zdazyl zajrzec: przy zamowieniu 1207
-  // dzielilo je DWADZIESCIA SEKUND, a na produkcji zebraly sie 22 zamowienia Allegro
-  // bez ani jednej przesylki, mimo ze numery po stronie Allegro byly.
+  // operator oznaczal wysylke szybciej, niz panel zdazyl zajrzec.
   // Regula stoi teraz w domain/allegro-numery.js; te trzy testy pilnuja OBU jej stron.
   it('zamówienie WYSŁANE, które MA już paczkę, nie jest odpytywane', async () => {
     const id = zapiszZamowienie(db, 'allegro_swietlik', zmapowane('e2a1'), {});
@@ -189,13 +185,13 @@ describe('karta zamówienia dociąga numer listu z Allegro', () => {
   it('zamówienie WYSŁANE świeżo i BEZ paczki jest odpytywane — numer dojeżdża', async () => {
     const id = zapiszZamowienie(db, 'allegro_swietlik', zmapowane('e2a2'), {});
     oznaczWyslane(db, id);
-    const klient = klientZ([{ waybill: 'A005FK03X8', carrierId: 'ALLEGRO' }]);
+    const klient = klientZ([{ waybill: 'A00TEST002', carrierId: 'ALLEGRO' }]);
 
     await otworzKarte(id, { klienci: { allegro_swietlik: klient } });
 
     expect(klient.pobierzPrzesylki).toHaveBeenCalled();
     const [p] = przesylki(id);
-    expect(p.numer_listu).toBe('A005FK03X8');
+    expect(p.numer_listu).toBe('A00TEST002');
     expect(p.carrier_allegro).toBe('ALLEGRO');
   });
 
@@ -274,7 +270,7 @@ describe('karta zamówienia dociąga numer listu z Allegro', () => {
     // budżet na przypadek, a nie wymaganie wydajnościowe, i pod obciążeniem maszyny
     // ten przypadek się w nim nie mieści.
     //
-    // Zmierzone 11.08.2026: przy jednym przebiegu suity zielone (113 s), przy CZTERECH
+    // Zmierzone: przy jednym przebiegu suity zielone (113 s), przy CZTERECH
     // równoległych czerwone we WSZYSTKICH czterech — czyli nie jest to test losowy,
     // tylko PROGOWY. Objawiało się to jako „suita raz na kilka przebiegów pokazuje
     // 5781/1 failed", a to najgorszy możliwy rodzaj czerwieni: uczy ponawiać przebieg

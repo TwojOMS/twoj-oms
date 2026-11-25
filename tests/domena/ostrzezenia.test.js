@@ -227,8 +227,7 @@ describe('ostrzezeniaIntegracji — z wyniku ocenZdrowie', () => {
     expect(w.typ).toBe('integracja');
     expect(w.klucz).toBe('integracja:poller:woo_pro');
     expect(w.tekst).toContain('woo_pro');
-    // ⚠️ ZGLOSZENIE WLASCICIELA „Poller allegro_polcien2 nie działa: The
-    // operation was aborted due to timeout". Polska ramka, angielski srodek — bo srodek
+    // ⚠️ Polska ramka, angielski srodek — bo srodek
     // pisze Node. Wiersz tabelki czyta czlowiek, wiec caly jest po polsku.
     expect(w.tekst).toContain('połączenie nie doszło do skutku');
     expect(w.tekst).not.toContain('fetch failed');

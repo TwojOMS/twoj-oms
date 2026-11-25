@@ -120,8 +120,8 @@ describe('konta', () => {
 describe('dziennik logowan', () => {
   // ⚠️⚠️ DOWOD MUTACYJNY: `login`
   // w dzienniku pochodzi WPROST z `req.body.uzytkownik`, bez zadnego ograniczenia dlugosci
-  // ze strony wolajacego — zmierzone na zywym serwerze: 291 zadan w 2 s po 100 kB kazdy to
-  // 29,1 MB w samej tej kolumnie. Ten sam scenariusz stoi juz w tests/oms/logowanie.test.js
+  // ze strony wolajacego — wiele zadan z duzym loginem rozdymaloby te kolumne.
+  // Ten sam scenariusz stoi juz w tests/oms/logowanie.test.js
   // (`login w dzienniku jest przyciety...`), ale TAMTEN test chodzi przez cala trase /login
   // (hamulec + scrypt), wiec nie zlapie regresji, gdyby `dopiszLogowanie` bylo kiedys wolane
   // z INNEGO miejsca niz logowanie.js — przycinanie ma pilnowac warstwa `konta.js`

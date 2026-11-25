@@ -18,7 +18,7 @@ type Konfiguracja = {
   userAgent: string;
   od: string;
 };
-// PRZ-150.03 (właściciel 04.11): plik bez `klucz` = sam profil Sandbox (transport i straż) bez stałego kanału —
+// PRZ-150.03: plik bez `klucz` = sam profil Sandbox (transport i straż) bez stałego kanału —
 // konta Allegro powstają w kreatorze. Health nie zgłasza wtedy niepodłączonego kanału z pliku.
 type Profil = { srodowisko: 'sandbox'; klucz?: undefined } | Konfiguracja;
 function sprawdz(env: Srodowisko, d: unknown): Profil {

@@ -2,7 +2,7 @@
 //
 // Pollery w trybie próby nie wstają (moduł kanałów buduje je z pustej konfiguracji, index.mjs), więc `stan_pollera`
 // zostaje pusty, a zdrowie (domena/zdrowie.js) po 15 min życia procesu krzyczy na stronie głównej „Poller polcien
-// stoi — ostatni przebieg nieznany” — przy każdym kanale, u każdego gościa demo (zgłoszenie właściciela 14.10, zrzut).
+// stoi — ostatni przebieg nieznany” — przy każdym kanale, u każdego gościa demo.
 // Atrapa robi to, co poller po przebiegu bez nowych zamówień: odnotowuje udany przebieg, kursor bez zmian.
 // Nic nie pobiera i nic nie zapisuje w zamówieniach. ⛔ Poza OMS_TRYB=proba odmawia (tryb.mjs).
 import { wymagajTrybuProby } from './tryb.mjs';

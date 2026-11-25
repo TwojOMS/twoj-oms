@@ -130,12 +130,11 @@ describe('nazwy i miesiace', () => {
 });
 
 // ——— ZAKRES „DO DZIŚ", NIE „DO KOŃCA MIESIĄCA" —————————————————————————
-// ⚠️ POWOD JEST MIERZALNY, NIE ESTETYCZNY. Do 17.08.2026 skrot „Ten miesiac" siegal do
+// ⚠️ Dawniej skrot „Ten miesiac" siegal do
 // KONCA miesiaca, a `poprzedniOkres` rozpoznawal taki zakres jako pelny miesiac i zestawial
-// go z pelnym miesiacem poprzednim. Zmierzone na produkcji 17 sierpnia: panel pokazywal
-// „sprzedaz ↓ 59,8%" i „zamowienia ↓ 30,7%", bo porownywal 17 dni sierpnia z 31 dniami lipca.
-// Ten sam wycinek obu miesiecy (1–17) daje sprzedaz −33% i zamowienia **+46%** — czyli
-// odwrotny znak przy zamowieniach. Ekran nie myli sie tu o kilka procent; myli sie o kierunek.
+// go z pelnym miesiacem poprzednim. Panel porownywal wiec 17 dni sierpnia z 31 dniami lipca.
+// Ten sam wycinek obu miesiecy (1–17) moze dac przeciwny znak przy zamowieniach.
+// Ekran nie myli sie tu o kilka procent; myli sie o kierunek.
 describe('skroty „ten…" koncza sie DZIS, nie na koncu okresu', () => {
   it('ten miesiac w polowie miesiaca konczy sie dzisiaj', () => {
     expect(zakresSkrotu('ten-miesiac', '2026-08-17')).toMatchObject({ od: '2026-08-01', do: '2026-08-17' });
@@ -259,9 +258,9 @@ describe('tygodnieOkresu', () => {
 });
 
 // ——— KWARTALY PO NUMERZE ————————————————————————————————————————————
-// Zakladka FINANSE dostala na zyczenie właściciela pasek „Poprzedni miesiac · Q1 · Q2 · Q3 · Q4 ·
+// Zakladka FINANSE ma pasek „Poprzedni miesiac · Q1 · Q2 · Q3 · Q4 ·
 // Ten rok". Skroty `ten-kwartal`/`poprzedni-kwartal` odpowiadaja na pytanie „ktory to
-// kwartal?", a wlasciciel chce wskazac kwartal WPROST — inaczej zeby zobaczyc Q1 w sierpniu
+// kwartal?", a pasek wskazuje kwartal WPROST — inaczej zeby zobaczyc Q1 w sierpniu
 // trzeba wpisywac daty recznie.
 describe('skroty kwartalow po numerze (q1–q4)', () => {
   it('q1–q4 to kwartaly BIEZACEGO roku, liczone od miesiaca „dzisiaj"', () => {

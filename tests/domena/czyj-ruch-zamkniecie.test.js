@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { czyjRuch } from '../../src/domena/czyj-ruch-watku.js';
 
-// ⚠️⚠️ RECZNE „ZALATWIONE" — prosba wlasciciela z 29.08.2026: „sa stare wiadomosci gdzie
-// klient napisal na koniec «Dziekuje» - temat zamkniety".
+// ⚠️⚠️ RECZNE „ZALATWIONE" — watek, w ktorym klient napisal na koniec «Dziekuje», jest zamkniety.
 //
 // Panel nie ma jak odroznic „Dziekuje" od pytania, wiec sam tego nie zamknie. Ale reczne
 // zamkniecie NIE JEST nadpisaniem wyliczonego stanu — jest KOLEJNYM FAKTEM, z data,
@@ -24,7 +23,7 @@ const w = (extra = {}) => ({
 
 describe('czyj ruch — ręczne „Załatwione"', () => {
   it('zamknięty wątek przestaje czekać, choć ostatni pisał kupujący', () => {
-    // Dokladnie przypadek z produkcji: kupujacy napisal „Dziekuje" i nie ma na co odpisywac.
+    // Kupujacy napisal „Dziekuje" i nie ma na co odpisywac.
     expect(czyjRuch(w())).toBe('czeka');
     expect(czyjRuch(w({ zamkniete_do: '2026-07-21T12:31:46.767Z' }))).toBe('zalatwione');
   });

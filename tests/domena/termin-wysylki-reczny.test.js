@@ -45,7 +45,7 @@ describe('terminZamowienia — ręczna data', () => {
     expect(dzienTerminu(terminZamowienia(sobota))).toBe('2026-10-26');
   });
 
-  it('ręczna data działa także bez wpłaty (decyzja właściciela) — termin bez startu zegara', () => {
+  it('ręczna data działa także bez wpłaty — termin bez startu zegara', () => {
     const t = terminZamowienia(zam({ oplacone_at: null, termin_wysylki_reczny: '2026-10-23' }));
     expect(t).not.toBeNull();
     expect(t.start).toBeNull();

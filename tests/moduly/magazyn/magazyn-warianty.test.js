@@ -20,9 +20,9 @@ import { join } from 'node:path';
 // przypadek do sprawdzenia, a nie niedopatrzenie.
 const W = (nad = {}) => ({
   kanal: 'swietlik',
-  produkt_id: '7179',
+  produkt_id: '71103',
   wariant_id: '7180',
-  nazwa: 'Kolekcja Las',
+  nazwa: 'Kolekcja Ogród',
   rozmiar_tekst: null,
   ...nad,
 });
@@ -30,8 +30,8 @@ const atrybuty = (...pary) => JSON.stringify(pary.map(([nazwa, wartosc]) => ({ n
 
 // ATRYBUTY WARIANTU — trzy stany, nie dwa.
 //
-// ⚠️ Lustro do 2026-08-11 NIE TRZYMALO atrybutow wariantu w ogole. Kolumna `atrybuty_json`
-// dochodzi migracja, a istniejace 1459 wierszy dostanie w niej NULL az do najblizszego
+// ⚠️ Lustro przed ta zmiana NIE TRZYMALO atrybutow wariantu w ogole. Kolumna `atrybuty_json`
+// dochodzi migracja, a istniejace wiersze dostanie w niej NULL az do najblizszego
 // odczytu katalogow. Dlatego „nie wiemy" musi byc ODROZNIALNE od „sklep nie dal zadnego
 // atrybutu": pierwsze znaczy „kliknij Odczytaj katalogi", drugie znaczy „popraw sklep",
 // a pomylenie ich albo zaklada 20 nierozroznialnych kart ze starych danych, albo wysyla
@@ -65,7 +65,7 @@ describe('atrybutyWariantu — trzy stany lustra', () => {
 // `cena`: „ta sama karta po 79/99/119 zl" nie jest trzema kartami — spec §0d wprost odmawia
 //   zgadywania, ktora cena to ktory rozmiar.
 // `rozmiar`: rozmiar ma WLASNE KOLUMNY (`szerokosc_mm`/`wysokosc_mm`) i wlasny ekran; gdyby
-//   wchodzil do osi, ~229 poprawnie opisanych wariantow PRO dostaloby nazwy w rodzaju
+//   wchodzil do osi, setki poprawnie opisanych wariantow PRO dostaloby nazwy w rodzaju
 //   „Szpulka — 70 x 100 cm" zamiast „Szpulka", czyli regresja na glownej sciezce modulu.
 describe('osiePodzialu — co robi z wariantu osobną kartę', () => {
   it('zwykly atrybut JEST osia podzialu', () => {
@@ -93,10 +93,9 @@ describe('osiePodzialu — co robi z wariantu osobną kartę', () => {
   });
 });
 
-// ROZSTRZYGNIECIE WLASCICIELA (2026-08-11, po pierwszym prawdziwym odczycie 1459 pozycji):
-// wariant, ktory ma jakakolwiek OS PODZIALU, zaklada karte. Skoro sklep sam wskazal, czym
+// Wariant, ktory ma jakakolwiek OS PODZIALU, zaklada karte. Skoro sklep sam wskazal, czym
 // warianty sie roznia, i nie jest tym rozmiar, to sa to ROZNE KARTY — a nie ta sama karta
-// w roznych rozmiarach. Do 2026-08-11 wpadaly one do jednego worka „wariant bez rozmiaru"
+// w roznych rozmiarach. Wczesniej wpadaly one do jednego worka „wariant bez rozmiaru"
 // razem z produktami, ktore nie niosa nic.
 describe('powodPominiecia — wariant bez rozmiaru rozpada sie na cztery sprawy', () => {
   it('wariant z osia podzialu ZAKLADA karte', () => {
@@ -104,18 +103,18 @@ describe('powodPominiecia — wariant bez rozmiaru rozpada sie na cztery sprawy'
   });
 
   // Para do powyzszego: straznik ma MILCZEC przy osi, ale ODEZWAC sie przy jej braku.
-  // To sa `Koła duże` (26953) i `X` (26998) — 6 wariantow, ceny 79/99/119, ZERO atrybutow.
+  // To sa `Pierścienie duże` i `X` — 6 wariantow, ceny 79/99/119, ZERO atrybutow.
   // Ceny SA tam rozmiarami, ale panel nie ma czego przeczytac, a drabinka cenowa to
   // zgadywanie, ktorego spec zabrania. Powod ma wiec mowic, CO wlasciciel poprawia w sklepie.
   it('wariant BEZ ZADNEGO atrybutu nie zaklada karty i mowi, co poprawic w sklepie', () => {
-    const powod = powodPominiecia(W({ nazwa: 'Koła duże', atrybuty_json: '[]' }), ['pro', 'swietlik']);
+    const powod = powodPominiecia(W({ nazwa: 'Pierścienie duże', atrybuty_json: '[]' }), ['pro', 'swietlik']);
     // Nie „jest zle", tylko CZYNNOSC: nazwij atrybut w sklepie i podaj w nim rozmiary.
     expect(powod).toMatch(/nazw/i);
     expect(powod).toMatch(/atrybut/i);
     expect(powod).toMatch(/rozmiar/i);
   });
 
-  // `Projekt indywidualny` (4464): 12 wariantow, osia podzialu jest SAMA CENA (69..129),
+  // `Projekt indywidualny`: 12 wariantow, osia podzialu jest SAMA CENA (69..129),
   // bez SKU. To nie sa karty i nigdy nie beda — powod ma to mowic wprost, zeby ekran
   // „pominiete" mogl je odlozyc do „tak ma byc" razem z ofertami Allegro.
   it('wariant, ktorego jedynym atrybutem jest cena, nie jest kartą', () => {
@@ -127,7 +126,7 @@ describe('powodPominiecia — wariant bez rozmiaru rozpada sie na cztery sprawy'
     ).toMatch(/cen/i);
   });
 
-  // ⚠️ TRZECI STAN. 1459 wierszy zapisanych przed ta zmiana ma `atrybuty_json` NULL — i to
+  // ⚠️ TRZECI STAN. wiersze zapisane przed ta zmiana ma `atrybuty_json` NULL — i to
   // NIE ZNACZY „sklep nie dal atrybutu". Zalozenie kart z takich danych daloby 20 kart
   // o nazwie „KLOSZE wys. 90cm (Mleczne)", nierozroznialnych; odeslanie do naprawy sklepu
   // kazaloby poprawiac sklep, ktory jest w porzadku. Panel ma powiedziec, co sam ma zrobic.
@@ -135,30 +134,30 @@ describe('powodPominiecia — wariant bez rozmiaru rozpada sie na cztery sprawy'
     expect(powodPominiecia(W(), ['pro', 'swietlik'])).toMatch(/odczyt/i);
   });
 
-  // ⚠️ PARA CHRONIACA GLOWNA SCIEZKE: ~229 poprawnie opisanych wariantow PRO ma rozmiar
+  // ⚠️ PARA CHRONIACA GLOWNA SCIEZKE: setki poprawnie opisanych wariantow PRO maja rozmiar
   // w atrybucie i NIE MA jeszcze `atrybuty_json`. Gdyby brak atrybutow w lustrze blokowal
-  // takze je, pierwsze klikniecie po wdrozeniu zalozyloby o ~229 kart mniej.
+  // takze je, pierwsze klikniecie po wdrozeniu zalozyloby o setki kart mniej.
   it('wariant Z ROZMIAREM zaklada karte takze wtedy, gdy lustro nie zna jeszcze atrybutow', () => {
     expect(powodPominiecia(W({ nazwa: 'Plafon', rozmiar_tekst: '70 x 100 cm' }), ['pro', 'swietlik'])).toBe(null);
   });
 });
 
-// ⚠️⚠️ NAZWA MUSI NIESC WARTOSC OSI PODZIALU. Bez tego z `Kolekcja Las` powstaja TRZY karty
-// o nazwie „Kolekcja Las" — nierozroznialne na liscie, w filtrze i w generatorze SKU, a do sklepu
+// ⚠️⚠️ NAZWA MUSI NIESC WARTOSC OSI PODZIALU. Bez tego z `Kolekcja Ogród` powstaja TRZY karty
+// o nazwie „Kolekcja Ogród" — nierozroznialne na liscie, w filtrze i w generatorze SKU, a do sklepu
 // poszedlby wymiar i SKU losowej z trzech. To ta sama usterka, przed ktora
 // broni sie caly ten modul, tylko przesunieta o jeden krok.
 describe('kartaZProduktu — nazwa niesie wartosc osi podzialu', () => {
   it('doklada wartosc atrybutu do nazwy rodzica', () => {
-    expect(kartaZProduktu(W({ atrybuty_json: atrybuty(['motyw', 'Szyszka']) })).nazwa).toBe('Kolekcja Las — Szyszka');
+    expect(kartaZProduktu(W({ atrybuty_json: atrybuty(['motyw', 'Szyszka']) })).nazwa).toBe('Kolekcja Ogród — Szyszka');
   });
 
   // ⚠️ WARTOSCI NIE KALECZYMY. Sklep zapisal „Szyszka" i „NAPRZEMIENNIE" — polskie znaki
   // i wielkie litery sa TRESCIA, a nie stylem do znormalizowania. Po tej nazwie wlasciciel
   // rozpoznaje karte na liscie i w wyszukiwarce.
   it('nie kaleczy polskich znakow ani wielkich liter', () => {
-    expect(
-      kartaZProduktu(W({ nazwa: 'Księżyc Senny', atrybuty_json: atrybuty(['uklad', 'NAPRZEMIENNIE']) })).nazwa,
-    ).toBe('Księżyc Senny — NAPRZEMIENNIE');
+    expect(kartaZProduktu(W({ nazwa: 'Lampa Sowa', atrybuty_json: atrybuty(['uklad', 'NAPRZEMIENNIE']) })).nazwa).toBe(
+      'Lampa Sowa — NAPRZEMIENNIE',
+    );
   });
 
   it('przy kilku osiach niesie wszystkie, w kolejnosci ze sklepu', () => {
@@ -180,7 +179,7 @@ describe('kartaZProduktu — nazwa niesie wartosc osi podzialu', () => {
     expect(new Set(nazwy).size).toBe(3);
   });
 
-  // ⚠️ PARA MILCZENIA #1: ~229 poprawnie opisanych wariantow PRO rozroznia ROZMIAR, ktory ma
+  // ⚠️ PARA MILCZENIA #1: setki poprawnie opisanych wariantow PRO rozrozniaja ROZMIAR, ktory ma
   // wlasne kolumny. Dopisanie go do nazwy zamienialoby „Szpulka" w „Szpulka — 70 x 100 cm"
   // na calej glownej sciezce modulu.
   it('sam rozmiar do nazwy NIE wchodzi', () => {
@@ -203,7 +202,7 @@ describe('kartaZProduktu — nazwa niesie wartosc osi podzialu', () => {
   });
 });
 
-// ⚠️⚠️ ATRYBUTOW WARIANTU DO 2026-08-11 NIE BYLO W LUSTRZE W OGOLE. Jedynym ich sladem byly
+// ⚠️⚠️ ATRYBUTOW WARIANTU PRZED TA ZMIANA NIE BYLO W LUSTRZE W OGOLE. Jedynym ich sladem byly
 // parametry w kolumnie `adres` (`?attribute_uklad=…`) — czyli w PERMALINKU, ktory jest ozdoba:
 // sklep moze go przebudowac, przepisac na identyfikatory albo wylaczyc ladne adresy, a panel
 // dowiedzialby sie o tym dopiero po zalozeniu setek kart o zlych nazwach. Dlatego wlasna
@@ -223,7 +222,7 @@ describe('lustro trzyma atrybuty wariantu we WLASNEJ kolumnie', () => {
         kartaId = utworzKarte(pierwsza, { nazwa: 'Kandelabr wariantu', sku: 'TEST-13' });
         produktId = zapiszProduktSklepowy(pierwsza, {
           kanal: 'kanal-testowy',
-          produkt_id: '7179',
+          produkt_id: '71103',
           wariant_id: '7180',
           nazwa: 'Kandelabr produktu',
           sku_sklepu: 'TEST-13',
@@ -251,7 +250,7 @@ describe('lustro trzyma atrybuty wariantu we WLASNEJ kolumnie', () => {
             .get(produktId),
         ).toEqual({
           kanal: 'kanal-testowy',
-          produkt_id: '7179',
+          produkt_id: '71103',
           wariant_id: '7180',
           nazwa: 'Kandelabr produktu',
           sku_sklepu: 'TEST-13',
@@ -275,9 +274,9 @@ describe('lustro trzyma atrybuty wariantu we WLASNEJ kolumnie', () => {
     const db = openOmsDb(':memory:');
     const wiersz = {
       kanal: 'swietlik',
-      produkt_id: '7179',
+      produkt_id: '71103',
       wariant_id: '7180',
-      nazwa: 'Kolekcja Las',
+      nazwa: 'Kolekcja Ogród',
       odczytane_at: '2026-08-11T06:00:00.000Z',
       atrybuty_json: atrybuty(['motyw', 'Szyszka']),
     };
@@ -301,14 +300,14 @@ describe('lustro trzyma atrybuty wariantu we WLASNEJ kolumnie', () => {
     const db = openOmsDb(':memory:');
     const wiersz = {
       kanal: 'swietlik',
-      produkt_id: '7179',
+      produkt_id: '71103',
       wariant_id: '7180',
-      nazwa: 'Kolekcja Las',
+      nazwa: 'Kolekcja Ogród',
       odczytane_at: '2026-08-11T06:00:00.000Z',
       atrybuty_json: '[]',
     };
     const id = zapiszProduktSklepowy(db, wiersz);
-    const kartaId = utworzKarte(db, { nazwa: 'Kolekcja Las' });
+    const kartaId = utworzKarte(db, { nazwa: 'Kolekcja Ogród' });
     powiazProdukt(db, id, kartaId);
 
     zapiszProduktSklepowy(db, { ...wiersz, atrybuty_json: atrybuty(['motyw', 'Liść']) });
@@ -319,9 +318,9 @@ describe('lustro trzyma atrybuty wariantu we WLASNEJ kolumnie', () => {
 
 // „TAK MA BYC" ROZSTRZYGA POZYCJA, NIE SAM KANAL.
 //
-// ⚠️ Do 2026-08-11 grupa byla „celowa" dokladnie wtedy, gdy zadna jej pozycja nie pochodzila
+// ⚠️ Wczesniej grupa byla „celowa" dokladnie wtedy, gdy zadna jej pozycja nie pochodzila
 // z kanalu sklepowego — czyli w praktyce: gdy mowila wylacznie o ofertach Allegro. Pomiar na
-// produkcyjnej bazie pokazal 13 pozycji ZE SKLEPU, ktore kartami nie beda nigdy: `Projekt
+// produkcyjnej bazie pokazal pozycje ZE SKLEPU, ktore kartami nie beda nigdy: `Projekt
 // indywidualny` (12 wariantow roznicych sie sama cena) i zaslepka `psm-zam-placeholder`.
 // Siedzialy w „robocie", czyli na gorze ekranu, i udawaly usterke do naprawienia — a naprawic
 // ich sie nie da, bo nie sa zepsute.
@@ -356,7 +355,7 @@ describe('czyPominietyCelowo — co odklada sie do „tak ma byc"', () => {
   // ⚠️ PARY MILCZENIA. Wszystko ponizej to ROBOTA i ma zostac na gorze ekranu — inaczej
   // 6 wierszy do naprawienia w sklepie schowaloby sie pod zwinieta sekcja na dole.
   it('wariant bez atrybutu to ROBOTA — sklep da sie poprawic', () => {
-    expect(czyPominietyCelowo(W({ nazwa: 'Koła duże', atrybuty_json: '[]' }), ['pro', 'swietlik'])).toBe(false);
+    expect(czyPominietyCelowo(W({ nazwa: 'Pierścienie duże', atrybuty_json: '[]' }), ['pro', 'swietlik'])).toBe(false);
   });
 
   it('wariant, ktorego atrybutow lustro nie zna, to ROBOTA — wystarczy odczytac katalogi', () => {
@@ -393,7 +392,7 @@ describe('grupujPominiete — grupa celowa po TRESCI pozycji', () => {
           id: 2,
           kanal: 'swietlik',
           wariant_id: '26954',
-          nazwa: 'Koła duże',
+          nazwa: 'Pierścienie duże',
           atrybuty_json: '[]',
           powod: 'bez atrybutu',
         },
@@ -405,25 +404,21 @@ describe('grupujPominiete — grupa celowa po TRESCI pozycji', () => {
 });
 
 // ============================================================================
-// SWIADECTWO: 47 POZYCJI Z PIERWSZEGO PRAWDZIWEGO ODCZYTU
+// CZTERY GRUPY WARIANTOW BEZ ROZMIARU
 // ============================================================================
 //
-// ⚠️⚠️ TO NIE SA WYMYSLONE DANE. Pierwszy odczyt katalogow wciagnal 1459 pozycji.
-// Kart powstalo 0, bo zakladanie jest osobnym przyciskiem — ale ekran „pominiete" pokazal
-// 47 pozycji ZE SKLEPOW, ktore do jednego worka „wariant bez rozmiaru" wpadaly z CZTERECH
-// ROZNYCH powodow. Ten test odtwarza te cztery grupy i zostaje w suicie jako odpowiedz na
-// pytanie „skad sie wziely te reguly": kazda z nich ma tu swoj rzad w tabeli.
+// Do jednego worka „wariant bez rozmiaru" wpadaly pozycje z CZTERECH ROZNYCH powodow.
+// Ten test odtwarza te cztery grupy; kazda ma tu swoj rzad w tabeli.
 //
 //   20 — `KLOSZE wys. 90/50cm (Mleczne)`, PRO: szklo + cyfra 0..9, kazdy wariant z wlasnym SKU
-//    8 — `Kolekcja Las` (motyw=Szyszka/Żołądź/Liść), `Księżyc Senny` i `Gliwka` (uklad=…), po 79 zl
-//    6 — `Koła duże`, `X`: ZERO atrybutow, ceny 79/99/119 (ceny SA rozmiarami, ale nikt tego
+//    8 — `Kolekcja Ogród` (motyw=Szyszka/Żołądź/Liść), `Lampa Sowa` i `Gliwka` (uklad=…), po 79 zl
+//    6 — `Pierścienie duże`, `X`: ZERO atrybutow, ceny 79/99/119 (ceny SA rozmiarami, ale nikt tego
 //        nie napisal — i wlasnie dlatego karta z nich nie powstaje)
 //   13 — `Projekt indywidualny` (12 wariantow, os podzialu = sama cena) i zaslepka
 //        `psm-zam-placeholder`: to nie sa karty i nigdy nie beda
 const LUSTRO = '2026-08-11T06:00:00.000Z';
 
-// ⚠️ Pomiar zapisal LACZNIE 8 pozycji w drugiej grupie i po trzy wartosci `uklad`, ale nie
-// zapisal, ktory z dwoch produktow ma ich trzy, a ktory dwie. Regula od tego nie zalezy —
+// ⚠️ Podzial wariantow miedzy dwa produkty drugiej grupy nie ma znaczenia: regula od tego nie zalezy —
 // liczy sie, ze KAZDY z tych wierszy ma os podzialu — wiec fixture bierze 3 + 3 + 2 = 8.
 function pierwszyOdczyt(baza) {
   const wpisz = (p) => zapiszProduktSklepowy(baza, { odczytane_at: LUSTRO, ...p });
@@ -450,9 +445,9 @@ function pierwszyOdczyt(baza) {
   // GRUPA 2 — os podzialu jest, rozmiaru nie ma NIGDZIE (wlasciciel: wszystkie 70×100,
   // wpisze sie hurtem — Zadanie 12 partii 2).
   const grupa2 = [
-    ['7179', 'Kolekcja Las', 'motyw', ['Szyszka', 'Żołądź', 'Liść']],
-    ['10018', 'Księżyc Senny', 'uklad', ['RÓWNOLEGLE', 'NAPRZEMIENNIE', 'NIEREGULARNIE']],
-    ['10269', 'Gliwka', 'uklad', ['RÓWNOLEGLE', 'NAPRZEMIENNIE']],
+    ['71103', 'Kolekcja Ogród', 'motyw', ['Szyszka', 'Żołądź', 'Liść']],
+    ['71104', 'Lampa Sowa', 'uklad', ['RÓWNOLEGLE', 'NAPRZEMIENNIE', 'NIEREGULARNIE']],
+    ['71105', 'Gliwka', 'uklad', ['RÓWNOLEGLE', 'NAPRZEMIENNIE']],
   ];
   for (const [produktId, nazwa, atrybut, wartosci] of grupa2) {
     wartosci.forEach((wartosc, i) =>
@@ -471,8 +466,8 @@ function pierwszyOdczyt(baza) {
 
   // GRUPA 3 — ZADNYCH atrybutow. Ceny sa rozmiarami, ale panel nie ma czego przeczytac.
   for (const [produktId, nazwa] of [
-    ['26953', 'Koła duże'],
-    ['26998', 'X'],
+    ['71101', 'Pierścienie duże'],
+    ['71102', 'X'],
   ]) {
     [7900, 9900, 11900].forEach((cena, i) =>
       wpisz({
@@ -520,7 +515,7 @@ describe('cztery grupy z pierwszego odczytu — ile kart powstaje z kazdej', () 
 
     const wynik = utworzKartyZNiepowiazanych(db, { kanalySklepow: ['pro', 'swietlik'], teraz: '2026-08-11T09:00:00Z' });
 
-    // 20 (KLOSZE) + 8 (Kolekcja Las/Księżyc Senny/Gliwka) — dokladnie te, ktorym sklep wskazal os podzialu.
+    // 20 (KLOSZE) + 8 (Kolekcja Ogród/Lampa Sowa/Gliwka) — dokladnie te, ktorym sklep wskazal os podzialu.
     expect(wynik.utworzone).toBe(28);
     expect(wynik.pominiete).toHaveLength(19);
 
@@ -545,8 +540,8 @@ describe('cztery grupy z pierwszego odczytu — ile kart powstaje z kazdej', () 
       .map((w) => w.nazwa);
     expect(nazwy).toHaveLength(28);
     expect(new Set(nazwy).size).toBe(28);
-    expect(nazwy).toContain('Kolekcja Las — Szyszka');
-    expect(nazwy).toContain('Księżyc Senny — NIEREGULARNIE');
+    expect(nazwy).toContain('Kolekcja Ogród — Szyszka');
+    expect(nazwy).toContain('Lampa Sowa — NIEREGULARNIE');
     expect(nazwy).toContain('KLOSZE wys. 90cm (Mleczne) — Mleczne, 7');
   });
 
@@ -566,7 +561,7 @@ describe('cztery grupy z pierwszego odczytu — ile kart powstaje z kazdej', () 
     ).toBe(0);
   });
 
-  // ⚠️ DRUGIE KLIKNIECIE NIE MNOZY. Te 28 kart powstaje z pozycji, ktore do 2026-08-11
+  // ⚠️ DRUGIE KLIKNIECIE NIE MNOZY. Te 28 kart powstaje z pozycji, ktore wczesniej
   // karty nie mialy — a przycisk jest jeden i wlasciciel klika go po kazdym odczycie.
   it('drugie klikniecie nie dokłada ani jednej karty', () => {
     const db = openOmsDb(':memory:');

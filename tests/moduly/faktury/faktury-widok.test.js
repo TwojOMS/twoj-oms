@@ -176,8 +176,7 @@ describe('widok faktur', () => {
     expect(wynik[0].zamowienie).toEqual({ id, numer: '3001' });
   });
 
-  // ⚠️⚠️ ZGŁOSZENIE WŁAŚCICIELA 10.08.2026: pas długów pokazywał 67 dokumentów, a zalegały DWA
-  // (`64/07/2026`, `24/08/2026`). Pozostałe 65 miało `status: paid` i komplet `paid_date` —
+  // ⚠️⚠️ Dokument ze `status: paid` i kompletem `paid_date` ma dalej `left_to_pay` > 0 —
   // oznaczenie zapłaty w inFakcie nie zeruje `left_to_pay`. Filtr `q[left_to_pay_gt]=0` zostaje
   // w zapytaniu jako tanie zawężenie, ale ROZSTRZYGA `czekaNaPrzelew` (domain/lista-faktur.js).
   it('odsiewa dokumenty oznaczone w inFakcie jako zapłacone', async () => {
@@ -345,7 +344,7 @@ describe('widok faktur', () => {
     await expect(w.dokumenty()).rejects.toThrow(/miesi[ąa]c/i);
   });
 
-  // ⚠️ ZMIERZONE NA ŻYWYM API 06.08.2026 — literówka w nazwie pola daty nie wywala zapytania,
+  // ⚠️ Literówka w nazwie pola daty nie wywala zapytania,
   // tylko je ROZSZERZA na całe archiwum (szczegóły w komentarzu przy `POLA_DATY` w serwisie).
   it('nieznane pole daty daje odmowę, a nie ciche zapytanie o całe archiwum', async () => {
     const { db } = baza();

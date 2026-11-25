@@ -18,7 +18,7 @@ const headers = {
 };
 
 describe('katalog integracji — wpisy kategorii wysylka', () => {
-  it('6 wpisów (DHL i Apaczka — T3, decyzja właściciela 03.11), całe obiekty, w tej kolejności', () => {
+  it('6 wpisów (DHL i Apaczka — T3), całe obiekty, w tej kolejności', () => {
     expect(KATALOG_INTEGRACJI.filter((u) => u.kategoria === 'wysylka')).toEqual([
       {
         id: 'dpd',

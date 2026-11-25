@@ -620,7 +620,7 @@ const opisBledu = (e) => (typeof e?.message === 'string' && e.message ? e.messag
 /**
  * HAMULEC: odczyt oddal ZERO pozycji, a lustro trzyma dla tego kanalu zywe wiersze.
  *
- * ⚠️⚠️ ZMIERZONE NA PRAWDZIWEJ BAZIE: lustro z setkami produktow, klient oddaje `[]`, przebieg
+ * ⚠️⚠️ Lustro z wieloma produktami, klient oddaje `[]`, przebieg
  * konczy sie `{ zapisane: 0, znikniete: <wszystkie>, blad: null }` — MELDUJE SUKCES, a magazyn pokazuje
  * pusty kanal. Sklep odmawia bowiem KODEM 200 (konflikt wtyczki, tryb konserwacji, nieudany
  * import masowy), wiec klient nie ma czego zglosic: tablica jest tablica, a kontrola

@@ -14,7 +14,7 @@ const kluczeTestowe = () => {
   return () => `r-test${String(++n).padStart(4, '0')}`;
 };
 
-/** Stan jak na produkcji przed wydaniem: same tabele rdzenia, ptaszki per konto, „+ zmiany”. */
+/** Stan przed wprowadzeniem ról: same tabele rdzenia, ptaszki per konto, „+ zmiany”. */
 function bazaPrzedWydaniem() {
   const db = openOmsDb(':memory:');
   zalozKonto(db, {

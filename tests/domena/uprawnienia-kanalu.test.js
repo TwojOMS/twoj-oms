@@ -30,7 +30,7 @@ describe('uprawnienia kanału z tokenu', () => {
     ['null', null],
     ['nie JWT', 'zwykly-napis'],
     ['zepsuty base64', 'a.!!!.c'],
-    ['payload bez scope', jwt({ user_name: '36457435' })],
+    ['payload bez scope', jwt({ user_name: '10000017' })],
     ['scope nie jest tablicą', jwt({ scope: 'allegro:api:orders:read' })],
   ])('token %s daje pustą listę, a nie wyjątek', (_opis, token) => {
     expect(() => uprawnieniaZTokenu(token)).not.toThrow();

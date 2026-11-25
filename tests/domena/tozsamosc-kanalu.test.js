@@ -1,16 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { kontoZTokenu, kolizjeKont } from '../../src/domena/tozsamosc-kanalu.js';
 
-// ⚠️⚠️ TEN MODUL POWSTAL PO POMYLCE Z 28.08.2026. Wlasciciel kliknal „Polacz z Allegro"
+// ⚠️⚠️ TEN MODUL POWSTAL PO POMYLCE. Wlasciciel kliknal „Polacz z Allegro"
 // przy kanale `allegro_polcien2`, bedac zalogowanym w przegladarce na konto `swietlik`.
 // Device flow zrobil DOKLADNIE to, o co go poproszono: zwiazal kanal polcien2 z kontem
 // swietlik. Panel nie mial jak tego zauwazyc — kanal byl polaczony, bez bledu, z kompletem
-// osmiu zakresow i 89 dniami waznosci, czyli ZDROWY wedle kazdego sita, jakie mial.
+// zakresow i dluga waznoscia, czyli ZDROWY wedle kazdego sita, jakie mial.
 //
-// Przez ~40 minut poller ciagnal cudze zamowienia pod nazwa polcien2: 6 zdublowanych
-// zamowien, 5 zdublowanych platnosci (czyli przychod policzony dwa razy), 18 watkow i 59
+// Przez dluzszy czas poller ciagnal cudze zamowienia pod nazwa polcien2: zdublowane
+// zamowienia, zdublowane platnosci (czyli przychod policzony dwa razy), watki i
 // wiadomosci w lustrze oraz PRZESTAWIONY KURSOR POLLERA — a ten ostatni po cichu pomijalby
-// prawdziwe zamowienia polcien2 z calego okna.
+// zamowienia kanalu z calego okna.
 //
 // Ekran nie pokazywal ani slowa o tym, z jakim kontem kanal jest zwiazany.
 
@@ -19,13 +19,13 @@ const token = (payload) => `naglowek.${Buffer.from(JSON.stringify(payload), 'utf
 
 describe('konto Allegro odczytane z tokenu', () => {
   it('oddaje identyfikator konta z pola user_name', () => {
-    expect(kontoZTokenu(token({ user_name: '36457435', scope: ['allegro:api:orders:read'] }))).toBe('36457435');
+    expect(kontoZTokenu(token({ user_name: '10000017', scope: ['allegro:api:orders:read'] }))).toBe('10000017');
   });
 
   it('oddaje identyfikator jako napis, nawet gdy Allegro poda liczbe', () => {
     // ⚠️ Porownanie miedzy kanalami musi byc miedzy tymi samymi typami, inaczej
-    // 75246625 !== '75246625' i kolizja przechodzi niezauwazona.
-    expect(kontoZTokenu(token({ user_name: 75246625 }))).toBe('75246625');
+    // 10000029 !== '10000029' i kolizja przechodzi niezauwazona.
+    expect(kontoZTokenu(token({ user_name: 10000029 }))).toBe('10000029');
   });
 
   it('NIE RZUCA i oddaje null, gdy tokenu nie da sie odczytac', () => {
@@ -40,8 +40,8 @@ describe('konto Allegro odczytane z tokenu', () => {
 describe('kolizja kont miedzy kanalami', () => {
   it('wskazuje OBA kanaly wiszace na tym samym koncie', () => {
     const wynik = kolizjeKont([
-      { kanal: 'allegro_swietlik', kontoAllegro: '36457435' },
-      { kanal: 'allegro_polcien2', kontoAllegro: '36457435' },
+      { kanal: 'allegro_swietlik', kontoAllegro: '10000017' },
+      { kanal: 'allegro_polcien2', kontoAllegro: '10000017' },
     ]);
     // Oba, bo panel nie wie KTORY jest zly — wie tylko, ze dwa kanaly to dwa konta.
     expect(wynik).toEqual(['allegro_polcien2', 'allegro_swietlik']);
@@ -50,8 +50,8 @@ describe('kolizja kont miedzy kanalami', () => {
   it('milczy, gdy kazdy kanal ma swoje konto', () => {
     expect(
       kolizjeKont([
-        { kanal: 'allegro_swietlik', kontoAllegro: '36457435' },
-        { kanal: 'allegro_polcien2', kontoAllegro: '75246625' },
+        { kanal: 'allegro_swietlik', kontoAllegro: '10000017' },
+        { kanal: 'allegro_polcien2', kontoAllegro: '10000029' },
       ]),
     ).toEqual([]);
   });

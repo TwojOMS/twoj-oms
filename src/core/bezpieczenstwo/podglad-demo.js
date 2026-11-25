@@ -1,7 +1,7 @@
 // Ustawienia w demo publicznym do OBEJRZENIA przez gościa — nic do zapisania.
 //
 // Wpinany w pipeline.js WYŁĄCZNIE, gdy instancja ma konto gościa demo (kontoDemo ≠ null, a to wymaga OMS_TRYB=proba —
-// src/core/demo.ts). Na produkcji ten hak nie istnieje. Działa PO strażniku (req.konto już jest):
+// src/core/demo.ts). Bez konta gościa ten hak nie istnieje. Działa PO strażniku (req.konto już jest):
 //  • konto gościa dostaje znacznik `podgladDemo` — trasy Kont i Ról (zwykle tylko dla admina) wpuszczają z nim GET,
 //    widoki maskują to, czego gość nie powinien widzieć (dziennik prób logowania, login administratora), a układ
 //    robi treść Ustawień martwą (inert) i stawia nad nią pasek podglądu;

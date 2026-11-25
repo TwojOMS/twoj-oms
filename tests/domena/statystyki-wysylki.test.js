@@ -39,10 +39,8 @@ describe('rozkladUslug', () => {
   });
 
   // ⚠️⚠️ NAZWA ALLEGRO SAMA NIESIE „pobranie" — i to jest DRUGA droga rozdzielenia usługi,
-  // niezależna od flagi `pobranie` sprawdzanej wyżej. Prośba właściciela z 13.09.2026 wprost:
-  // „Allegro Kurier DPD pobranie policz razem z Allegro Kurier DPD, tak samo Allegro
-  // Paczkomaty InPost pobranie". Zmierzone na produkcji: 13 zamówień „Allegro Kurier DPD
-  // pobranie" i 1 „Allegro Paczkomaty InPost pobranie" stały jako osobne usługi obok swoich
+  // niezależna od flagi `pobranie` sprawdzanej wyżej. Nazwy „Allegro Kurier DPD
+  // pobranie" i „Allegro Paczkomaty InPost pobranie" stałyby jako osobne usługi obok swoich
   // odpowiedników bez pobrania — czyli ta sama usługa kuriera liczona dwa razy.
   it('nazwa Allegro z dopiskiem „pobranie" liczy się razem z tą samą usługą bez niego', () => {
     const { pozycje } = rozkladUslug([
@@ -62,7 +60,7 @@ describe('rozkladUslug', () => {
   });
 
   // ⚠️ Przyrostek po słowie „pobranie" też schodzi. Komentarz przy `etykietaWysylki`
-  // dokumentuje zmierzony 25.08.2026 wariant „Allegro Kurier DPD pobranie (AD)" — dziś go
+  // dokumentuje zmierzony wariant „Allegro Kurier DPD pobranie (AD)" — dziś go
   // w bazie nie ma, ale Allegro dokłada takie ogonki bez pytania nas o zdanie.
   it('przyrostek po „pobranie" nie tworzy trzeciego wiersza', () => {
     const { pozycje } = rozkladUslug([

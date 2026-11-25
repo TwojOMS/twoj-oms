@@ -30,7 +30,7 @@ export function zdjecieLinii(linia) {
  * Adres zdjęcia głównego OFERTY ALLEGRO — z odpowiedzi `GET /sale/product-offers/{offerId}`.
  *
  * ⚠️ FORMULARZ ZAKUPOWY ZDJĘCIA NIE NIESIE. `lineItems[].offer` to `{ id, name, external,
- * productSet, hsNumber }` i nic więcej (zmierzone na żywym koncie), więc adres
+ * productSet, hsNumber }` i nic więcej, więc adres
  * trzeba dopytać osobno — stąd pamięć podręczna `zdjecia_ofert` (oms/db/zdjecia-ofert.js).
  *
  * ⚠️ NIE `GET /sale/offers/{offerId}` — Allegro WYCOFAŁO ten zasób i oddaje 403
@@ -83,7 +83,7 @@ const ROZSZERZENIE = /(\.[a-z0-9]+)(?=(?:[?#]|$))/i;
 // rozszerzenia w ogóle, więc reguła WordPressa (wyżej) przeszłaby obok niego bez śladu
 // i panel ciągnąłby na listę oryginały.
 //
-//   https://9.allegroimg.com/original/03e7d6/772bd11044a79ce6967b62cfa489
+//   https://9.allegroimg.com/original/0a1b2c/f00dfacecafebeef0badc0de0001
 //                            ^^^^^^^^ ten segment podmieniamy
 //
 // Poddomena bywa różna (`9.`, `2.`, `5.`, `f.`) — stąd `(?:[a-z0-9-]+\.)*` zamiast wpisanej
@@ -106,7 +106,7 @@ const ORYGINAL_ALLEGRO = /^(https?:\/\/(?:[a-z0-9-]+\.)*allegroimg\.com\/)origin
  * bo alternatywą jest osobne zapytanie do sklepu na każdą pozycję. Skutek jest znośny,
  * bo `alt` niesie nazwę produktu, a nazwa i tak stoi obok miniatury — brak zdjęcia nie
  * zabiera z ekranu ŻADNEJ informacji. Zdjęcia produktowe w sklepie mają zwykle po kilkaset
- * pikseli (sprawdzone na żywym API).
+ * pikseli.
  *
  * ⚠️ JEDNA FUNKCJA NA OBA KANAŁY, i to jest decyzja. Widoki (lista, karta, ekran nadania)
  * NIE WIEDZĄ, z którego kanału jest wiersz — i wiedzieć nie mają. Rozstrzyga sam adres:
@@ -132,9 +132,8 @@ export function adresMiniatury(src) {
 // ================================================================================
 // MINIATURA WPROST ZE SKLEPU (Store API) — koniec zgadywania w magazynie
 //
-// ⚠️⚠️ REGUŁA `adresMiniatury` (wyżej) OKAZAŁA SIĘ NIEPRAWDZIWA i to jest zmierzone, a nie
-// przypuszczone. Sprawdzone na WSZYSTKICH adresach dwóch prawdziwych sklepów: w jednym
-// zgadywanie trafiało w każdy adres, w drugim dawało 404 na blisko 9 adresach na 10.
+// ⚠️⚠️ REGUŁA `adresMiniatury` (wyżej) NIE JEST PRAWDZIWA dla każdego sklepu: gdy sklep
+// skaluje miniatury inaczej, zgadywanie daje 404.
 //
 // Powód: sklep może mieć WŁASNY rozmiar miniatury (np. `247x296`), a nie WordPressowy `150x150`.
 // Tam, gdzie zgadywanie trafia, trafia przypadkiem — sklep akurat używa 150×150. Oryginały są

@@ -1,5 +1,5 @@
 // Termin wysyłki na karcie zamówienia — wiersz w „Szczegółach”, ręczna data z formularza
-// („najpóźniej do”), powrót do standardu, blokada po wysyłce i wpis w dzienniku (decyzje właściciela 21.10.2026).
+// („najpóźniej do”), powrót do standardu, blokada po wysyłce i wpis w dzienniku.
 // Asercje na fragmentach wyrenderowanego HTML-a i na bazie, nie na całej stronie.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';

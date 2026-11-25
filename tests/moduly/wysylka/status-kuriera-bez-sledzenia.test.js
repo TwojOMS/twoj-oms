@@ -1,8 +1,5 @@
-// ⚠️⚠️ ZGŁOSZENIE WŁAŚCICIELA 12.08.2026: „na liście »do zrobienia« są 4 zamówienia wysłane
-// z informacją »status u kuriera niedostępny«".
-//
-// Poprawka z 11.08 (`bezSledzenia`) zatkała ŹRÓDŁO — karta przestała wołać `statusPrzesylki`
-// u kuriera, który śledzenia nie ma. Nie posprzątała jednak OSADU: cztery przesyłki miały
+// ⚠️⚠️ `bezSledzenia` zatyka ŹRÓDŁO — karta nie woła `statusPrzesylki`
+// u kuriera, który śledzenia nie ma. Nie sprząta jednak OSADU: przesyłki mogą mieć
 // już wpisane `status_kuriera_blad = 'BŁĄD TECHNICZNY: klient.statusPrzesylki is not
 // a function'`, a jedyną udokumentowaną drogą kasowania tej kolumny jest „najbliższe UDANE
 // odświeżenie" (patrz zapiszProbeStatusuDpd). Dla kuriera bez śledzenia takie odświeżenie
@@ -47,11 +44,10 @@ const zmapowane = (id, nad = {}) => ({
   ...nad,
 });
 
-// Przesyłka nadana danym kurierem, z zapisanym błędem statusu — czyli DOKŁADNIE stan
-// czterech zamówień z produkcji (numery listów AD0…, kurier `allegro_wza`).
+// Przesyłka nadana danym kurierem, z zapisanym błędem statusu.
 function nadanaZBledem(db, zamowienieId, kurier, blad = 'BŁĄD TECHNICZNY: klient.statusPrzesylki is not a function') {
   const p = rozpocznijPrzesylke(db, zamowienieId, kurier);
-  zakonczPrzesylke(db, p.id, { numerListu: 'AD0H89CGW4T87HXD8', etykietaSciezka: '/tmp/e.pdf', surowa: '<x/>' });
+  zakonczPrzesylke(db, p.id, { numerListu: 'AD0TESTPACZKA0005', etykietaSciezka: '/tmp/e.pdf', surowa: '<x/>' });
   // Znacznik próby CELOWO stary — inaczej dławik godzinowy zdjąłby odświeżenie z gry
   // i test przechodziłby z powodu, którego nie bada.
   zapiszProbeStatusuDpd(db, p.id, { at: '2026-08-11T06:00:00.000Z', blad });

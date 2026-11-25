@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { adresOdbiorcy, adresZeSklepu, polaReczneAdresu } from '../../src/domena/adres-odbiorcy.js';
 
-// Zgłoszenie właściciela z prawdziwego zamówienia 1277: „pole z nazwą firmy
-// w danych wysyłki źle się pobiera".
+// Pole z nazwą firmy w danych wysyłki.
 //
-// Co pokazała baza: WooCommerce wypełnił `shipping` imieniem, adresem i telefonem, ale
+// Przypadek: WooCommerce wypełnił `shipping` imieniem, adresem i telefonem, ale
 // `shipping.company` ZOSTAWIŁ PUSTE, mimo że klient podał firmę przy płatności
 // (`billing.company` = „Lustrzanka Spółka Sp. z o.o. Sp. K"). Panel pokazywał wtedy jako
 // „Firma" IMIĘ I NAZWISKO — ostateczny fallback dla DPD, który wymaga niepustego pola —

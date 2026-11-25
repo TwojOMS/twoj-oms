@@ -38,7 +38,7 @@ beforeEach(() => {
   const zamowienieId = zapiszZamowienie(db, 'pro', zmapowane, {});
   const p = rozpocznijPrzesylke(db, zamowienieId, 'dpd');
   zakonczPrzesylke(db, p.id, {
-    numerListu: '1000000000001U',
+    numerListu: '1000000000101U',
     etykietaSciezka: '/e/1.pdf',
     etykietaZplSciezka: '/e/1.zpl',
     surowa: '<xml/>',
@@ -70,7 +70,7 @@ describe('pozycjeDoWziecia', () => {
     dodajDoKolejki(db, przesylkaId);
     const pozycje = pozycjeDoWziecia(db);
     expect(pozycje).toHaveLength(1);
-    expect(pozycje[0]).toMatchObject({ numerListu: '1000000000001U', zamowienie: '1301' });
+    expect(pozycje[0]).toMatchObject({ numerListu: '1000000000101U', zamowienie: '1301' });
     expect(typeof pozycje[0].id).toBe('number');
   });
 

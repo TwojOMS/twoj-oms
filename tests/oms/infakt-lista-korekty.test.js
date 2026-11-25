@@ -81,7 +81,7 @@ describe('korekty i nieopłacone', () => {
     const wolania = [];
     const c = createInfaktClient({ apiKey: 'x', fetchImpl: fakeStrony({ total: 65, wolania }) });
     const w = await c.listaNieoplaconych();
-    expect(w).toHaveLength(65); // zmierzona liczba nieopłaconych na produkcji, 06.08.2026
+    expect(w).toHaveLength(65);
     expect(wolania).toHaveLength(7); // 65 dokumentów / 10 na stronę
     expect(w[0].rodzaj).toBe('vat');
   });

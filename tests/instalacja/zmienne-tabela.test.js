@@ -192,7 +192,7 @@ describe('tabela zmiennych dla instalatora', () => {
   });
 
   // Wzorce wzięte ze strażnika tests/core/straznik-danych-firmy.test.ts (nazwy firmy, marek, jej
-  // infrastruktury); do nich imiona właściciela i nazwy narzędzi jego sieci. Prawdziwych danych tu nie wpisujemy.
+  // infrastruktury); do nich imiona właściciela i nazwy narzędzi jego sieci. Danych firmy tu nie wpisujemy.
 
   // Jawne nazwy pozostają poza repo; kształt wzorca i SHA-256 zachowują kontrolę paczki.
   const SKROTY_NAZW = [

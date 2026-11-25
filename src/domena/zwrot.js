@@ -435,7 +435,7 @@ export function powodOdmowyUsunieciaZwrotu(w) {
 /**
  * ⚠️⚠️ WYJSCIE ZE STANU, W KTORY PANEL SAM POZWALA WEJSC (reguła: każdy stan ma wyjście).
  *
- * Na żywym koncie inFakt oddaje `201` NAWET NA PUSTE CIALO i odrzuca
+ * inFakt oddaje `201` NAWET NA PUSTE CIALO i odrzuca
  * tresc dopiero w przetwarzaniu w tle. Sekwencja, ktora sie przez to zdarza: operator klika
  * „Wystaw korektę" → `201` → `korekta_zlecona_at` ustawione → walidacja w tle odrzuca dokument
  * → po progu ekran pisze „zlecenie zostało odrzucone". I na tym KONIEC: przycisku „Wystaw

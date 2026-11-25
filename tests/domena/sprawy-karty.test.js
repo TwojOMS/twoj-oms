@@ -414,7 +414,7 @@ describe('anulowanie wymagające uwagi', () => {
           {
             kolejnosc: 1,
             status: 'nadana',
-            numer_listu: '1048123722945U',
+            numer_listu: '1000000000105U',
             etykieta_sciezka: '/e/1.pdf',
             ukryta_at: '2026-08-25T10:00:00Z',
             ukryta_przez: 'adam',
@@ -440,7 +440,7 @@ describe('anulowanie wymagające uwagi', () => {
           {
             kolejnosc: 1,
             status: 'nadana',
-            numer_listu: '1048123722945U',
+            numer_listu: '1000000000105U',
             etykieta_sciezka: '/e/1.pdf',
             ukryta_at: '2026-08-25T10:00:00Z',
             status_kuriera_at: '2026-08-26T08:00:00Z',

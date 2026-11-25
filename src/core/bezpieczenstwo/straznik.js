@@ -4,7 +4,7 @@
 // niezależnych powodów, z których każdy sam wystarcza:
 //   1. Panel zamówień indywidualnych loguje się do OMS-u właśnie nim („Dodaj do OMS”,
 //      zmienne OMS_USER i OMS_PASS z `.env`). Zdjęcie Basic Auth złamałoby tę
-//      integrację po cichu — przy pierwszym prawdziwym zamówieniu klienta.
+//      integrację po cichu.
 //   2. Setki plików testowych składają nagłówek `Basic` wprost w treści
 //      bez wspólnego helpera. Wymiana zamka oznaczałaby ręczne ruszenie ich wszystkich
 //      przy okazji zmiany uwierzytelniania — czyli najlepszy znany sposób, żeby testy

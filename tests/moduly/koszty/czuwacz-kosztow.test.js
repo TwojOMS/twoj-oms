@@ -525,7 +525,7 @@ describe('czuwacz kosztow — granice okien', () => {
   });
 
   // ⚠️ DRUGIE WYJŚCIE PRZEDWCZESNE, ta sama dziura co przy suficie stron: klient degraduje
-  // brakujące/niebulowskie `hasMore` do `false` (kształt niezmierzony na żywym API). Gdyby
+  // brakujące/niebulowskie `hasMore` do `false`. Gdyby
   // KSeF pominął to pole na stronie mającej następniki, okno kończy się cicho, przebieg leci
   // do okien PÓŹNIEJSZYCH, a kursor przeskakuje ogon okna przerwanego. Ta sama obrona:
   // przy przedwczesnym zakończeniu okna nie wchodzimy w okna następne.

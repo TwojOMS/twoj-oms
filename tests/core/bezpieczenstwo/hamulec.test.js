@@ -72,8 +72,8 @@ describe('hamulec logowania', () => {
 
 // ⚠️⚠️ N1: `zapiszBlokadeRaz` istnieje, zeby logowanie.js
 // napisalo do dziennika WYLACZNIE JEDEN wpis „zablokowane" na kare, a nie jeden na kazde
-// zadanie w jej trakcie. Bez tej funkcji pukanie w zapalona kare przez 2 s dawalo (zmierzone
-// na zywym serwerze) 291 wierszy zamiast jednego.
+// zadanie w jej trakcie. Bez tej funkcji pukanie w zapalona kare dawalo jeden wiersz
+// na kazde zadanie zamiast jednego.
 describe('zapiszBlokadeRaz — jeden wpis w dzienniku na jedna kare', () => {
   it('zanim kara sie zapali, nie ma czego zapisywac', () => {
     const h = utworzHamulec();

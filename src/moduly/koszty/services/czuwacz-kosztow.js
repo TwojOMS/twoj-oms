@@ -369,7 +369,7 @@ export function createCzuwaczKosztow({
       // ⚠️ WYJŚCIA PRZEDWCZESNE SĄ DWA i obydwa dostają tę samą obronę:
       //   • SUFIT STRON — okno nie zmiescilo sie w limicie;
       //   • NIEPEWNY KONIEC — KSeF oddal PELNA strone i NIE podal `hasMore`, a klient zszedl
-      //     do bezpiecznego `false` (ksef/client.js, ksztalt niezmierzony na zywym API). Wtedy
+      //     do bezpiecznego `false` (ksef/client.js). Wtedy
       //     „koniec okna" jest NASZYM domyslem, a nie zdaniem KSeF-u, wiec nie wolno na nim
       //     oprzec przeskoku kursora nad ogonem okna. Strona NIEPELNA nastepnika miec nie
       //     moze, wiec zwyczajna noc bez nowych faktur nie zapala tu niczego — uzasadnienie

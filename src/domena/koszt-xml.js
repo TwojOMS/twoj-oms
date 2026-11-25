@@ -1,8 +1,7 @@
 import { grosze, zl } from './kwoty.js';
 
 // Pozycje faktury KOSZTOWEJ wyjęte z oryginalnego XML-a z KSeF (FA (3), schema 1-0E,
-// przestrzeń http://crd.gov.pl/wzor/2025/06/25/13775/ — kształt ZMIERZONY na żywym API,
-// a nie odczytany z dokumentacji).
+// przestrzeń http://crd.gov.pl/wzor/2025/06/25/13775/).
 //
 // ⚠️ TO JEST JEDYNE MIEJSCE, W KTORYM KSZTALT XML-a FA ZAMIENIA SIE W KSZTALT PANELU —
 // dokladnie ta sama zasada, co przy `naWiersz` (domena/koszt-metadane.js) dla metadanych

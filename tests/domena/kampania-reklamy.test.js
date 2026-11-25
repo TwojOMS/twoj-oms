@@ -418,7 +418,7 @@ describe('alertyKampanii', () => {
   });
 
   // ⚠️ Pierwszy dzien z wydatkiem bywa CZESCIOWY (start wieczorem) — CPC z trzech godzin
-  // rozbiegu to nie tempo. Zmierzone na produkcji 27.08: 0,26 zl i falszywy alarm.
+  // rozbiegu to nie tempo. Dawalo to falszywy alarm.
   it('drogi CPC pierwszego dnia z wydatkiem NIE alarmuje (dzień częściowy)', () => {
     const alerty = zloz({ meta: [metaDzien('2026-08-26', '8.68', 33)] });
     expect(alerty.some((a) => a.includes('przekroczył dwukrotność'))).toBe(false);

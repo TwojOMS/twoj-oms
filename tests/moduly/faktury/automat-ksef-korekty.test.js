@@ -3,7 +3,7 @@
 // przez `infakt:` (adapter `programInfakt`, zdolności z metod klienta), bez sieci — `wyslijDokumentDoKsef` to atrapa.
 // Numer KSeF faktury pierwotnej liczy panel: tu przez zwrot z korektą (źródło 1) albo numer z tabeli
 // faktur (źródło 2). Uzgodnienie wstrzymanych automatu (`uzgodnijWstrzymane`) zostaje tylko przy programie
-// wbudowanym. Prawdziwa baza (:memory:). Dane zmyślone.
+// wbudowanym. Baza w pamięci (:memory:).
 import { describe, it, expect, vi } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';

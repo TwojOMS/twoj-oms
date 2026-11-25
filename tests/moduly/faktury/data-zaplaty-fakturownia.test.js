@@ -1,4 +1,4 @@
-// Data zapłaty (`paid_date`) faktury wystawionej jako „zapłacona” (zlecenie właściciela 12.11):
+// Data zapłaty (`paid_date`) faktury wystawionej jako „zapłacona”:
 // dzień opłacenia zamówienia, a gdy go nie znamy — data sprzedaży (bez niej: data wystawienia). Nigdy „dziś”.
 //
 // Fakturownia (pomiar F9B, tests/fixtures/fakturownia/F9B-data-zaplaty.json): `status: paid` bez `paid_date` wpisuje

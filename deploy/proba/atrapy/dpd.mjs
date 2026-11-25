@@ -4,9 +4,9 @@
 //   • nadaj — odmowa 400 jak pozostałe nadania w piaskownicy (usługa nadania zwalnia wtedy rezerwację);
 //   • statusPrzesylki — PRZ-108.09: realistyczny przebieg NADANEJ paczki z bazy piaskownicy (zarejestrowana → odebrana przez
 //     kuriera 10 min po nadaniu → oddział → wydana do doręczenia → doręczona), liczony od `utworzona_at`; paczki, której
-//     nie ma w bazie (albo nie jest nadana), atrapa nie zna — `null`, jak dotąd. Opisy to zdania DPD zmierzone sondą na
-//     żywym API zdarzeń (23.08), z fikstury tests/oms/fixtures/dpd/info-events-ok.xml i z białej listy odbioru
-//     (domena/przejecie-przesylki.js); „Powiadomienie mail” jak na produkcji — klient pomija je przy wyborze najnowszego.
+//     nie ma w bazie (albo nie jest nadana), atrapa nie zna — `null`, jak dotąd. Opisy to zdania DPD z odpowiedzi API zdarzeń,
+//     z fikstury tests/oms/fixtures/dpd/info-events-ok.xml i z białej listy odbioru
+//     (domena/przejecie-przesylki.js); „Powiadomienie mail” jak w odpowiedzi DPD — klient pomija je przy wyborze najnowszego.
 // Kontrakt z prawdziwym createDpdClient: tests/instalacja/atrapy-kontrakt.test.js (także: prawdziwy klient czyta surową
 // odpowiedź SOAP z `surowaOdpowiedzDpd` i oddaje to samo, co atrapa).
 import { wymagajTrybuProby } from './tryb.mjs';

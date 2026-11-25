@@ -51,7 +51,7 @@ import { czyTypKanalu, modulKanalu, modulZamowienia } from './moduly-kanalow.ts'
 //  3. sklep nieskonfigurowany w panelu — nie ma adresu, a panel nie udaje, że widzi kanał,
 //     do którego nie ma kluczy;
 //  4. pozycja z zaślepki panelu indywidualnego — identyfikator wskazuje wtedy produkt-zaślepkę
-//     (wysyłka, realizacja priorytetowa), a nie towar. Zmierzone na żywym sklepie:
+//     (wysyłka, realizacja priorytetowa), a nie towar.
 //     WSZYSTKIE pozycje takiego zamówienia mają TEN SAM product_id zaślepki, więc
 //     bez tego warunku każda pozycja prowadziłaby do tego samego, ukrytego produktu —
 //     odnośnik byłby nie tyle bezużyteczny, co mylący.

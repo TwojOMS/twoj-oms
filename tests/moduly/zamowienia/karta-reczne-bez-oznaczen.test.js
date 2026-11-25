@@ -14,9 +14,8 @@ import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 import { wierszePozycji } from '../../../src/domena/tabela-pozycji.js';
 import { KLUCZ_WYSYLKI } from '../../../src/domena/wysylka-kwota.js';
 
-// ⚠️ ZAMÓWIENIE RĘCZNE NIE OZNACZA NICZEGO JAKO „ręczne" (07.08.2026, prośba właściciela:
-// „przy zamówieniach dodanych ręcznie usuń informację że »dopisana ręcznie« przy produkcie
-// oraz »zmienione ręcznie« przy danych").
+// ⚠️ ZAMÓWIENIE RĘCZNE NIE OZNACZA NICZEGO JAKO „ręczne" —
+// ani „dopisana ręcznie" przy produkcie, ani „zmienione ręcznie" przy danych.
 //
 // Powód jest merytoryczny, nie kosmetyczny: oba znaczniki odpowiadają na pytanie „czym to
 // się różni od tego, co przysłał SKLEP". Przy zamówieniu telefonicznym sklepu nie ma — każda

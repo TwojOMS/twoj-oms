@@ -79,11 +79,11 @@ describe('do zestawienia PDF', () => {
 });
 
 describe('czeka na przelew', () => {
-  // ⚠️ POWÓD ISTNIENIA TEJ FUNKCJI, ZMIERZONY 10.08.2026 NA ŻYWYM KONCIE: `q[left_to_pay_gt]=0`
-  // dawało 67 dokumentów, z czego **65 miało `status: paid`** i komplet `paid_date`. Właściciel
-  // oznacza zapłatę w inFakcie, a to ustawia status i datę, ale `left_to_pay` ZOSTAWIA NIETKNIĘTE
+  // ⚠️ POWÓD ISTNIENIA TEJ FUNKCJI: `q[left_to_pay_gt]=0` daje dokumenty, z których
+  // **prawie wszystkie mają `status: paid`** i komplet `paid_date`. Oznaczenie zapłaty w inFakcie
+  // ustawia status i datę, ale `left_to_pay` ZOSTAWIA NIETKNIĘTE
   // (ta sama pułapka, co przy `/paid.json` — patrz domain/termin-platnosci.js). Pas długów
-  // pokazywał więc 67 pozycji, gdy realnie nikt nie zalegał poza dwiema.
+  // pokazywałby więc pozycje, których nikt nie jest winien.
   it('opłacona w inFakcie NIE czeka na przelew, choćby left_to_pay zostało niewyzerowane', () => {
     expect(czekaNaPrzelew(dok({ status: 'paid', left_to_pay: 88842 }))).toBe(false);
   });
@@ -94,16 +94,16 @@ describe('czeka na przelew', () => {
   });
 
   // ⚠️ ZAPŁATA Z GÓRY: panel wystawia dokument z `paid_price`, co daje `left_to_pay: 0`, ale
-  // status zostaje `sent` (pomiar 04.08.2026). Sam status odsiewałby więc ODWROTNIE: cała
+  // status zostaje `sent`. Sam status odsiewałby więc ODWROTNIE: cała
   // przedpłacona sprzedaż ze sklepów wjechałaby na listę długów z kwotą „0,00 zł". Oba warunki
   // muszą zachodzić naraz i każdy stoi przed inną awarią.
   it('zapłacona z góry nie czeka, mimo statusu innego niż paid', () => {
     expect(czekaNaPrzelew(dok({ status: 'sent', left_to_pay: 0 }))).toBe(false);
   });
 
-  // ⚠️ POBRANIE (`payment_method: 'delivery'` — pomiar 07.08.2026, domain/sposob-platnosci.js).
+  // ⚠️ POBRANIE (`payment_method: 'delivery'`, domain/sposob-platnosci.js).
   // Pieniądze odbiera kurier, więc nikt nie czeka na przelew i nikogo nie ma o co upominać.
-  // Dziś wszystkie 31 takich dokumentów ma już status `paid`, więc ten warunek zdejmuje ZERO
+  // Dziś wszystkie takie dokumenty mają już status `paid`, więc ten warunek zdejmuje ZERO
   // wierszy — stoi tu za dokument wystawiony DZIŚ, zanim pobranie wróci z DPD.
   it('pobranie nie trafia na listę, nawet gdy jeszcze nieopłacone', () => {
     expect(czekaNaPrzelew(dok({ status: 'sent', payment_method: 'delivery' }))).toBe(false);
@@ -126,7 +126,7 @@ describe('czeka na przelew', () => {
   });
 });
 
-// ⚠️ NAZWA ARGUMENTU ZMIENIONA 28.08.2026: `pobranieZwrocone` →
+// ⚠️ NAZWA ARGUMENTU ZMIENIONA: `pobranieZwrocone` →
 // `pobranieBezGotowki`. Zwrot NIE JEST jedynym sposobem, w jaki gotówka przy pobraniu nie
 // dochodzi — nieudane doręczenie („adresat nieobecny", awizo) ma etap `doreczona` i pod starą
 // nazwą wypadało z pasa długów na stałe. Fakt składa `czyPaczkaBezGotowki`
@@ -213,7 +213,7 @@ describe('zakres miesiąca', () => {
 });
 
 describe('stan KSeF', () => {
-  // ⚠️ NA FAKTURZE VAT NIE MA POLA `ksef_data` — zmierzone 06.08.2026: `fields=…,ksef_data`
+  // ⚠️ NA FAKTURZE VAT NIE MA POLA `ksef_data` — `fields=…,ksef_data`
   // po prostu go nie oddaje, a jedynym śladem jest `ksef_number`. Korekta `ksef_data` MA.
   // Dlatego pytamy o numer, nie o obiekt.
   it('rozstrzyga po numerze KSeF', () => {
@@ -269,7 +269,7 @@ describe('scalanie faktur z korektami', () => {
 });
 
 describe('stan zapłaty dokumentu', () => {
-  // ⚠️ POMIAR NA ŻYWYM KONCIE 28.08.2026 — to jest DOKŁADNIE zgłoszona FV 51/08/2026:
+  // ⚠️ Faktura opłacona w inFakcie:
   // status `paid`, `paid_date` wypełniona, a `left_to_pay` dalej 99000 (990,00 zł).
   // Oznaczenie zapłaty w inFakcie tego pola NIE ZERUJE i nie ustawia też `paid_price`.
   it('opłacona w inFakcie jest zapłacona, choćby left_to_pay zostało niewyzerowane', () => {
@@ -278,7 +278,7 @@ describe('stan zapłaty dokumentu', () => {
 
   // Przedpłata: kwota wpłaty poleciała na dokument przy tworzeniu (`paid_price`), więc
   // `left_to_pay` jest zerem — ale status zostaje `sent`, bo ten przestawia dopiero
-  // `paid_date`. Pomiar 04.08.2026. Sam status uznałby to za dług.
+  // `paid_date`. Sam status uznałby to za dług.
   it('przedpłacona z zerem do zapłaty jest zapłacona mimo statusu sent', () => {
     expect(stanZaplaty({ status: 'sent', left_to_pay: 0 })).toBe('zaplacona');
   });
@@ -311,7 +311,7 @@ describe('stan zapłaty dokumentu', () => {
 
 describe('stanZaplaty i czekaNaPrzelew mówią to samo', () => {
   // Ta zgodność jest CAŁYM POWODEM istnienia wspólnej reguły. Rozjechały się raz —
-  // poprawka z 10.08 trafiła w pas długów i minęła kolumnę obok.
+  // wcześniejsza poprawka trafiła w pas długów i minęła kolumnę obok.
   const przypadki = [
     { status: 'paid', left_to_pay: 99000, payment_method: 'transfer' },
     { status: 'sent', left_to_pay: 0, payment_method: 'transfer' },

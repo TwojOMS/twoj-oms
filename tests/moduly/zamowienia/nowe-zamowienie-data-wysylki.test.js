@@ -1,5 +1,4 @@
-// Pole „Data wysyłki” na ekranie zakładania zamówienia ręcznego (prośba właściciela 21.10.2026:
-// „dodaj też pole data wysyłki. Puste = standardowy czas”). Data znaczy „najpóźniej do”.
+// Pole „Data wysyłki” na ekranie zakładania zamówienia ręcznego. Puste = standardowy czas; data znaczy „najpóźniej do”.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { pobierzZamowienie } from '../../../src/oms/db/zamowienia.js';

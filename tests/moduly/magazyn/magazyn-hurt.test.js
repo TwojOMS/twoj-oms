@@ -7,14 +7,14 @@ import { utworzKarte, zastosujHurtem, kartyPoIdach } from '../../../src/oms/db/m
 import { polecenieZFormularza, zmianyHurtem } from '../../../src/domena/magazyn-hurt.js';
 import { dodajDoSlownika, nazwySlownika } from '../../../src/moduly/magazyn/services/slowniki-kart.js';
 
-// EDYCJA HURTEM W MAGAZYNIE — ekran, ktory istnieje dla 645 kart bez wymiaru
-// i 152 bez kategorii glownej.
-// Bez niego trzeba by otworzyc 645 kart po kolei.
+// EDYCJA HURTEM W MAGAZYNIE — ekran, ktory istnieje dla setek kart bez wymiaru
+// i dla czesci bez kategorii glownej.
+// Bez niego trzeba by otworzyc kazda karte po kolei.
 //
 // ⚠️⚠️ SZESC RZECZY, KTORYCH TA SUITA PILNUJE:
 //   (1) PUSTE POLE ZNACZY „NIE RUSZAJ" — i to jest ODWROTNIE niz na karcie produktu, gdzie
 //       puste pole KASUJE wartosc. Gdyby hurtem puste kasowalo, ustawienie samej
-//       glebokosci wyczysciloby szerokosc i kategorie 600 kartom jednym kliknieciem;
+//       glebokosci wyczysciloby szerokosc i kategorie setkom kart jednym kliknieciem;
 //   (2) PODGLAD JEST OBOWIAZKOWY — trasa podgladu nie zapisuje ANI JEDNEGO wiersza;
 //   (3) zestaw zmian liczony PONOWNIE przy zatwierdzeniu, nie przepisany z ukrytego pola;
 //   (4) puste zaznaczenie nie robi NICZEGO — „dotyczy wszystkiego" byloby najkrotsza droga
@@ -267,7 +267,7 @@ const nazwyWPodgladzie = (body) =>
 /**
  * LICZBA, ktora ekran podaje jako „tylu kart to dotyczy".
  *
- * ⚠️ WLASNY ZNACZNIK, a nie `toContain('645')` na calej stronie. Cyfry sa na tym ekranie
+ * ⚠️ WLASNY ZNACZNIK, a nie `toContain('600')` na calej stronie. Cyfry sa na tym ekranie
  * wszedzie — w numerach kart, w ukrytych polach zaznaczenia, w wymiarach — wiec asercja
  * na goly napis przechodzilaby takze wtedy, gdyby ekran zadnej liczby nie podawal. RZUCA,
  * gdy znacznika nie ma.
@@ -290,7 +290,7 @@ function wierszListy(body, nazwa) {
 // ⚠️⚠️ ROZSTRZYGNIECIE NAJWAZNIEJSZE. Na KARCIE puste pole kasuje wartosc — czlowiek patrzy
 // na jedna karte i widzi, co robi. HURTEM puste pole ZNACZY „NIE RUSZAJ", bo formularz ma
 // kilka pol naraz: gdyby puste kasowalo, ustawienie samej glebokosci wyczyscilo by wymiary
-// i kategorie 600 kartom jednym kliknieciem, bez sladu i bez mozliwosci cofniecia.
+// i kategorie setkom kart jednym kliknieciem, bez sladu i bez mozliwosci cofniecia.
 describe('puste pole ZNACZY „nie ruszaj" — para: wypelnione zmienia, puste zostawia', () => {
   it('pole WYPELNIONE zmienia wartosc', async () => {
     const id = kartaO('Kandelabr', { szerokosc_mm: 300, wysokosc_mm: 400 });
@@ -326,7 +326,7 @@ describe('puste pole ZNACZY „nie ruszaj" — para: wypelnione zmienia, puste z
 
     const w = wiersz(id);
     expect(w.glebokosc_mm).toBe(200);
-    // To sa trzy wartosci, ktore jedno klikniecie skasowaloby 600 kartom.
+    // To sa trzy wartosci, ktore jedno klikniecie skasowaloby setkom kart.
     expect(w.szerokosc_mm).toBe(300);
     expect(w.wysokosc_mm).toBe(400);
     expect(w.kategoria_glowna).toBe('Aplikacje');
@@ -416,7 +416,7 @@ describe('podglad jest OBOWIAZKOWY — para: podglad milczy w bazie, zatwierdzen
     expect(r.body).toContain('action="/magazyn/hurt/zatwierdz"');
   });
 
-  // ⚠️ KARTA, KTORA JUZ MA TE WARTOSC, NIE JEST ZMIANA. Podglad obiecujacy „zmienie 645"
+  // ⚠️ KARTA, KTORA JUZ MA TE WARTOSC, NIE JEST ZMIANA. Podglad obiecujacy „zmienie 300"
   // i zmieniajacy 200 klamie o wlasnym skutku.
   it('karta, ktora juz ma te wartosc, nie wchodzi do podgladu ani do liczby', async () => {
     const stary = kartaO('Kandelabr', { szerokosc_mm: 700, wysokosc_mm: 1000 });
@@ -1007,14 +1007,14 @@ describe('lista magazynu — zaznaczanie i pasek akcji', () => {
 });
 
 // ————————————————————————————————————————————————————————————————————————————————
-// ⚠️⚠️ SKALA PRODUKCYJNA. To jest przypadek, DLA KTOREGO ten ekran powstal: 645 kart bez
+// ⚠️⚠️ SKALA PRODUKCYJNA. To jest przypadek, DLA KTOREGO ten ekran powstal: setki kart bez
 // wymiaru, jedno klikniecie, 70×100 cm. Na dwoch kartach kazda z tych regul wyglada
 // tak samo — dopiero tutaj widac, ze zapis idzie jednym przebiegiem i niczego po drodze
 // nie gubi ani nie kasuje.
-describe('skala produkcyjna — 645 kart bez wymiaru', () => {
-  it('ustawia 70×100 cm 645 kartom, nie ruszajac ani jednego innego pola', async () => {
+describe('skala produkcyjna — setki kart bez wymiaru', () => {
+  it('ustawia 70×100 cm setkom kart, nie ruszajac ani jednego innego pola', async () => {
     const bezWymiaru = [];
-    for (let i = 0; i < 645; i += 1) {
+    for (let i = 0; i < 600; i += 1) {
       bezWymiaru.push(
         kartaO(`Lampa ${i}`, {
           kategoria_glowna: 'Aplikacje',
@@ -1035,12 +1035,12 @@ describe('skala produkcyjna — 645 kart bez wymiaru', () => {
     });
 
     expect(r.statusCode).toBe(200);
-    expect(ileNaEkranie(r.body)).toBe('645');
+    expect(ileNaEkranie(r.body)).toBe('600');
 
     const zmienione = db
       .prepare('SELECT COUNT(*) c FROM karty_produktow WHERE szerokosc_mm = 700 AND wysokosc_mm = 1000')
       .get().c;
-    expect(zmienione).toBe(645);
+    expect(zmienione).toBe(600);
 
     // ⚠️ POZOSTALE POLA NIETKNIETE — to jest ta polowa rozstrzygniecia, ktora na jednej
     // karcie widac slabo, a ktora hurtem kosztuje caly katalog.
@@ -1051,7 +1051,7 @@ describe('skala produkcyjna — 645 kart bez wymiaru', () => {
       )
       .get().c;
     expect(potluczone).toBe(0);
-    expect(db.prepare("SELECT COUNT(*) c FROM karty_produktow WHERE marka = 'Półcień'").get().c).toBe(645);
+    expect(db.prepare("SELECT COUNT(*) c FROM karty_produktow WHERE marka = 'Półcień'").get().c).toBe(600);
     expect(db.prepare('SELECT COUNT(*) c FROM karty_produktow WHERE sku IS NULL').get().c).toBe(1);
     expect(db.prepare('SELECT COUNT(*) c FROM karty_produktow WHERE opis IS NULL').get().c).toBe(1);
 
@@ -1060,8 +1060,8 @@ describe('skala produkcyjna — 645 kart bez wymiaru', () => {
     expect(wiersz(zWymiarem).wysokosc_mm).toBe(650);
   });
 
-  it('645 kart dostaje JEDEN wspolny znacznik czasu — po nim da sie cofnac pomylke masowa', async () => {
-    for (let i = 0; i < 645; i += 1) kartaO(`Lampa ${i}`);
+  it('setki kart dostaja JEDEN wspolny znacznik czasu — po nim da sie cofnac pomylke masowa', async () => {
+    for (let i = 0; i < 600; i += 1) kartaO(`Lampa ${i}`);
 
     await zatwierdz(serwer(), {
       zakres: 'pasujace',

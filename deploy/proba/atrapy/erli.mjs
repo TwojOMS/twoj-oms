@@ -182,8 +182,7 @@ function pdf(tytul) {
   });
 }
 
-// `demo` = kanał demo (piaskownica i demo publiczne): bez nieznanej metody dostawy — właściciel 12.11: „w demo nie może
-// takiego być” (czerwone „Nadanie zablokowane” wygląda gościowi na usterkę). Blokadę sprawdzają testy na kanale własnym.
+// `demo` = kanał demo (piaskownica i demo publiczne): bez nieznanej metody dostawy: czerwone „Nadanie zablokowane” wygląda gościowi na usterkę. Blokadę sprawdzają testy na kanale własnym.
 function zamowieniaStartowe(data, { demo = false } = {}) {
   const adres = {
     firstName: 'Ada',
@@ -512,7 +511,7 @@ export function createAtrapaErli({
       );
     if (['/orders/changes/mark-read', '/inbox/mark-read'].includes(p)) {
       // Poller potwierdza dopiero po zapisie zamówień i pozycji. Tylko demo,
-      // nigdy konfigurator kanału ani prawdziwe konto ERLI.
+      // nigdy konfigurator kanału ani zewnętrzne konto ERLI.
       if (demoZmiany && !jeden('meta', 'uzupelnioneDemo')) {
         await uzupelnijDemoErli({ db, kanal, env, teraz, log });
         zapisz('meta', 'uzupelnioneDemo', true);

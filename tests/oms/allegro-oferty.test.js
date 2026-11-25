@@ -4,8 +4,7 @@
 // domain/) mowi CO zapisujemy, a `pobierzOferty` (client.js) mowi SKAD to bierzemy.
 //
 // ⚠️ WSZYSTKO JEDZIE NA ATRAPIE `fetch`. Ani jedno wywolanie w tym pliku nie ma prawa
-// dotknac prawdziwego Allegro — token odswiezajacy jest jednorazowy, a kanal jedzie
-// na produkcji.
+// dotknac zewnetrznego Allegro — token odswiezajacy jest jednorazowy.
 import { describe, it, expect, vi } from 'vitest';
 import { ofertaNaProdukt } from '../../src/domena/allegro-oferta.js';
 const KANALY_ALLEGRO = ['allegro_swietlik', 'allegro_polcien2'];
@@ -88,10 +87,10 @@ describe('ofertaNaProdukt — oferta na wiersz lustra', () => {
     expect(() => ofertaNaProdukt(oferta(), 'pro', ['allegro_swietlik', 'allegro_polcien2'])).toThrow(/pro/);
   });
 
-  // ⚠️ PARA DO TESTU WYZEJ: straznik ma MILCZEC na obu prawdziwych kontach. Bez tego
+  // ⚠️ PARA DO TESTU WYZEJ: straznik ma MILCZEC na obu kanalach Allegro. Bez tego
   // warunek zaostrzony do jednego kanalu (albo odwrocony) przeszedlby na zielono,
-  // a drugie konto — 29 ofert Półcień Druga — nie wczytaloby sie ani razu.
-  it('oba prawdziwe konta przechodzą bez słowa', () => {
+  // a drugi kanal nie wczytalby sie ani razu.
+  it('oba kanały Allegro przechodzą bez słowa', () => {
     expect(KANALY_ALLEGRO.map((kanal) => ofertaNaProdukt(oferta(), kanal, KANALY_ALLEGRO).kanal)).toEqual([
       'allegro_swietlik',
       'allegro_polcien2',
@@ -102,7 +101,7 @@ describe('ofertaNaProdukt — oferta na wiersz lustra', () => {
   });
 
   // ⚠️ Zmierzone: `offer.external` jest dzis `null`
-  // na WSZYSTKICH sprawdzonych ofertach obu kont (0/40). Powiazanie produktu z oferta jest
+  // na WSZYSTKICH sprawdzonych ofertach obu kont. Powiazanie produktu z oferta jest
   // przez to reczne — ale mapowanie ma to przezyc, a nie wywalic caly odczyt.
   it('brak external nie wywraca mapowania', () => {
     const p = ofertaNaProdukt(
@@ -164,13 +163,13 @@ describe('ofertaNaProdukt — oferta na wiersz lustra', () => {
   // `produkty_sklepowe.nazwa` jest NOT NULL, a nazwa oferty to JEDYNA rzecz, po ktorej
   // czlowiek wiaze oferte z produktem (SKU nie ma — `external` jest puste). Wiersz bez nazwy
   // jest bezuzyteczny, a bez tego straznika wywalilby sie dopiero na bazie, komunikatem
-  // „NOT NULL constraint failed" w polowie 447 ofert.
+  // „NOT NULL constraint failed" w polowie dlugiego przebiegu.
   it('oferta bez nazwy wywala mapowanie, a nie zapis do bazy', () => {
     expect(() => ofertaNaProdukt({ id: '1' }, KANAL, ['allegro_swietlik', 'allegro_polcien2'])).toThrow(/nazw/i);
     expect(() => ofertaNaProdukt({ id: '1', name: '   ' }, KANAL, ['allegro_swietlik', 'allegro_polcien2'])).toThrow(
       /nazw/i,
     );
-    // Komunikat ma powiedziec, KTORA oferta — 447 ofert w jednym przebiegu.
+    // Komunikat ma powiedziec, KTORA oferta — ofert sa setki w jednym przebiegu.
     expect(() => ofertaNaProdukt({ id: '1234567890' }, KANAL, ['allegro_swietlik', 'allegro_polcien2'])).toThrow(
       /1234567890/,
     );
@@ -281,7 +280,7 @@ describe('ofertaNaProdukt — oferta na wiersz lustra', () => {
     // Ujemna cena nie istnieje na Allegro; w kolumnie pieniedzy znaczylaby usterke,
     // ktora rozejdzie sie po raportach.
     expect(zKwota('-5.00')).toThrow(/kwot/i);
-    // Komunikat ma nazwac ofertę — inaczej „zla kwota" w przebiegu po 447 ofertach
+    // Komunikat ma nazwac ofertę — inaczej „zla kwota" w przebiegu po setkach ofert
     // nie mowi, ktora z nich obejrzec.
     expect(zKwota('89,00')).toThrow(/1234567890/);
     // ⚠️ …I MA NAZWAC ZRODLO. Samo przeliczenie kwoty jest WSPOLNE ze sklepami
@@ -442,7 +441,7 @@ describe('ofertaNaProdukt — oferta na wiersz lustra', () => {
   });
 
   // ⚠️ JEDEN ELEMENT I TO WYSTARCZA. Lista ofert niesie wylacznie `primaryImage`, a pelna
-  // galeria kosztowalaby 447 osobnych wywolan `/sale/product-offers/{id}`. Zdjecia do karty
+  // galeria kosztowalaby setki osobnych wywolan `/sale/product-offers/{id}`. Zdjecia do karty
   // produktu i tak bierzemy ze SKLEPU, gdzie Woo oddaje komplet za darmo.
   it('zdjęcia to tablica JSON z jednym adresem — dokładnie tym, co przyszło', () => {
     const p = ofertaNaProdukt(oferta(), KANAL, ['allegro_swietlik', 'allegro_polcien2']);
@@ -481,7 +480,7 @@ describe('ofertaNaProdukt — oferta na wiersz lustra', () => {
     ).toBe(null);
   });
 
-  // ⚠️ Rozmiar jest w nazwie tylko w ~40% ofert (zmierzone), a `wymiaryZTekstu`
+  // ⚠️ Rozmiar jest w nazwie tylko w czesci ofert (zmierzone), a `wymiaryZTekstu`
   // NIGDY nie zgaduje. Do lustra idzie CALA nazwa jako tekst zrodlowy rozmiaru — wyprowadzenie
   // milimetrow jest osobna regula i osobnym krokiem.
   it('rozmiar_tekst to nazwa oferty, bo Allegro nie ma osobnego pola rozmiaru', () => {
@@ -495,7 +494,7 @@ describe('ofertaNaProdukt — oferta na wiersz lustra', () => {
 
   // ⚠️ NIEZMIENNIK 8 (lustro niesie ilosc kanalu z chwili odczytu; stan magazynu
   // liczy wylacznie `stanyKart`): magazyn NIE PROWADZI STANOW MAGAZYNOWYCH. `stock.available` jest
-  // w odpowiedzi (zmierzone: 490, 15) i jest kuszacy — a raz zapisany stan zaczyna byc
+  // w odpowiedzi (zmierzone) i jest kuszacy — a raz zapisany stan zaczyna byc
   // czytany jako prawda, mimo ze odswieza sie wylacznie przyciskiem.
   it('oddaje DOKŁADNIE kolumny lustra i ani jednej więcej — bez stanów magazynowych', () => {
     const p = ofertaNaProdukt(oferta({ stock: { available: 490, sold: 12 }, stats: { watchersCount: 3 } }), KANAL, [
@@ -618,12 +617,12 @@ describe('pobierzOferty — stronicowanie', () => {
   });
 
   it('chodzi po stronach, aż zbierze tyle, ile zapowiedział totalCount', async () => {
-    const fetchImpl = kontoZOfertami(447);
+    const fetchImpl = kontoZOfertami(512);
     const oferty = await klient(fetchImpl).pobierzOferty();
 
-    expect(oferty).toHaveLength(447);
-    expect(oferty.at(-1).id).toBe('447');
-    expect(fetchImpl).toHaveBeenCalledTimes(Math.ceil(447 / LIMIT_STRONY_OFERT));
+    expect(oferty).toHaveLength(512);
+    expect(oferty.at(-1).id).toBe('512');
+    expect(fetchImpl).toHaveBeenCalledTimes(Math.ceil(512 / LIMIT_STRONY_OFERT));
   });
 
   // Sama liczba wywolan nie wystarcza: klient pytajacy dwa razy o offset 0 przeszedlby
@@ -640,15 +639,15 @@ describe('pobierzOferty — stronicowanie', () => {
   });
 
   it('limit jedzie na KAŻDEJ stronie, nie tylko na pierwszej', async () => {
-    const fetchImpl = kontoZOfertami(447);
+    const fetchImpl = kontoZOfertami(512);
     await klient(fetchImpl).pobierzOferty();
 
     const limity = parametryWywolan(fetchImpl).map((p) => p.get('limit'));
-    expect(limity).toHaveLength(Math.ceil(447 / LIMIT_STRONY_OFERT));
+    expect(limity).toHaveLength(Math.ceil(512 / LIMIT_STRONY_OFERT));
     expect(limity).toEqual(limity.map(() => String(LIMIT_STRONY_OFERT)));
   });
 
-  // ⚠️ ZMIERZONE 2026-08-04: literowka w nazwie parametru jest przez Allegro CICHO
+  // ⚠️ ZMIERZONE: literowka w nazwie parametru jest przez Allegro CICHO
   // IGNOROWANA — odpowiedz wyglada poprawnie, tylko jest szersza. Zapytanie ma wiec
   // niesc DOKLADNIE dwa parametry; kazdy nadmiarowy jest albo bez znaczenia (i wtedy
   // nie ma po co go wysylac), albo filtruje — i wtedy jest decyzja, nie detalem.
@@ -681,7 +680,7 @@ describe('pobierzOferty — stronicowanie', () => {
   });
 
   it('brak pola offers też jest błędem, a nie pustką', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(odpowiedz({ totalCount: 447 }));
+    const fetchImpl = vi.fn().mockResolvedValue(odpowiedz({ totalCount: 512 }));
     await expect(klient(fetchImpl).pobierzOferty()).rejects.toThrow(/nie oddało listy ofert/);
   });
 
@@ -728,10 +727,10 @@ describe('pobierzOferty — stronicowanie', () => {
     expect(blad.message).not.toContain('ATRAPA');
   });
 
-  // Granica ma chronic przed absurdem, a nie ucinac prawdziwe konto: 447 ofert swietlik_pl
+  // Granica ma chronic przed absurdem, a nie ucinac duze konto: konto z wieloma ofertami
   // ma przejsc w calosci, z zapasem.
-  it('granica stron mieści oba prawdziwe konta z zapasem', () => {
-    expect(MAKS_STRON_OFERT * LIMIT_STRONY_OFERT).toBeGreaterThan(4 * 447);
+  it('granica stron mieści duże konta z zapasem', () => {
+    expect(MAKS_STRON_OFERT * LIMIT_STRONY_OFERT).toBeGreaterThan(4 * 512);
   });
 });
 
@@ -742,57 +741,57 @@ describe('pobierzOferty — kontrola kompletności po totalCount', () => {
   it('zebranie mniej ofert, niż zapowiedziało Allegro, to błąd', async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValue(odpowiedz({ count: 2, offers: [{ id: '1' }, { id: '2' }], totalCount: 447 }));
-    await expect(klient(fetchImpl).pobierzOferty()).rejects.toThrow(/447/);
+      .mockResolvedValue(odpowiedz({ count: 2, offers: [{ id: '1' }, { id: '2' }], totalCount: 512 }));
+    await expect(klient(fetchImpl).pobierzOferty()).rejects.toThrow(/512/);
   });
 
   it('komunikat podaje obie liczby: ile zapowiedziano i ile zebrano', async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValue(odpowiedz({ count: 2, offers: [{ id: '1' }, { id: '2' }], totalCount: 447 }));
+      .mockResolvedValue(odpowiedz({ count: 2, offers: [{ id: '1' }, { id: '2' }], totalCount: 512 }));
     const blad = await klient(fetchImpl)
       .pobierzOferty()
       .catch((e) => e);
-    expect(blad.message).toContain('447');
+    expect(blad.message).toContain('512');
     expect(blad.message).toContain('2');
   });
 
   // ⚠️⚠️ NAJWAZNIEJSZY TEST TEJ KONTROLI: jedyny, w ktorym ma ona PRZEJSC przy wielu
   // stronach. Bez niego straznik PRZENIESIONY DO WNETRZA PETLI (a nie usuniety!) przechodzi
-  // cala suite na zielono, a na prawdziwym koncie wywala sie po pierwszej stronie — bo
-  // zebrane 20 zawsze jest mniejsze od zapowiedzianych 447. Magazyn nie wczytalby ANI
+  // cala suite na zielono, a przy wielu stronach wywala sie po pierwszej — bo
+  // zebrane 20 zawsze jest mniejsze od zapowiedzianych. Magazyn nie wczytalby ANI
   // JEDNEJ oferty.
-  it('447 ofert zapowiedzianych i zebranych na 23 stronach przechodzi w całości', async () => {
-    const fetchImpl = kontoZOfertami(447);
+  it('wiele ofert zapowiedzianych i zebranych na wielu stronach przechodzi w całości', async () => {
+    const fetchImpl = kontoZOfertami(512);
 
     const oferty = await klient(fetchImpl).pobierzOferty();
 
-    expect(oferty).toHaveLength(447);
-    expect(fetchImpl).toHaveBeenCalledTimes(Math.ceil(447 / LIMIT_STRONY_OFERT));
+    expect(oferty).toHaveLength(512);
+    expect(fetchImpl).toHaveBeenCalledTimes(Math.ceil(512 / LIMIT_STRONY_OFERT));
   });
 
   // ⚠️⚠️ GRANICA PRZYPIETA CO DO JEDNEGO. Zmierzono: `wszystkie.length < zapowiedziano`
   // podmienione na `wszystkie.length + 1 < zapowiedziano` przechodzilo 56/56 na zielono —
-  // testy pilnowaly 2 wobec 447 i 447 wobec 447, czyli obu koncow, ale nie SAMEJ GRANICY.
+  // testy pilnowaly 2 wobec 512 i 512 wobec 512 (dane testu), czyli obu koncow, ale nie SAMEJ GRANICY.
   //
-  // Scenariusz, ktory to ucisza, jest zwyczajny: Allegro zapowiada 447, jedna oferta konczy
-  // sie w trakcie 23-zadaniowego odczytu, zbieramy 446. Alarm milknie, lustro uznaje liste
+  // Scenariusz, ktory to ucisza, jest zwyczajny: Allegro zapowiada N ofert, jedna oferta konczy
+  // sie w trakcie wielostronicowego odczytu, zbieramy N-1. Alarm milknie, lustro uznaje liste
   // za kompletna i oznacza te oferte `zniknal_at`. Jeden widmowy wiersz zamiast katalogu — ale
   // to jest DOKLADNIE ten przypadek, ktory wybralismy jako glosny („wolimy glosny falszywy
   // alarm od cichej straty"), wiec ma sie odzywac.
   it('JEDNA oferta mniej, niż zapowiedziano, to już błąd', async () => {
-    const fetchImpl = kontoZOfertami(446, { totalCount: 447 });
+    const fetchImpl = kontoZOfertami(511, { totalCount: 512 });
     const blad = await klient(fetchImpl)
       .pobierzOferty()
       .catch((e) => e);
     expect(blad).toBeInstanceOf(Error);
-    expect(blad.message).toContain('447');
-    expect(blad.message).toContain('446');
+    expect(blad.message).toContain('512');
+    expect(blad.message).toContain('511');
   });
 
-  it('29 ofert drugiego konta (dwie strony) też przechodzi bez słowa', async () => {
-    const fetchImpl = kontoZOfertami(29);
-    await expect(klient(fetchImpl).pobierzOferty()).resolves.toHaveLength(29);
+  it('małe drugie konto też przechodzi bez słowa', async () => {
+    const fetchImpl = kontoZOfertami(31);
+    await expect(klient(fetchImpl).pobierzOferty()).resolves.toHaveLength(31);
   });
 
   // Oferta wystawiona w trakcie odczytu dokłada się do liczby. Falszywy alarm bylby tu
@@ -834,10 +833,10 @@ describe('pobierzOferty — kontrola kompletności po totalCount', () => {
     const pelna = Array.from({ length: LIMIT_STRONY_OFERT }, (_, i) => ({ id: String(i + 1) }));
     const fetchImpl = vi
       .fn()
-      .mockResolvedValueOnce(odpowiedz({ count: pelna.length, offers: pelna, totalCount: LIMIT_STRONY_OFERT + 447 }))
-      .mockResolvedValue(odpowiedz({ count: 0, offers: [], totalCount: LIMIT_STRONY_OFERT + 447 }));
+      .mockResolvedValueOnce(odpowiedz({ count: pelna.length, offers: pelna, totalCount: LIMIT_STRONY_OFERT + 512 }))
+      .mockResolvedValue(odpowiedz({ count: 0, offers: [], totalCount: LIMIT_STRONY_OFERT + 512 }));
 
-    await expect(klient(fetchImpl).pobierzOferty()).rejects.toThrow(new RegExp(String(LIMIT_STRONY_OFERT + 447)));
+    await expect(klient(fetchImpl).pobierzOferty()).rejects.toThrow(new RegExp(String(LIMIT_STRONY_OFERT + 512)));
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });
@@ -845,13 +844,13 @@ describe('pobierzOferty — kontrola kompletności po totalCount', () => {
 describe('pobierzOferty — nagłówki, metoda i limit czasu', () => {
   // ⚠️⚠️ Allegro pisze wprost: wywolania bez prawidlowego `User-Agent` spowoduja
   // ZABLOKOWANIE KLUCZA API, a po 30.06.2026 sa odrzucane automatycznie. Odczyt ofert to
-  // 23 zadania pod rzad — naglowek doklejony tylko do pierwszego to 22 zadania niezgodne.
+  // wiele zadan pod rzad — naglowek doklejony tylko do pierwszego to reszta zadan niezgodna.
   it('KAŻDA strona niesie User-Agent z konfiguracji, Accept i token', async () => {
-    const fetchImpl = kontoZOfertami(447);
+    const fetchImpl = kontoZOfertami(512);
     await klient(fetchImpl).pobierzOferty();
 
     const naglowki = fetchImpl.mock.calls.map(([, opcje]) => opcje.headers);
-    expect(naglowki).toHaveLength(Math.ceil(447 / LIMIT_STRONY_OFERT));
+    expect(naglowki).toHaveLength(Math.ceil(512 / LIMIT_STRONY_OFERT));
     for (const h of naglowki) {
       expect(h['User-Agent']).toBe(UA);
       expect(h.Accept).toBe('application/vnd.allegro.public.v1+json');
@@ -885,7 +884,7 @@ describe('pobierzOferty — nagłówki, metoda i limit czasu', () => {
     }
   });
 
-  // Access token zyje ~12 h, a odczyt 447 ofert to 23 zadania pod rzad — token zapamietany
+  // Access token zyje ~12 h, a odczyt wielu ofert to wiele zadan pod rzad — token zapamietany
   // raz na cale wywolanie zamienilby sie w 401 w srodku przebiegu.
   it('token bierze świeżo do każdej strony', async () => {
     let ile = 0;
@@ -924,7 +923,7 @@ describe('pobierzOferty — nagłówki, metoda i limit czasu', () => {
   });
 
   // ⚠️ Bez wlasnego sygnalu undici czeka na naglowki 300 000 ms, a serwer panelu stoi
-  // z `requestTimeout: 0`. Tu limit MNOZY SIE przez liczbe stron (23 przy 447 ofertach),
+  // z `requestTimeout: 0`. Tu limit MNOZY SIE przez liczbe stron (przy setkach ofert to dziesiatki stron),
   // wiec milczace Allegro bez limitu to przycisk „Odswiez", ktory nie wraca nigdy.
   const wiszacyFetch = vi.fn().mockImplementation(
     (url, opcje = {}) =>
@@ -960,7 +959,7 @@ describe('pobierzOferty — nagłówki, metoda i limit czasu', () => {
   });
 
   // Test wyzej bierze wartosc z eksportu, wiec sama JEJ WYSOKOSC jest dla niego niewidoczna.
-  it('limit odczytu ofert jest krótszy niż pollera (mnoży się przez 23 strony) i dłuższy niż karty', () => {
+  it('limit odczytu ofert jest krótszy niż pollera (mnoży się przez liczbę stron) i dłuższy niż karty', () => {
     expect(LIMIT_ZAPYTANIA_OFERT_MS).toBeGreaterThan(0);
     expect(LIMIT_ZAPYTANIA_OFERT_MS).toBeLessThan(LIMIT_ZAPYTANIA_ZAMOWIEN_MS);
     // Karta zamowienia to sciezka, przy ktorej czlowiek patrzy w PUSTY EKRAN; tu czeka na

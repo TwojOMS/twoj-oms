@@ -9,7 +9,7 @@ import { przeliczenieRabatu, czyPozycjaPanelu } from '../../src/domena/rabat.js'
 // klosz 10cm 39,90 → 50% → 19,95 → 16,22; Kopuła 70x100 108,90 → 54,45 → 44,27.
 
 describe('cenaWdtGrosze', () => {
-  it('zdejmuje 23% z ceny brutto — wektory z prawdziwej faktury', () => {
+  it('zdejmuje 23% z ceny brutto — wektory z faktury', () => {
     expect(cenaWdtGrosze(1995)).toBe(1622); // klosz 10cm: 19,95 → 16,22
     expect(cenaWdtGrosze(5445)).toBe(4427); // Kopuła 70x100: 54,45 → 44,27
     expect(cenaWdtGrosze(4950)).toBe(4024); // 49,50 → 40,24

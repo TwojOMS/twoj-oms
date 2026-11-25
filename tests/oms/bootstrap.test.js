@@ -103,8 +103,8 @@ describe('zbudujOms — okablowanie usługi', () => {
   // TEN SAM POWOD, CO WYZEJ, TYLKO DRUGA DROGA WYSTAWIANIA. `infakt` jedzie do
   // `buildOmsServer` OSOBNYM argumentem (trasy okresow skladaja `createFakturaOkresu`
   // u siebie), wiec `faktura` moze byc podpieta, a `infakt` i tak zgubiony po drodze.
-  // Zmierzone przez recenzenta: po usunieciu `infakt` z wywolania `buildOmsServer`
-  // 2207 testow OMS przeszlo — a na produkcji znikalby przycisk „Wystaw fakturę”
+  // Po usunieciu `infakt` z wywolania `buildOmsServer` przechodza wszystkie testy OMS, a znikalby
+  // przycisk „Wystaw fakturę”
   // z karty okresu, a klikajacy dostawalby 503 bez wyjasnienia.
   it('podpięty inFakt dociera do tras OKRESÓW (trasa nie oddaje 503)', async () => {
     const { app, db } = zbudujOms({
@@ -138,7 +138,7 @@ describe('zbudujOms — okablowanie usługi', () => {
   // asercja mierzy TRESC zywego ekranu (naglowek pasa nieoplaconych), a nie sam kod
   // odpowiedzi — 200 dostaje takze strona „pusta celowo".
   it('podpięty inFakt dociera do trasy /faktury (żywy ekran, nie strona „pusta celowo")', async () => {
-    // Fetch stubowany na szybka odmowe: uslugom faktur nie chodzi tu o PRAWDZIWE dane
+    // Fetch stubowany na szybka odmowe: uslugom faktur nie chodzi tu o dane
     // z inFaktu (te maja wlasne testy w services/faktury-widok.test.js), tylko o to, czy
     // usluga w ogole DOTARLA do trasy. Trasa i tak degraduje sie do komunikatu (patrz
     // test degradacji nizej), wiec naglowek zywego ekranu zostaje widoczny.
@@ -241,7 +241,7 @@ describe('zbudujOms — okablowanie usługi', () => {
                     // (`czyKonsumencka` w domain/wysylka-ksef.js), więc ekran podglądu pokazałby go
                     // w „pominiętych" i BEZ przycisku zatwierdzenia — a ten test sprawdza okablowanie
                     // (czy inFakt dociera do trasy), nie regułę NIP-u. Atrapa firmy bez NIP-u była
-                    // po prostu nierealistyczna: na 169 prawdziwych faktur VI–VIII.2026 numer miało 168.
+                    // po prostu nierealistyczna: numer NIP ma zdecydowana większość faktur.
                     client_tax_code: '1234563218',
                   },
                 ],
@@ -561,7 +561,7 @@ describe('zbudujOms — okablowanie usługi', () => {
 // faktury. Awaria jednego katalogu ma kosztowac jedna funkcje, nie caly panel.
 describe('zbudujOms — katalog proform nie kładzie usługi', () => {
   // Sciezka, ktorej system plikow nie zalozy: jej rodzicem jest PLIK. To ta sama klasa
-  // awarii, co katalog tylko do odczytu na produkcji, tylko odtwarzalna na kazdym systemie.
+  // awarii, co katalog tylko do odczytu, tylko odtwarzalna na kazdym systemie.
   const niezapisywalny = () => {
     const plik = join(mkdtempSync(join(tmpdir(), 'oms-proformy-boot-')), 'nie-katalog');
     writeFileSync(plik, 'to jest plik, nie katalog');
@@ -622,7 +622,7 @@ describe('zbudujOms — katalog proform nie kładzie usługi', () => {
 // ⚠️ Data startowa musi PRZEJSC z konfiguracji do pollera. Sam config.js moze ja czytac
 // bez zarzutu, a poller ja rozumiec — i pierwszy przebieg i tak przeczyta cala historie
 // sklepu, jesli okablowanie jej nie przekaze. To dokladnie ta klasa dziury, przez ktora
-// panel wciagnal 8866 zamowien z swietlik.example.test.
+// panel wciagnal tysiace zamowien z swietlik.example.test.
 describe('zbudujOms — data startowa dociera do pollera', () => {
   it('poller pyta sklep od daty z konfiguracji, a nie od początku historii', async () => {
     const zapytania = [];
@@ -832,7 +832,7 @@ describe('zbudujOms — kanał Allegro w pollerze', () => {
       expect(doAllegro).toHaveLength(1);
       expect(doAllegro[0]).toContain('/order/checkout-forms?');
       // Podloga z `ALLEGRO_SWIETLIK_OD` MUSI doleciec do zapytania — bez niej pierwszy
-      // przebieg czyta cale archiwum konta (775 zamowien w chwili rozpoznania).
+      // przebieg czyta cale archiwum konta (setki zamowien).
       expect(doAllegro[0]).toContain('lineItems.boughtAt.gte=2026-07-01T00%3A00%3A00Z');
       // …i sklep dalej jest odpytywany tym samym przebiegiem.
       expect(zapytania.some((a) => a.startsWith('https://pro.swietlik.test'))).toBe(true);
@@ -848,12 +848,12 @@ describe('zbudujOms — kanał Allegro w pollerze', () => {
     }
   });
 
-  // ⚠️⚠️ PODLOGA NA DRUGIM PRZEBIEGU — DOKLADNIE TRYB AWARII Z 8866 WCIAGNIETYCH ZAMOWIEN.
+  // ⚠️⚠️ PODLOGA NA DRUGIM PRZEBIEGU — DOKLADNIE TRYB AWARII Z MASOWO WCIAGNIETYCH ZAMOWIEN.
   // Test wyzej dowodzi podlogi na PIERWSZYM przebiegu (pusty stan → zapytanie z
   // `lineItems.boughtAt.gte`), a to jest INNA sciezka: przy ZAPISANYM kursorze klient pyta po
   // `updatedAt.gte`, wiec podloga po dacie ZLOZENIA nie jedzie juz w zapytaniu w ogole —
   // musi zadzialac PO STRONIE POLLERA, przy zapisie (`zeStarego`). To jest ta sama sytuacja,
-  // ktora wciagnela 500 zamowien z 2019, 2020 i 2024: zrodlo masowo dotknelo
+  // ktora wciagnela setki starych zamowien: zrodlo masowo dotknelo
   // archiwum, filtr po dacie MODYFIKACJI je oddal, a jedyna obrona byla podloga po dacie
   // ZLOZENIA. Poziom adaptera i poller maja na to wlasne testy — ten przechodzi CALA droge
   // (env → bootstrap → poller → adapter → klient → baza), bo zgubione ogniwo jest po drodze
@@ -1138,7 +1138,7 @@ describe('zbudujOms — numery listow z Allegro', () => {
           return {
             ok: true,
             status: 200,
-            json: async () => ({ shipments: [{ waybill: 'AD0LK57DLG0756H4H', carrierId: 'ALLEGRO' }] }),
+            json: async () => ({ shipments: [{ waybill: 'AD0TESTPACZKA0001', carrierId: 'ALLEGRO' }] }),
           };
         }
         return {
@@ -1188,7 +1188,7 @@ describe('zbudujOms — numery listow z Allegro', () => {
 
       expect(odp.statusCode).toBe(200);
       expect(zapytania).toContain('https://api.allegro.test/order/checkout-forms/e2a1/shipments');
-      expect(odp.body).toContain('AD0LK57DLG0756H4H');
+      expect(odp.body).toContain('AD0TESTPACZKA0001');
       expect(db.prepare('SELECT kurier FROM przesylki WHERE zamowienie_id = ?').get(id).kurier).toBe('allegro');
     } finally {
       vi.unstubAllGlobals();
@@ -1224,7 +1224,7 @@ describe('zbudujOms — numery listow z Allegro', () => {
 //
 // Usluga zbudowana w bootstrap.js i ZGUBIONA po drodze do tras to dokladnie ta cicha awaria,
 // ktora PRZEZYLA cala suite (tysiace testow na zielono) przy usludze, ktora
-// na produkcji nigdy by sie nie uruchomila — i ktora mutacja zlapala juz raz przy
+// nigdy by sie nie uruchomila — i ktora mutacja zlapala juz raz przy
 // `przesylkiAllegro`. Tutaj stawka jest najwyzsza w calym panelu: to jedyna operacja, ktorej
 // NIE DA SIE COFNAC (dokument laduje u kupujacego). Dlatego pomiar idzie CALA droga:
 // env → zbudujOms → buildOmsServer → trasa → usluga → HTTP do Allegro → nasza baza.
@@ -1305,7 +1305,7 @@ describe('zbudujOms — faktura na konto kupującego w Allegro', () => {
         if (adres.includes('/v3/invoices/u1/pdf.json')) {
           return { ok: true, status: 200, arrayBuffer: async () => PDF };
         }
-        // ⚠️ Zdalna lista faktur oddaje na produkcji 400 (zmierzone) — atrapa oddaje
+        // ⚠️ Zdalna lista faktur oddaje 400 — atrapa oddaje
         // to samo, zeby test mierzyl RZECZYWISTOSC, a nie zasob, ktorego dzis nie ma.
         if (adres.endsWith('/invoices') && (opcje.method ?? 'GET') === 'GET') {
           return { ok: false, status: 400, json: async () => ({}) };
@@ -1579,7 +1579,7 @@ describe('uruchomZegary', () => {
   // zaczynal chodzic co DWIE godziny bez ani jednego wpisu — dosłownie awaria, przed ktora
   // ostrzega komentarz nad straznikiem „jeden przebieg naraz" w services/czuwacz-ksef.js.
   //
-  // Skutek na produkcji: faktury czekaja na numer KSeF dwa razy dluzej, a wyglada to
+  // Skutek: faktury czekaja na numer KSeF dwa razy dluzej, a wyglada to
   // DOKLADNIE tak samo jak poprawne dzialanie (brak numerow KSeF = dzien bez wysylki).
   it('pominięty przebieg czuwacza ZOSTAWIA ŚLAD w logu', async () => {
     const zegar = sztucznyZegar();
@@ -1718,7 +1718,7 @@ describe('zbudujOms — czuwacz ostrzeżeń (lustra tabelki strony głównej)', 
 
 // ⚠️⚠️ OKABLOWANIE ODSYLANIA STATUSU DO KANALU.
 // Zmierzone mutacja: usuniecie `klienciKanalow` z wywolania `createSyncSklep`
-// w bootstrap.js zostawialo wszystkie testy na zielono. Na produkcji znaczyloby to, ze
+// w bootstrap.js zostawialo wszystkie testy na zielono. Znaczyloby to, ze
 // ZADEN status allegrowy nigdy nie jedzie — bez jednego bledu, bez jednego sladu, nie do
 // odroznienia od poprawnego dzialania (usluga bez kanalow po prostu milczy, i to celowo,
 // patrz komentarz przy `znaKanaly` w services/sync-sklep.js).
@@ -1844,7 +1844,7 @@ describe('zbudujOms — czuwacz KSeF', () => {
   // weryfikacji pliku po stronie Allegro — a ten krok potrzebuje KLIENTOW KANALOW. Bez nich
   // petla wykonuje sie w calosci i nie robi NIC: `klienciKanalow[f.sklep]` jest `undefined`,
   // wiec kazda faktura wypada na `continue`. Zadna suita jednostkowa tego nie zlapie (tam
-  // klienci sa wstrzykiwani wprost), a na produkcji REJECTED nie zapalilby sie NIGDY —
+  // klienci sa wstrzykiwani wprost), a REJECTED nie zapalilby sie NIGDY —
   // czyli panel twierdzilby, ze kupujacy ma fakture, ktorej nie ma. To ta sama klasa awarii,
   // co I1 na gorze tego pliku: modul zbudowany, przetestowany i bez ani jednego wywolania.
   //
@@ -1902,7 +1902,7 @@ describe('zbudujOms — czuwacz KSeF', () => {
 // ⚠️⚠️ AUTOMAT MUSI BYĆ OKABLOWANY, A NIE TYLKO NAPISANY.
 //
 // Testy jednostkowe czuwacza wstrzykują usługę wysyłki WPROST, więc przechodzą nawet wtedy,
-// gdy bootstrap jej nie podaje — czyli gdy automat na produkcji nie odpala się NIGDY. To ta sama
+// gdy bootstrap jej nie podaje — czyli gdy automat nie odpala się NIGDY. To ta sama
 // klasa błędu co przy device flow: kod zbudowany,
 // przetestowany i bez ani jednego wywołania.
 describe('zbudujOms — okablowanie automatu wysyłki faktury do Allegro', () => {
@@ -2596,7 +2596,7 @@ describe('uruchomZegary — czuwacz archiwum sprzedazy', () => {
 // ⚠️⚠️ DZIESIATA DROGA TEJ SAMEJ DZIURY — `services/paczka-dla-biura.js` ma komplet wlasnych
 // testow, ale KAZDY z nich wstrzykuje `db`, `infakt` i oba katalogi WPROST. Przeszlyby co do
 // jednego takze wtedy, gdyby bootstrap uslugi nie zbudowal albo zbudowal ja bez wizualizacji
-// kosztu i bez katalogow archiwum. Objaw na produkcji: przycisk „Paczka dla biura" oddajacy
+// kosztu i bez katalogow archiwum. Objaw: przycisk „Paczka dla biura" oddajacy
 // 503 mimo skonfigurowanego inFaktu — albo, gorzej, paczka sciagajaca WSZYSTKO z sieci mimo
 // pelnego archiwum na NAS-ie (kilkadziesiat zapytan zamiast odczytu z dysku), bez ani jednego
 // bledu i bez sladu.
@@ -2689,7 +2689,7 @@ describe('straznik czasu przebiegu czuwacza kosztow', () => {
     expect(NAJDLUZSZY_PRZEBIEG_KOSZTOW_MS).toBeLessThan(ODSTEP_OKNA_POBRANIA_MS);
   });
 
-  // Straznik ma POLOZYC PANEL PRZY STARCIE, a nie po cichu rozjechac zegar na produkcji —
+  // Straznik ma POLOZYC PANEL PRZY STARCIE, a nie po cichu rozjechac zegar —
   // dokladnie tak, jak robi to `najdluzszyPrzebiegMs(programInfakt({}).opis.limity)` czuwacza KSeF. Sprawdzamy sam warunek,
   // bo `zbudujOms` wykonuje sie dopiero po wczytaniu modulu (a wtedy straznik juz przeszedl).
   it('⚠️ podniesienie sufitu stron ponad dobe zlamaloby warunek straznika', () => {
@@ -2726,7 +2726,7 @@ describe('straznik czasu przebiegu czuwacza archiwum sprzedazy', () => {
     expect(najdluzszyPrzebiegArchiwumSprzedazyMs(programInfakt({}).opis.limity)).toBeLessThan(ODSTEP_CZUWACZA_MS);
   });
 
-  // Straznik ma POLOZYC PANEL PRZY STARCIE, a nie po cichu rozjechac zegar na produkcji.
+  // Straznik ma POLOZYC PANEL PRZY STARCIE, a nie po cichu rozjechac zegar.
   // Sprawdzamy sam warunek, bo `zbudujOms` wykonuje sie dopiero po wczytaniu modulu
   // (a wtedy straznik juz przeszedl) — tak samo, jak przy czuwaczu kosztow wyzej.
   it('⚠️ budzet KROTSZY od godziny JUZ lamie warunek straznika', () => {

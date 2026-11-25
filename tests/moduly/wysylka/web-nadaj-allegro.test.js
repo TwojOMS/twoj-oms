@@ -150,7 +150,7 @@ describe('ekran wyboru kuriera dla zamówienia z Allegro', () => {
     expect(r.body).toContain(`/zamowienia/${id}/nadaj?kurier=dpd`);
   });
 
-  // ⚠️ Ekran ma powiedzieć wprost to, czego panel NIE WIE — bo „Brak paczek" na karcie 1120
+  // ⚠️ Ekran ma powiedzieć wprost to, czego panel NIE WIE — bo „Brak paczek" na karcie
   // znaczyło „nie dociągnęliśmy numeru", a nie „nic nie pojechało".
   it('ostrzega, że brak paczki w panelu nie znaczy, że żadna nie pojechała', async () => {
     const { serwer, id } = zServerem();
@@ -186,7 +186,7 @@ describe('formularz nadania po wskazaniu kuriera', () => {
     expect(r.body).toContain('value="dpd"');
   });
 
-  // ⚠️ SEDNO ZGŁOSZENIA O ZAM. 1126: paczkomat MUSI dostać gabaryt i kod automatu,
+  // ⚠️ SEDNO: paczkomat MUSI dostać gabaryt i kod automatu,
   // a NIE wymiary 110×75×1 cm, które nie mieszczą się w żadnej skrytce.
   it('paczkomat daje gabaryt A/B/C i kod automatu, a NIE wymiary', async () => {
     const { serwer, id } = zServerem({

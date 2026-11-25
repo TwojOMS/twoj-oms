@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createInpostClient, LIMIT_ZADANIA_MS, LIMIT_ZAPYTANIA_STATUS_MS } from '../../src/oms/kurierzy/inpost.js';
 
 // ⚠️ ANI JEDNO WYWOLANIE NIE IDZIE DO PRAWDZIWEGO INPOSTU — caly plik rozmawia z atrapa
-// `fetch`. Ksztalty odpowiedzi sa odwzorowane z rozpoznania na zywym koncie
+// `fetch`. Ksztalty odpowiedzi sa odwzorowane z rozpoznania API ShipX
 // (docs/superpowers/notatki/2026-08-01-inpost-shipx-rozpoznanie.md, sekcja „Stany przesylki”),
 // a token jest wymyslony.
 
@@ -88,7 +88,7 @@ describe('createInpostClient.statusPrzesylki — kontrakt wspólny z DPD', () =>
     expect((await c.statusPrzesylki(NUMER)).opis).toBe('Gotowa do odbioru w paczkomacie');
   });
 
-  // Stany wymienione w planie + te widziane w `tracking_details` na zywym koncie.
+  // Stany wymienione w planie + te z `tracking_details`.
   it.each([
     ['confirmed', 'Przesyłka zarejestrowana'],
     ['adopted_at_source_branch', 'Przyjęta w oddziale nadawczym'],

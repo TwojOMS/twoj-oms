@@ -4,8 +4,7 @@ import { zapiszZamowienie, pobierzZamowienie } from '../../../src/oms/db/zamowie
 import { zapiszProduktSklepowy } from '../../../src/oms/db/magazyn.js';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 
-// ŻYWE SZUKANIE W MAGAZYNIE (21.08.2026, prośba właściciela: „wyszukiwanie na żywo
-// w magazynie to super opcja").
+// ŻYWE SZUKANIE W MAGAZYNIE.
 //
 // ⚠️ ZAKRES JEST WĄSKI I CELOWO: htmx obsługuje WYŁĄCZNIE odświeżanie WYNIKÓW. Dodanie
 // pozycji zostaje zwykłym formularzem — szukanie jest odczytem, a dodanie zapisem.

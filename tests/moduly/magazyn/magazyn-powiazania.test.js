@@ -14,15 +14,15 @@ import {
 
 // EKRAN POWIAZAN OFERT ALLEGRO Z KARTAMI PRODUKTOW.
 //
-// PO CO ISTNIEJE: lustro trzyma 447 ofert Allegro i wszystkie maja `karta_id IS NULL`.
+// PO CO ISTNIEJE: lustro trzyma setki ofert Allegro i wszystkie maja `karta_id IS NULL`.
 // Pole `external` jest na Allegro puste we wszystkich ofertach, a nazwy sa sprzedazowe —
 // wiec jedyna droga jest RECZNA, a jedyna pomoca ranking po nazwie.
 //
-// ⚠️⚠️ CZTERY RZECZY, KTORE TEN OPIS PILNUJE, BO ROZSTRZYGNAL JE WLASCICIEL:
+// ⚠️⚠️ CZTERY RZECZY, KTORE TEN OPIS PILNUJE:
 //   (1) NIC nie wiaze sie bez klikniecia — wejscie na strone jest CZYTANIEM;
-//   (2) kart moze byc ZERO (tak jest dzis na produkcji) i ekran ma wtedy powiedziec,
+//   (2) kart moze byc ZERO i ekran ma wtedy powiedziec,
 //       od czego zaczac, a nie pokazac pusta tabele;
-//   (3) lista wszystkich kart stoi na stronie RAZ, a nie w kazdym z 447 wierszy;
+//   (3) lista wszystkich kart stoi na stronie RAZ, a nie w kazdym wierszu;
 //   (4) wiazanie jest ODWRACALNE.
 
 const config = { auth: { user: 'adam', pass: 'x' } };
@@ -222,7 +222,7 @@ describe('GET /magazyn/powiazania — lista ofert i kandydaci', () => {
     // ⚠️ I JEST ZAZNACZONY Z GORY — sama jego obecnosc nie wystarcza. Bez `checked` zaden
     // przycisk wiersza nie jest wybrany, wiec po kliknieciu kandydata nie ma juz do czego
     // wrocic: „rozmyslilem sie" wymagaloby przeladowania strony, a to kasuje wybory
-    // z pozostalych 446 wierszy tego samego hurtu. (Zmierzone mutacja: samo zdjecie
+    // z pozostalych wierszy tego samego hurtu. (Zmierzone mutacja: samo zdjecie
     // `checked` przechodzilo przez cala suite na zielono.)
     expect(wiersz).toMatch(/<input type="radio" name="karta_\d+" value="" checked>/);
   });
@@ -266,7 +266,7 @@ describe('GET /magazyn/powiazania — lista ofert i kandydaci', () => {
     expect(nazwyOfert((await get(serwer(), '/magazyn/powiazania')).body)).toEqual(['LAMPION ozdobny']);
   });
 
-  // ⚠️⚠️ ROZSTRZYGNIECIE WLASCICIELA: NIC NIE WIAZE SIE BEZ KLIKNIECIA. Zadnego automatu,
+  // ⚠️⚠️ NIC NIE WIAZE SIE BEZ KLIKNIECIA. Zadnego automatu,
   // zadnego „powiąż wszystkie pewne" wykonywanego przy wejsciu na strone.
   it('wejscie na strone niczego NIE wiaze', async () => {
     kartaO('Klosz mleczny');
@@ -281,7 +281,7 @@ describe('GET /magazyn/powiazania — lista ofert i kandydaci', () => {
     expect(niepowiazaneOfertyAllegro(db, ['allegro_swietlik', 'allegro_polcien2'])).toHaveLength(1);
   });
 
-  // ⚠️⚠️ ROZSTRZYGNIECIE 3: 447 wierszy razy ~965 kart to megabajty. Lista podpowiedzi
+  // ⚠️⚠️ ROZSTRZYGNIECIE 3: setki wierszy razy tysiac kart to megabajty. Lista podpowiedzi
   // stoi na stronie RAZ i wszystkie wiersze pokazuja na nia atrybutem `list`.
   it('lista wszystkich kart stoi na stronie RAZ, a nie w kazdym wierszu', async () => {
     for (let i = 0; i < 12; i += 1) kartaO(`Karta numer ${i}`);
@@ -311,8 +311,8 @@ describe('GET /magazyn/powiazania — lista ofert i kandydaci', () => {
 });
 
 describe('GET /magazyn/powiazania — gdy nie ma z czym wiazac', () => {
-  // ⚠️⚠️ TO JEST STAN DZISIEJSZY PRODUKCJI, a nie przypadek krancowy: 447 ofert i ZERO
-  // kart, bo zakladanie kart to osobny przycisk. Pusta tabela z 447 wierszami bez ani
+  // ⚠️⚠️ To jest zwykly stan lustra, a nie przypadek krancowy: wiele ofert i ZERO
+  // kart, bo zakladanie kart to osobny przycisk. Pusta tabela z wieloma wierszami bez ani
   // jednego kandydata wygladalaby jak zepsute dopasowanie.
   it('ZERO kart: ekran mowi, od czego zaczac, zamiast pokazac pusta tabele', async () => {
     oferta('KANDELABR ozdobny');
@@ -379,8 +379,8 @@ describe('POST /magazyn/powiazania — zatwierdzenie hurtem', () => {
     // Druga polowa pary: straznik ma MILCZEC przy pustym wyborze, a nie wiazac „czegokolwiek".
     expect(kartaOferty(a)).toBe(kandelabr);
     expect(kartaOferty(b)).toBe(null);
-    // ⚠️ I NIE MELDUJE GO JAKO POMINIETEGO. Brak decyzji nie jest pominieciem: przy 447
-    // wierszach kazde zatwierdzenie zostawia setki pustych, a lista „pominietych" z setkami
+    // ⚠️ I NIE MELDUJE GO JAKO POMINIETEGO. Brak decyzji nie jest pominieciem: przy setkach
+    // wierszy kazde zatwierdzenie zostawia setki pustych, a lista „pominietych" z setkami
     // pozycji przestaje byc czytana — czyli chowa te kilka, ktore naprawde cos znacza.
     expect(panelWyniku(r.body)).not.toContain('LAMPION ozdobny');
     expect(panelWyniku(r.body)).not.toContain('nie rozpoznałem karty');
@@ -509,7 +509,7 @@ describe('POST /magazyn/powiazania — zatwierdzenie hurtem', () => {
     expect(panelWyniku(r.body)).toContain('nie rozpoznałem karty');
   });
 
-  // ⚠️⚠️ FORMULARZ Z 447 WIERSZAMI ZYJE W KARCIE DLUGO. Druga karta, przycisk Wstecz albo
+  // ⚠️⚠️ FORMULARZ Z SETKAMI WIERSZY ZYJE W KARCIE DLUGO. Druga karta, przycisk Wstecz albo
   // powtorzone wyslanie przynosza pare, ktora ktos juz rozstrzygnal INACZEJ.
   it('oferta powiazana w miedzyczasie NIE daje sie nadpisac i wraca jako nieaktualna', async () => {
     const kandelabr = kartaO('Kandelabr srebrny');
@@ -622,7 +622,7 @@ describe('GET /magazyn/powiazania — szukanie i kolejnosc z adresu', () => {
 
   it('nierozpoznana wartosc filtru NIE zaweza listy do pustej', async () => {
     // Druga polowa pary: straznik ma milczec, gdy wartosci z adresu nie rozumie —
-    // pusty ekran wyglada jak „nie ma czego wiazac", a jest ich 447.
+    // pusty ekran wyglada jak „nie ma czego wiazac", a sa ich setki.
     katalog();
     const app = serwer();
     for (const zly of ['kanal=nie-ma-takiego', 'kanal=constructor', 'kanal=pro']) {

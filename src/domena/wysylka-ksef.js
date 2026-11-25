@@ -93,8 +93,7 @@ export function zdanieJuzWyslano(zleconaAt, program, teraz = new Date()) {
  * wyśle dokument z inFaktu; wysyłka nie jest. To ta sama doktryna, którą moduł ma w
  * `lista-faktur.js`: na braku danych nie działamy.
  *
- * ⚠️ POLE JEST JEDNO I NAZWANE: `client_tax_code` — zweryfikowane na żywym API,
- * jedyne pole tego rodzaju w odpowiedzi (obok `client_company_name`, `client_first_name`,
+ * ⚠️ POLE JEST JEDNO I NAZWANE: `client_tax_code` — jedyne pole tego rodzaju w odpowiedzi (obok `client_company_name`, `client_first_name`,
  * `client_last_name`, `client_country` i pozostałych `client_*`).
  */
 export function czyKonsumencka(dok) {

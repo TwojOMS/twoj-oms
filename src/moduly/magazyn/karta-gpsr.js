@@ -131,7 +131,7 @@ export function daneGpsrKarty(db, karta, kontaAllegro, gpsr = null) {
   const konta = kontaAllegro();
   const marka = napis(karta.marka);
   // Droga produktu (katalog, EAN, nowy) zależy od środowiska konta: import, mapa kategorii i pamięć opisów są
-  // per środowisko — jedna droga dla wszystkich kont pokazałaby przy sandboksie producenta z produkcji.
+  // per środowisko — jedna droga dla wszystkich kont pokazałaby przy sandboksie producenta ze środowiska produkcyjnego.
   const drogi = new Map();
   const drogaKonta = (konto) => {
     const srodowisko = konto?.srodowisko === 'sandbox' ? 'sandbox' : 'produkcja';

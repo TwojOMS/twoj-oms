@@ -78,7 +78,7 @@ function dpdKlient({ paczek = 2 } = {}) {
   const fetchImpl = vi.fn();
   for (let i = 0; i < paczek; i += 1) {
     fetchImpl
-      .mockResolvedValueOnce(odp(200, v10.replace(/1000000000001U/g, `104806948802${i}U`)))
+      .mockResolvedValueOnce(odp(200, v10.replace(/1000000000101U/g, `104806948802${i}U`)))
       .mockResolvedValueOnce(odp(200, fixture('v4-ok.xml')))
       .mockResolvedValueOnce(odp(200, fixture('v4-ok-zpl.xml')));
   }
@@ -682,14 +682,14 @@ describe('karta zamówienia — akcja nadania', () => {
   it('karta pokazuje WSZYSTKIE paczki: numer kolejny, numer listu, link do śledzenia', async () => {
     const { serwer, id } = zServerem();
     await serwer.ready();
-    nadanaPaczka(id, 1, '1000000000001U');
-    nadanaPaczka(id, 2, '1048069488099X');
+    nadanaPaczka(id, 1, '1000000000101U');
+    nadanaPaczka(id, 2, '1000000000102X');
     const r = await serwer.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
-    expect(r.body).toContain('1000000000001U');
-    expect(r.body).toContain('1048069488099X');
+    expect(r.body).toContain('1000000000101U');
+    expect(r.body).toContain('1000000000102X');
     expect(r.body).toMatch(/Paczka 1/);
     expect(r.body).toMatch(/Paczka 2/);
-    expect(r.body).toContain('tracktrace.dpd.com.pl/parcelDetails?typ=1&amp;p1=1048069488099X');
+    expect(r.body).toContain('tracktrace.dpd.com.pl/parcelDetails?typ=1&amp;p1=1000000000102X');
   });
 
   it('każda paczka ma WŁASNY link „Pobierz" wskazujący konkretną przesyłkę', async () => {

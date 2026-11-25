@@ -19,7 +19,7 @@ import { adresOdbiorcy } from '../../domena/adres-odbiorcy.js';
 // dimensions 380 x 640 x 80 mm, czyli 38 x 64 x 8 cm = gabaryt A).
 export const SZABLONY_GABARYTU = { A: 'small', B: 'medium', C: 'large' };
 
-// Sygnatury zawartości etykiety — zmierzone na żywym koncie.
+// Sygnatury zawartości etykiety.
 // ZPL jest NATYWNY dla drukarki etykiet Zebra, więc kolejka druku nie wymaga żadnej zmiany.
 const SYGNATURY_ETYKIETY = { pdf: '%PDF', zpl: '^XA' };
 
@@ -37,8 +37,7 @@ export const LIMIT_ZAPYTANIA_STATUS_MS = 5000;
 
 // ⚠️ TWORZENIE PRZESYŁKI JEST PRAWDOPODOBNIE ASYNCHRONICZNE. W innych programach etykieta
 // paczkomatowa przychodzi po „kilkunastu sekundach”, podczas gdy DPD oddaje numer od razu.
-// Nie da sie tego sprawdzic inaczej niz tworzac PRAWDZIWA przesylke (operacja nieodwracalna
-// i platna), wiec kod dziala w OBU wariantach: numer w odpowiedzi POST -> gotowe, brak numeru
+// Kod dziala w OBU wariantach: numer w odpowiedzi POST -> gotowe, brak numeru
 // -> odpytywanie. Okno odpytywania jest TWARDE: po nim oddajemy „przesylka istnieje, numeru
 // jeszcze nie ma", a nie czekamy w nieskonczonosc — zadanie HTTP operatora nie ma prawa wisiec,
 // a przesylki i tak nie zgubimy, bo niesiemy `shipmentId`.
@@ -67,12 +66,12 @@ const uspij = (ms) =>
     setTimeout(koniec, ms);
   });
 
-// Stany przesyłki po polsku. Źródłem jest pomiar na żywym koncie:
+// Stany przesyłki po polsku:
 // `confirmed` → `ready_to_pickup` → `delivered`, plus `returned_to_sender`
-// i dwa stany posrednie widziane w `tracking_details`.
+// i stany posrednie z `tracking_details`.
 //
 // ⚠️ SLOWNIK JEST CELOWO NIEPELNY i to nie jest przeoczenie. Wpisujemy WYLACZNIE stany
-// zmierzone na koncie — wszystko poza nimi wychodzi na karte jako stan nieznany (nizej),
+// znane z odpowiedzi API — wszystko poza nimi wychodzi na karte jako stan nieznany (nizej),
 // razem z surowym kodem. Dopisanie tu stanow „z pamieci" znaczyloby, ze panel tlumaczy
 // na polski cos, czego nigdy nie widzial, i przy pierwszej pomylce mowi operatorowi
 // o paczce nieprawde z pelna pewnoscia siebie.
@@ -80,9 +79,6 @@ export const OPISY_STANOW = {
   confirmed: 'Przesyłka zarejestrowana',
   adopted_at_source_branch: 'Przyjęta w oddziale nadawczym',
   sent_from_source_branch: 'Wysłana z oddziału nadawczego',
-  // Zmierzony na prawdziwych przesyłkach (nosiły „nieznany stan out_for_delivery”
-  // w status_kuriera) — dopisany zgodnie z regułą tego słownika: wyłącznie stany
-  // naprawdę widziane na koncie.
   out_for_delivery: 'W doręczeniu',
   ready_to_pickup: 'Gotowa do odbioru w paczkomacie',
   delivered: 'Odebrana przez klienta',
@@ -747,7 +743,7 @@ export function createInpostClient({
   /**
    * „Sprawdź połączenie” na ekranie Ustawienia → Integracje → Kurier InPost.
    * Jedno `GET /organizations/{id}`: odczyt organizacji, NICZEGO nie nadaje i nie tworzy. To samo żądanie
-   * zmierzono na żywym koncie przy rozpoznaniu taryf (domena/usluga-inpost.js) — odpowiedź niesie pole `services`.
+   * służy do rozpoznania taryf (domena/usluga-inpost.js) — odpowiedź niesie pole `services`.
    * Sukces wymaga tego pola i (gdy jest) zgodnego `id`: strona pośrednika z HTTP 200 ani cudza organizacja nie są
    * „połączenie działa”. Błędy idą przez opisBledu/oczysc — token nie trafia do komunikatu.
    */

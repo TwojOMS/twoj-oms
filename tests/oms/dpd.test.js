@@ -13,7 +13,7 @@ const fixture = (n) => readFileSync(join(__dir, 'fixtures', 'dpd', n), 'utf8');
 const odp = (status, tekst) => ({ status, ok: status >= 200 && status < 300, text: async () => tekst });
 
 const zamowienie = {
-  numer: '1301',
+  numer: '5301',
   kwota_brutto: '212.90',
   kwota_pobrania: null,
   dostawa: {
@@ -72,7 +72,7 @@ describe('createDpdClient.nadaj', () => {
     const { c } = klient(OK());
     const w = await c.nadaj({ zamowienie, paczka });
     // Numer listu KONCZY SIE LITERA — nie jest liczba, wiec /^\d+$/ by go odrzucilo.
-    expect(w.numerListu).toBe('1000000000001U');
+    expect(w.numerListu).toBe('1000000000101U');
     expect(Buffer.isBuffer(w.etykietaPdf)).toBe(true);
     expect(w.etykietaPdf.subarray(0, 4).toString()).toBe('%PDF');
   });
@@ -140,11 +140,11 @@ describe('createDpdClient.nadaj', () => {
     expect(body).not.toContain('00-950');
   });
 
-  // Zamówienie 1275 z briefu: sklep na pro.swietlik.example.test rozbija adres na address_1 (ulica)
+  // Zamówienie z briefu: sklep na pro.swietlik.example.test rozbija adres na address_1 (ulica)
   // i address_2 (numer budynku) — patrz adres-odbiorcy.js. Koperta SOAP MUSI nieść oba
   // razem, bo to jest dokładnie to, co jedzie do kuriera: paczka na "Papierowa" bez numeru
   // 91 nie jest do doręczenia.
-  it('adres odbiorcy z rozbitym address_1/address_2 (zamówienie 1275) niesie ulicę Z numerem', async () => {
+  it('adres odbiorcy z rozbitym address_1/address_2 (z briefu) niesie ulicę Z numerem', async () => {
     const { c, fetchImpl } = klient(OK());
     const zam = { ...zamowienie, dostawa: { ...zamowienie.dostawa, address_1: 'Papierowa', address_2: '24' } };
     await c.nadaj({ zamowienie: zam, paczka });
@@ -153,7 +153,7 @@ describe('createDpdClient.nadaj', () => {
   });
 
   it('podaje pełny adres nadawcy, nie sam fid', async () => {
-    // Sam <fid> zwrocil 6 bledow walidacji na zywym API (fikstura v10-blad-walidacji.xml).
+    // Sam <fid> daje bledy walidacji (fikstura v10-blad-walidacji.xml).
     const { c, fetchImpl } = klient(OK());
     await c.nadaj({ zamowienie, paczka });
     const sender = fetchImpl.mock.calls[0][1].body.match(/<sender>[\s\S]*?<\/sender>/)[0];
@@ -174,10 +174,9 @@ describe('createDpdClient.nadaj', () => {
     expect(fetchImpl.mock.calls[0][1].body).not.toContain('<cod>');
   });
 
-  // ZAMIENNIK PIERWSZEJ PACZKI (reguła produktu po zdarzeniu na zamówieniu
-  // 1385). Klient domówił towar telefonicznie PO wydrukowaniu etykiety, pierwsza etykieta
-  // poszła do kosza i paczka nr 1 nigdy nie pojedzie — wygaśnie u DPD. Referencja zamiennika
-  // MUSI dostać sufiks („1301/2"), bo gołą DPD już zna (DUPLICATED_PARCEL_SEARCH_KEY) — a
+  // ZAMIENNIK PIERWSZEJ PACZKI. Gdy pierwsza etykieta idzie do kosza, paczka nr 1 nigdy nie pojedzie —
+  // wygaśnie u DPD. Referencja zamiennika
+  // MUSI dostać sufiks („5301/2"), bo gołą DPD już zna (DUPLICATED_PARCEL_SEARCH_KEY) — a
   // pobranie MUSI pojechać mimo numeru 2, inaczej kurier nie zainkasuje ani złotówki.
   it('paczka nr 2 z jawną decyzją operatora wysyła COD', async () => {
     const { c, fetchImpl } = klient(OK());
@@ -311,7 +310,7 @@ describe('createDpdClient.nadaj', () => {
               <Status>DUPLICATED_WAYBILL</Status>
               <ParcelId>1433053973</ParcelId>
               <Reference>TEST-OMS-DUPLIKAT</Reference>
-              <Waybill>1000000000001U</Waybill>
+              <Waybill>1000000000101U</Waybill>
             </Parcel></Parcels>
           </Package></Packages>
         </return>
@@ -376,7 +375,7 @@ describe('createDpdClient.nadaj', () => {
     expect(receiver).toContain('<countryCode>PL</countryCode>');
   });
 
-  // Ustalenie + sprawdzone na zywym API: powtorzona referencja zwraca
+  // Powtorzona referencja zwraca
   // Status=DUPLICATED_PARCEL_SEARCH_KEY, pusta <Packages/> i ANI JEDNEGO <Info>.
   // Klient sklejajacy wylacznie <Info> pokazywalby operatorowi pusty komunikat.
   it('powtórzona referencja (brak <Info>) → komunikat niesie sam Status, nie pustkę', async () => {
@@ -404,13 +403,13 @@ describe('createDpdClient.nadaj', () => {
     it('błąd etykiety niesie numer listu przydzielony przez DPD', async () => {
       const { c } = klient([odp(200, fixture('v10-ok.xml')), odp(200, zlaEtykieta())]);
       const blad = await c.nadaj({ zamowienie, paczka }).catch((e) => e);
-      expect(blad.numerListu).toBe('1000000000001U');
+      expect(blad.numerListu).toBe('1000000000101U');
     });
 
     it('e.surowa niesie odpowiedź V10 z <Waybill>, nie samo V4', async () => {
       const { c } = klient([odp(200, fixture('v10-ok.xml')), odp(200, zlaEtykieta())]);
       const blad = await c.nadaj({ zamowienie, paczka }).catch((e) => e);
-      expect(blad.surowa).toContain('<Waybill>1000000000001U</Waybill>');
+      expect(blad.surowa).toContain('<Waybill>1000000000101U</Waybill>');
       expect(blad.surowa).toContain('NOT_FOUND');
       expect(blad.surowa).not.toContain(LOGIN);
     });
@@ -419,8 +418,8 @@ describe('createDpdClient.nadaj', () => {
       const { c, fetchImpl } = klient([odp(200, fixture('v10-ok.xml'))]);
       fetchImpl.mockRejectedValueOnce(new Error('ECONNRESET'));
       const blad = await c.nadaj({ zamowienie, paczka }).catch((e) => e);
-      expect(blad.numerListu).toBe('1000000000001U');
-      expect(blad.surowa).toContain('<Waybill>1000000000001U</Waybill>');
+      expect(blad.numerListu).toBe('1000000000101U');
+      expect(blad.surowa).toContain('<Waybill>1000000000101U</Waybill>');
     });
 
     // Kontrola negatywna: awaria PRZED numerem nie ma prawa udawac, ze numer istnieje —
@@ -507,7 +506,7 @@ describe('createDpdClient.nadaj — etykieta ZPL nie blokuje nadania', () => {
     const { c, fetchImpl } = klient([odp(200, fixture('v10-ok.xml')), odp(200, fixture('v4-ok.xml'))]);
     fetchImpl.mockRejectedValueOnce(new Error('ECONNRESET'));
     const w = await c.nadaj({ zamowienie, paczka });
-    expect(w.numerListu).toBe('1000000000001U');
+    expect(w.numerListu).toBe('1000000000101U');
     expect(Buffer.isBuffer(w.etykietaPdf)).toBe(true);
     expect(w.etykietaZpl).toBeNull();
   });
@@ -516,7 +515,7 @@ describe('createDpdClient.nadaj — etykieta ZPL nie blokuje nadania', () => {
     const zlyZpl = fixture('v4-ok-zpl.xml').replace('<status>OK</status>', '<status>NOT_FOUND</status>');
     const { c } = klient([odp(200, fixture('v10-ok.xml')), odp(200, fixture('v4-ok.xml')), odp(200, zlyZpl)]);
     const w = await c.nadaj({ zamowienie, paczka });
-    expect(w.numerListu).toBe('1000000000001U');
+    expect(w.numerListu).toBe('1000000000101U');
     expect(w.etykietaZpl).toBeNull();
     expect(w.zplBladOpis).toMatch(/NOT_FOUND/);
   });
@@ -525,7 +524,7 @@ describe('createDpdClient.nadaj — etykieta ZPL nie blokuje nadania', () => {
     const bezDanychZpl = fixture('v4-ok-zpl.xml').replace(/<documentData>[\s\S]*?<\/documentData>/, '');
     const { c } = klient([odp(200, fixture('v10-ok.xml')), odp(200, fixture('v4-ok.xml')), odp(200, bezDanychZpl)]);
     const w = await c.nadaj({ zamowienie, paczka });
-    expect(w.numerListu).toBe('1000000000001U');
+    expect(w.numerListu).toBe('1000000000101U');
     expect(w.etykietaZpl).toBeNull();
     expect(w.zplBladOpis).toMatch(/etykiet/i);
   });

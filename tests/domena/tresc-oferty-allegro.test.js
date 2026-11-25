@@ -1,6 +1,6 @@
 // Czysta funkcja: odpowiedź `GET /sale/product-offers/{id}` + opis kategorii z pamięci
 // → pola karty, sekcje opisu, zdjęcia i dane kanału. Fixture: zmyślona lampa „Pracowni Półcień” w pełnym kształcie
-// odpowiedzi, bez danych prawdziwych ofert.
+// odpowiedzi.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {

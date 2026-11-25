@@ -42,7 +42,6 @@ describe('stanDlaEkranu — brakujące uprawnienia', () => {
     expect(stan(baza(jwt(WYMAGANE_UPRAWNIENIA))).brakujaceUprawnienia).toEqual([]);
   });
 
-  // Dokladnie ten zestaw zmierzono na produkcji 28.08.2026 na OBU kanalach.
   it('token sprzed dodania uprawnień zgłasza messaging i disputes', () => {
     const piec = [
       'allegro:api:orders:read',
@@ -83,7 +82,7 @@ describe('stanDlaEkranu — konto Allegro', () => {
     ['naglowek', Buffer.from(JSON.stringify({ user_name, scope: [] })).toString('base64url'), 'podpis'].join('.');
 
   it('oddaje identyfikator konta z tokenu', () => {
-    expect(stan(baza(jwtZKontem('36457435'))).kontoAllegro).toBe('36457435');
+    expect(stan(baza(jwtZKontem('10000017'))).kontoAllegro).toBe('10000017');
   });
 
   it('oddaje null, gdy tokenu nie da sie odczytac — i NIE rzuca', () => {
@@ -91,7 +90,7 @@ describe('stanDlaEkranu — konto Allegro', () => {
   });
 
   it('⚠️ NIE WYPYCHA SAMEGO TOKENU na ekran (niezmiennik 4.10)', () => {
-    const wynik = stan(baza(jwtZKontem('36457435')));
+    const wynik = stan(baza(jwtZKontem('10000017')));
     expect(JSON.stringify(wynik)).not.toContain('naglowek');
     expect(wynik.access_token).toBeUndefined();
     expect(wynik.refresh_token).toBeUndefined();

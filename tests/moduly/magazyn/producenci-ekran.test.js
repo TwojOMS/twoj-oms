@@ -64,7 +64,7 @@ const postForm = (url, body) =>
     payload: body,
   });
 const ile = () => db.prepare('SELECT COUNT(*) AS n FROM producenci').get().n;
-// Producent sprzed adresu w polach: adres jednym tekstem, pola puste (jak po migracji na produkcji).
+// Producent sprzed adresu w polach: adres jednym tekstem, pola puste (jak po migracji).
 const stary = (adres = 'ul. Zmyślona 19, 00-950 Przykładowo') =>
   Number(
     db

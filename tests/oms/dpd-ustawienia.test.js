@@ -78,7 +78,7 @@ const ODP_KOD_OK =
   `<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>` +
   '<ns2:findPostalCodeV1Response xmlns:ns2="http://dpdservices.dpd.com.pl/"><return><status>OK</status></return>' +
   '</ns2:findPostalCodeV1Response></soap:Body></soap:Envelope>';
-// Kształt błędu logowania z produkcji (komentarz przy oczysc() w dpd.js): faultstring niesie login.
+// Kształt błędu logowania DPD (komentarz przy oczysc() w dpd.js): faultstring niesie login.
 const ODP_ZLY_LOGIN =
   `<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>` +
   `<soap:Fault><faultcode>soap:Server</faultcode><faultstring>Login failed for login: ${LOGIN} (masterFid ${FID})</faultstring></soap:Fault>` +

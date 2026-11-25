@@ -271,8 +271,8 @@ describe('POST /koszty/odswiez', () => {
 });
 
 // ⚠️ WIZUALIZACJA KOSZTU. KSeF oddaje wylacznie XML, wiec PDF rysuje panel —
-// a XML pobiera NA ZADANIE, bo archiwum na NAS-ie jest dzis wylaczone (`KSEF_ARCHIWUM`
-// nieustawione na produkcji). Trasa nie ma prawa polegac na `sciezka_pdf` w bazie.
+// a XML pobiera NA ZADANIE, bo archiwum na NAS-ie bywa wylaczone (`KSEF_ARCHIWUM`
+// nieustawione). Trasa nie ma prawa polegac na `sciezka_pdf` w bazie.
 describe('GET /koszty/:ksefNumber/pdf', () => {
   const zWizualizacja = (wizualizacjaKosztu) => {
     const db = openOmsDb(':memory:');

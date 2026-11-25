@@ -104,7 +104,7 @@ describe('cenniki bez konfiguracji są neutralne', () => {
   });
 });
 
-describe('wartości produkcji właściciela dają dzisiejsze napisy', () => {
+describe('wartości cenników z konfiguracji dają dzisiejsze napisy', () => {
   const c = cenniki({ lista: parsujCenniki(CENNIKI_TOMKA), definicje: [] });
 
   it('lista, domyślny i nazwy jak dawne stałe w kodzie', () => {

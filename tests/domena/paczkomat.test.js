@@ -15,8 +15,7 @@ import { podzielDoNadania } from '../../src/domena/masowe.js';
 
 const SWIETLIK = MAPOWANIE_SKLEPOW.swietlik;
 
-// ⚠️ KSZTALTY ODWZOROWANE Z ZYWEGO SKLEPU — nie zmyslone. Kody
-// WRO10B / JAB03M / SLN06M to trzy prawdziwe paczkomaty z produkcji.
+// Kody WRO10B / JAB03M / SLN06M to przykladowe kody paczkomatow.
 const zPaczkomatem = (nad = {}) => ({
   id: 28079,
   number: '28079',
@@ -69,7 +68,7 @@ describe('rozpoznanie po instance_id — instancja 12 swietlik.example.test', ()
   });
 
   // ⚠️ TO SA PIENIADZE. Sklep dzis NIE sprzedaje paczkomatu za pobraniem, a rozpoznanie
-  // ShipX nie potwierdza nawet, czy umowa je obejmuje (44/44 przesylki maja `cod` puste).
+  // ShipX nie potwierdza nawet, czy umowa je obejmuje (zadna przesylka nie ma `cod`).
   // Dopisanie tu pobrania kazaloby kurierowi inkasowac od klienta, ktory juz zaplacil.
   it('instancja 12 NIE niesie pobrania', () => {
     expect(metodaWysylkiZamowienia(zPaczkomatem(), SWIETLIK)).toEqual({

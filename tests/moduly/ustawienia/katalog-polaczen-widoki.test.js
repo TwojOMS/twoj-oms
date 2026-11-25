@@ -125,7 +125,7 @@ it('lista używa czytelnych inicjałów KSeF, GUS i Meta zamiast pomniejszonych 
   }
 });
 
-it('ERLI w Moje połączenia i katalogu ma plik logo (Adam 11.11: „tak, wstaw logo erli”), lekki', async () => {
+it('ERLI w Moje połączenia i katalogu ma plik logo, lekki', async () => {
   const html = await renderFile('src/moduly/ustawienia/widoki/ustawienia-polaczenia-wiersz.ejs', {
     p: { usluga: 'erli', nazwa: 'erli', stan: 'niesprawdzone' },
     idWiersza: 'erli',

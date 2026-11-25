@@ -124,7 +124,7 @@ describe('poller', () => {
     expect(p2.stan().ostatni_blad).toMatch(/sklep padł w połowie/);
   });
 
-  // ⚠️ 8866 zamowien na swietlik.example.test = 178 stron REST-a. Pierwszy przebieg nie zdazyl sie
+  // ⚠️ Tysiace zamowien na swietlik.example.test = setki stron REST-a. Pierwszy przebieg nie zdazyl sie
   // skonczyc miedzy dwoma tykniernami setInterval(2 min), wiec kazde kolejne tykniecie
   // startowalo NASTEPNY przebieg od strony pierwszej — obciazenie sklepu rosnace z minuty
   // na minute i ani jeden zapisany kursor, bo zaden przebieg nie dobiegal konca.
@@ -202,10 +202,10 @@ describe('poller', () => {
       expect(woo.pobierzZamowienia).toHaveBeenCalledWith({ modifiedAfter: null, page: 1 });
     });
 
-    // ⚠️⚠️ NAJWAZNIEJSZY TEST TEJ SEKCJI. 01.08.2026 o 13:30 sklep swietlik.example.test dotknal
-    // MASOWO calego archiwum — zamowienia z 2019, 2020 i 2024 dostaly `date_modified_gmt`
+    // ⚠️⚠️ NAJWAZNIEJSZY TEST TEJ SEKCJI. Sklep swietlik.example.test dotknal
+    // kiedys MASOWO calego archiwum — stare zamowienia dostaly `date_modified_gmt`
     // w tej samej sekundzie. Poller, ktory zawezal tylko PIERWSZE zapytanie, wciagnal wtedy
-    // 500 zamowien sprzed lat, bo byly zmodyfikowane po kursorze. Data zlozenia sie nie
+    // setki zamowien sprzed lat, bo byly zmodyfikowane po kursorze. Data zlozenia sie nie
     // zmienia, wiec podloga idzie po NIEJ i obowiazuje w KAZDYM przebiegu.
     it('zamówienie ZŁOŻONE przed datą startową nie wchodzi, choćby sklep dotknął go dziś', async () => {
       const stare = { ...zam(9, '2026-08-01T13:30:18'), date_created_gmt: '2019-05-24T08:07:07' };
@@ -262,7 +262,7 @@ describe('poller', () => {
   });
 
   // ⚠️⚠️ C-2: JEDNO ZAMOWIENIE O ZLYM KSZTALCIE NIE MA PRAWA ZABIC
-  // KANALU — a do 04.08.2026 zabijalo go NA STALE i PO CICHU.
+  // KANALU — a dawniej zabijalo go NA STALE i PO CICHU.
   //
   // `mapujZamowienieAllegro` rzuca przy nieparsowalnej kwocie zamowienia, przy pobraniu na
   // 0 zl i (od poprawki M-1) przy nieparsowalnej cenie pozycji. Wolane bylo TUTAJ, wewnatrz

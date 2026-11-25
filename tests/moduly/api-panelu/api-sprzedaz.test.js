@@ -349,7 +349,7 @@ describe('GET /api/v1/sprzedaz', () => {
       expect(kanaly).not.toContain('SKLEP');
     });
 
-    // ⚠️ NAZWA JEST TU CALA TRESCIA TESTU. Konsument (C:\Users\uzytkownik\raporty\src\klasyfikacja.mjs)
+    // ⚠️ NAZWA JEST TU CALA TRESCIA TESTU. Konsument (raporty/src/klasyfikacja.mjs)
     // MA JUZ kanaly 'ALLEGRO_SWIETLIK' i 'ALLEGRO_POLCIEN2', liczone Z HISTORII (konta 3 i 27).
     // Oddanie stad ktorejkolwiek z tych nazw daloby raport sumujacy oba zrodla, ktory policzylby
     // te zamowienia DWA RAZY — zawyzona sprzedaz, nie blad, wiec nikt by tego nie zauwazyl.
@@ -397,7 +397,7 @@ describe('GET /api/v1/sprzedaz', () => {
 
     // ── Zadanie 7: zamowienia z panelu ofert indywidualnych ─────────────────────────────
     // ⚠️ NAZWA JEST TU CALA TRESCIA TESTU, nie szczegolem. Konsument (repo raporty,
-    // C:\Users\uzytkownik\raporty\src\klasyfikacja.mjs) ma juz WLASNY kanal 'INDYWIDUALNE',
+    // src/klasyfikacja.mjs) ma juz WLASNY kanal 'INDYWIDUALNE',
     // liczony Z HISTORII (konto 21 oraz originalCode z przedrostkiem '28040|' dla konta Woo).
     // Oddanie stad tej samej nazwy daloby te zamowienia policzone DWA RAZY — zawyzona
     // sprzedaz, nie blad, wiec nikt by tego nie zauwazyl. To ta sama pulapka, przed ktora

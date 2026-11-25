@@ -422,7 +422,7 @@ export function createPomocnikiMagazynu({
   //
   // ⚠️⚠️ NIC NIE WIAZE SIE BEZ KLIKNIECIA. Trasa GET wylacznie
   // CZYTA — zadnego „powiąż wszystkie pewne" jako skutku ubocznego wejscia na strone. Ocena
-  // jest PODPOWIEDZIA, a nie decyzja: sprawdzone na prawdziwych danych — w kubelku 0,50–0,67
+  // jest PODPOWIEDZIA, a nie decyzja: w kubelku 0,50–0,67
   // siedza trafienia poprawne, wiec kazdy prog automatu wiazalby albo za duzo, albo za malo.
 
   const BEZ_KART = {

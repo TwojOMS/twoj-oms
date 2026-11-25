@@ -73,7 +73,7 @@ describe('klient Allegro', () => {
     expect(wywolania[0].url).not.toContain('boughtAt');
   });
 
-  it('bez kursora pyta od PODŁOGI po dacie zakupu — konto ma 775 zamówień, nie czytamy ich w kółko', async () => {
+  it('bez kursora pyta od PODŁOGI po dacie zakupu — konto ma setki zamówień, nie czytamy ich w kółko', async () => {
     let uzytyUrl = null;
     const fetchImpl = async (url) => {
       uzytyUrl = url;
@@ -87,8 +87,8 @@ describe('klient Allegro', () => {
     expect(uzytyUrl).not.toContain('updatedAt.gte');
   });
 
-  // ⚠️ STRONICOWANIE PIERWSZEGO PRZEBIEGU. To jest gałąź, która przy 776 zamówieniach
-  // czyta OSIEM stron — czyli jedyne miejsce w kanale, gdzie okno naprawdę ma czas się
+  // ⚠️ STRONICOWANIE PIERWSZEGO PRZEBIEGU. To jest gałąź, która przy setkach zamówień
+  // czyta wiele stron — czyli jedyne miejsce w kanale, gdzie okno naprawdę ma czas się
   // przesunąć. `lineItems.boughtAt` to data ZŁOŻENIA, czyli klucz NIEZMIENNY: zamówienie
   // wpadające w trakcie przebiegu dopisuje się ZA oknem i nie rusza stron już przeczytanych.
   // Przy domyślnym „najnowsze pierwsze" każde nowe zamówienie przesuwa całą listę o jeden
@@ -215,17 +215,17 @@ describe('klient Allegro', () => {
     const wynik = await k.pobierzZamowienia({ od: null, kursor: null, strona: 1 });
 
     expect(wynik.zamowienia).toEqual(fixtura.checkoutForms);
-    expect(wynik.stron).toBe(Math.ceil(775 / LIMIT_STRONY));
+    expect(wynik.stron).toBe(Math.ceil(800 / LIMIT_STRONY));
   });
 
   it('przesyłki oddają numer i przewoźnika', async () => {
     const fetchImpl = async () => ({
       ok: true,
-      json: async () => ({ shipments: [{ waybill: 'AD0LK57DLG0756H4H', carrierId: 'ALLEGRO' }] }),
+      json: async () => ({ shipments: [{ waybill: 'AD0TESTPACZKA0001', carrierId: 'ALLEGRO' }] }),
     });
     const k = createAllegroClient({ ustawienia, tokeny, fetchImpl });
 
-    expect(await k.pobierzPrzesylki('abc')).toEqual([{ waybill: 'AD0LK57DLG0756H4H', carrierId: 'ALLEGRO' }]);
+    expect(await k.pobierzPrzesylki('abc')).toEqual([{ waybill: 'AD0TESTPACZKA0001', carrierId: 'ALLEGRO' }]);
   });
 
   // Test wyzej nie oglada URL-a ani naglowkow, wiec sciezka przesylek byla w calosci
@@ -243,7 +243,7 @@ describe('klient Allegro', () => {
 
   // ⚠️ ŚWIADOMA ASYMETRIA wobec zamowien. Przy zamowieniach „pusta lista" jest nie do
   // odroznienia od zlej konfiguracji CALEGO kanalu, wiec musi wywalic przebieg. Przy
-  // przesylkach brak listy to stan NORMALNY (56 z 60 zamowien w rozpoznaniu bylo wyslanych,
+  // przesylkach brak listy to stan NORMALNY (w rozpoznaniu wiekszosc zamowien byla wyslana,
   // reszta nie) i kosztuje najwyzej brak linku do sledzenia na jednej karcie.
   it('brak przesyłek to normalny stan, a nie awaria', async () => {
     const { fetchImpl } = szpieg({ shipments: null });
@@ -443,7 +443,7 @@ describe('klient Allegro', () => {
   });
 
   // ⚠️ TU STAL TEST „modul klienta nie zawiera ANI JEDNEJ metody zapisujacej". USUNIETY
-  // 06.08.2026 razem z Zadaniem 3 Planu B: zakaz przestal byc prawdziwy, bo klient
+  // razem z Zadaniem 3 Planu B: zakaz przestal byc prawdziwy, bo klient
   // zaczal pisac (`PUT …/fulfillment`). Nie zniknal bez zastapienia — jego role przejmuje
   // `describe('biała lista metod zapisujących')` w tests/oms/allegro-client-zapis.test.js,
   // ktora wylicza dozwolone metody i pilnuje, ze `POST …/shipments` nie wchodzi TYLNYMI

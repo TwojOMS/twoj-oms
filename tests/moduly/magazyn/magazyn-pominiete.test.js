@@ -6,9 +6,9 @@ import { grupujPominiete } from '../../../src/domena/magazyn-pominiete.js';
 
 // EKRAN „POMINIĘTE".
 //
-// ⚠️⚠️ POWOD GRUPOWANIA: pominietych jest ~473, z czego 447 to OFERTY
-// ALLEGRO, ktore kart nie zakladaja CELOWO — a realnej roboty jest ~26. Lista plaska
-// utopilaby te 26 w tamtych 447 i pierwszym odruchem czlowieka byloby „to blad, napraw".
+// ⚠️⚠️ POWOD GRUPOWANIA: pominietych sa setki, z czego prawie wszystkie to OFERTY
+// ALLEGRO, ktore kart nie zakladaja CELOWO — a realnej roboty jest garstka. Lista plaska
+// utopilaby ja w tamtych setkach i pierwszym odruchem czlowieka byloby „to blad, napraw".
 // Dlatego: grupy, liczby przy grupach, robota NA GORZE, a rzeczy celowe na dole i z wprost
 // napisanym „tak ma byc".
 
@@ -123,7 +123,7 @@ describe('POST /magazyn/utworz-karty', () => {
     expect(r.body).toContain('Motyw bez rozmiaru');
     // ⚠️ LICZBA RAZEM Z NAGLOWKIEM SWOJEJ GRUPY. Wczesniej stalo tu `toContain('3')` —
     // cyfra 3 wystepuje w ukladzie strony 143 razy, wiec ta asercja nie mowila nic.
-    // Bez liczby przy grupie 447 wierszy wyglada na 447 usterek.
+    // Bez liczby przy grupie setek wierszy wyglada na setki usterek.
     expect(r.body).toContain('Do zrobienia — 1 poz.');
     expect(r.body).toContain('Tak ma być — 2 poz.');
   });
@@ -158,7 +158,7 @@ describe('GET /magazyn/pominiete', () => {
     const r = await app.inject({ method: 'GET', url: '/magazyn/pominiete', headers: auth });
 
     expect(r.statusCode).toBe(200);
-    // ⚠️ Zwykle wejscie na ekran NIE MA prawa zalozyc ~980 kart — a to jest ta sama
+    // ⚠️ Zwykle wejscie na ekran NIE MA prawa zalozyc setek kart — a to jest ta sama
     // funkcja co pod przyciskiem.
     expect(ileKart()).toBe(0);
     expect(r.body).toContain('Motyw bez rozmiaru');

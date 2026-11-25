@@ -200,7 +200,7 @@ const DO_WERYFIKACJI = `
 // Ta arytmetyka NIE JEST komentarzem: `najdluzszyPrzebiegMs(limity)` liczy ją z limitów programu
 // i klienta Allegro, a moduly/faktury/modul.ts odmawia startu panelu, gdy wynik nie mieści się
 // między tyknięciami zegara. Podniesienie któregokolwiek limitu bez policzenia skutku ma położyć
-// panel przy starcie, a nie po cichu rozjechać zegar czuwacza na produkcji.
+// panel przy starcie, a nie po cichu rozjechać zegar czuwacza.
 export const LIMIT_WERYFIKACJI = 50;
 
 // ⚠️ Krok „lustro luk KSeF" był tu krótko trzecim krokiem przebiegu i wyprowadził się do

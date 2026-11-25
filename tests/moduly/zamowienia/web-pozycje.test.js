@@ -644,7 +644,7 @@ describe('pozycja ze sklepu za 0 zł nie blokuje zapisu', () => {
 // ODNOSNIK DO PRODUKTU — TEST NA STYKU, bo dokladnie tam peklo.
 //
 // Regula „pozycja z oferty nie dostaje odnosnika" mieszkala w domenie i miala tam swoje
-// testy — a mimo to na produkcji kazda pozycja zamowienia z oferty prowadzila do ukrytego
+// testy — a mimo to kazda pozycja zamowienia z oferty prowadzila do ukrytego
 // produktu-zaslepki. Powod: zmiana w SASIEDNIM module (domain/tabela-pozycji.js) zabrala
 // regule jej jedyna przeslanke, wiec obie strony byly zielone, a styk miedzy nimi nie.
 // Ten test patrzy na GOTOWA STRONE i dlatego lapie to, czego zaden test jednostkowy nie mial

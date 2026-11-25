@@ -51,7 +51,7 @@ beforeEach(async () => {
 });
 
 // Widok szczegolow (zamowienie.ejs) nie mial ani jednego testu HTTP — blad w szablonie
-// (np. zla nazwa pola) wywalilby sie dopiero na produkcji, przy pierwszym kliknieciu.
+// (np. zla nazwa pola) wywalilby sie dopiero przy pierwszym kliknieciu.
 describe('szczegóły zamówienia', () => {
   it('bez uwierzytelnienia oddaje 401', async () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(1401), {});
@@ -211,7 +211,7 @@ describe('szczegóły zamówienia', () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(1405), {});
     db.prepare(
       "INSERT INTO przesylki (zamowienie_id, kurier, status, numer_listu, sync_woo_blad, utworzona_at) VALUES (?, 'dpd', 'nadana', ?, ?, ?)",
-    ).run(id, '1000000000001U', 'notatka: sklep padł', '2026-07-29T13:00:00');
+    ).run(id, '1000000000101U', 'notatka: sklep padł', '2026-07-29T13:00:00');
     const r = await app.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
     expect(r.body).toContain('SKLEP NIEZSYNCHRONIZOWANY');
     expect(r.body).toContain('sklep padł');
@@ -221,10 +221,10 @@ describe('szczegóły zamówienia', () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(1406), {});
     db.prepare(
       "INSERT INTO przesylki (zamowienie_id, kurier, status, numer_listu, blad_opis, utworzona_at) VALUES (?, 'dpd', 'do_wyjasnienia', ?, ?, ?)",
-    ).run(id, '1000000000001U', 'DPD nie wystawiło etykiety: NOT_FOUND', '2026-07-29T13:00:00');
+    ).run(id, '1000000000101U', 'DPD nie wystawiło etykiety: NOT_FOUND', '2026-07-29T13:00:00');
     const r = await app.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
     expect(r.body).toContain('DO WYJAŚNIENIA');
-    expect(r.body).toContain('1000000000001U');
+    expect(r.body).toContain('1000000000101U');
     expect(r.body).not.toContain('Nadaj paczkę');
   });
 
@@ -415,7 +415,7 @@ describe('skrypt netto/brutto — stawka VAT z data-vat, nie wpisana w skrypcie'
 // POST /nadaj i GET /etykieta to jedyne miejsce, z ktorego czlowiek wyzwala
 // nieodwracalne nadanie — i wlasnie tam siedzial C1. Dotad nie mialy ani jednego testu.
 describe('trasy nadania i etykiety', () => {
-  const NUMER_LISTU = '1000000000001U';
+  const NUMER_LISTU = '1000000000101U';
   // Trasa POST wymaga jawnej wagi i wymiarów (patrz PACZKA_DOMYSLNA w nadanie.js),
   // więc każdy test, który ma dojść do prawdziwego wywołania nadaj(), musi je podać.
   // Adres odbiorcy też musi być w formularzu — puste wymagane pole blokuje zatwierdzenie.
@@ -1275,12 +1275,12 @@ describe('zawieszone nadanie — wyjście dla operatora', () => {
       method: 'POST',
       url: `/zamowienia/${id}/przesylki/${pid(id)}/odblokuj`,
       headers: naglowek,
-      payload: { numer_listu: '1000000000001U' },
+      payload: { numer_listu: '1000000000101U' },
     });
     expect(r.statusCode).toBe(302);
     const p = przesylka(id);
     expect(p.status).toBe('do_wyjasnienia');
-    expect(p.numer_listu).toBe('1000000000001U');
+    expect(p.numer_listu).toBe('1000000000101U');
 
     // Karta ma teraz mowic o wyjasnieniu, a przycisku nadania nadal nie ma.
     const karta = await app.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
@@ -1294,7 +1294,7 @@ describe('zawieszone nadanie — wyjście dla operatora', () => {
     const dpd = {
       nadaj: vi
         .fn()
-        .mockResolvedValue({ numerListu: '1000000000001U', etykietaPdf: Buffer.from('%PDF'), surowa: '<xml/>' }),
+        .mockResolvedValue({ numerListu: '1000000000101U', etykietaPdf: Buffer.from('%PDF'), surowa: '<xml/>' }),
     };
     const woo = { dodajNotatke: vi.fn().mockResolvedValue({}), ustawStatus: vi.fn().mockResolvedValue({}) };
     const serwer = buildOmsServer({
@@ -1330,7 +1330,7 @@ describe('zawieszone nadanie — wyjście dla operatora', () => {
     });
     expect(r.statusCode).toBe(302);
     expect(dpd.nadaj).toHaveBeenCalledTimes(1);
-    expect(pobierzZamowienie(db, id).przesylki[0].numer_listu).toBe('1000000000001U');
+    expect(pobierzZamowienie(db, id).przesylki[0].numer_listu).toBe('1000000000101U');
   });
 
   it('odblokowanie działa bez skonfigurowanego DPD — brak konfiguracji nie zamraża zamówienia', async () => {
@@ -1374,7 +1374,7 @@ describe('domknięcie przesyłki „do wyjaśnienia”', () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(1904), {});
     db.prepare(
       'INSERT INTO przesylki (zamowienie_id, kurier, status, numer_listu, blad_opis, utworzona_at)' +
-        " VALUES (?, 'dpd', 'do_wyjasnienia', '1000000000001U', 'DPD nie wystawiło etykiety: NOT_FOUND', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+        " VALUES (?, 'dpd', 'do_wyjasnienia', '1000000000101U', 'DPD nie wystawiło etykiety: NOT_FOUND', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
     ).run(id);
     return id;
   };
@@ -1404,12 +1404,12 @@ describe('domknięcie przesyłki „do wyjaśnienia”', () => {
     });
     expect(r.statusCode).toBe(302);
     expect(przesylka(id).status).toBe('nadana');
-    expect(przesylka(id).numer_listu).toBe('1000000000001U');
+    expect(przesylka(id).numer_listu).toBe('1000000000101U');
 
     const wpis = db.prepare("SELECT * FROM log WHERE zamowienie_id = ? AND akcja = 'przesylka.domkniecie'").get(id);
     expect(wpis.wynik).toMatch(/Ręcznie( \(|:)/);
     expect(wpis.wynik).toContain('adam');
-    expect(wpis.wynik).toContain('1000000000001U');
+    expect(wpis.wynik).toContain('1000000000101U');
 
     // „Wysłane” to własny fakt: sama nadana paczka nie zdejmuje zamówienia
     // z listy roboczej. Tu chodzi o ZDJĘCIE SPRAWY, więc zamówienie jest już oznaczone jako wysłane.
@@ -1491,7 +1491,7 @@ describe('sprawa przesyłki załatwiona ręcznie', () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(2002), {});
     db.prepare(
       'INSERT INTO przesylki (zamowienie_id, kurier, status, numer_listu, blad_opis, utworzona_at)' +
-        " VALUES (?, 'dpd', 'do_wyjasnienia', '1000000000001U', 'DPD nie wystawiło etykiety: NOT_FOUND', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+        " VALUES (?, 'dpd', 'do_wyjasnienia', '1000000000101U', 'DPD nie wystawiło etykiety: NOT_FOUND', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
     ).run(id);
 
     await app.inject({ method: 'POST', url: `/zamowienia/${id}/przesylki/${pid(id)}/domknij`, headers: naglowek });
@@ -1589,11 +1589,11 @@ describe('anulowanie po nadaniu i po fakturze — karta nie milczy', () => {
   it('anulowane z nadaną przesyłką: karta ostrzega, że paczka już istnieje', async () => {
     const id = zAnulowanym(2002);
     db.prepare(
-      "INSERT INTO przesylki (zamowienie_id, kurier, status, numer_listu, etykieta_sciezka, utworzona_at) VALUES (?, 'dpd', 'nadana', '1000000000001U', '/e/1.pdf', '2026-07-29')",
+      "INSERT INTO przesylki (zamowienie_id, kurier, status, numer_listu, etykieta_sciezka, utworzona_at) VALUES (?, 'dpd', 'nadana', '1000000000101U', '/e/1.pdf', '2026-07-29')",
     ).run(id);
     const r = await app.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
     expect(r.body).toMatch(/przesyłka do tego zamówienia JUŻ ISTNIEJE/i);
-    expect(r.body).toContain('1000000000001U');
+    expect(r.body).toContain('1000000000101U');
   });
 
   // Anulowane bez dokumentu ma wyszarzony przycisk; bez alarmu o istniejącej paczce/fakturze.
@@ -1610,7 +1610,7 @@ describe('anulowanie po nadaniu i po fakturze — karta nie milczy', () => {
 // Status przesyłki z usługi zdarzeń DPD, odświeżany przy otwarciu karty.
 // Najważniejsze wymaganie tego bloku: awaria DPD NIE MA PRAWA wywalić ani zawiesić karty.
 describe('status DPD odświeżany przy otwarciu karty', () => {
-  const NUMER_LISTU = '1000000000001U';
+  const NUMER_LISTU = '1000000000101U';
   const GODZINA_MS = 60 * 60 * 1000;
 
   function zPrzesylka(nad = {}) {
@@ -1805,7 +1805,7 @@ describe('status DPD odświeżany przy otwarciu karty', () => {
   });
 
   // EventTime z DPD nie ma strefy ('2026-07-29T20:07:14.918'), wiec Date.parse czytalby
-  // go w strefie hosta (na produkcji TZ=UTC => zdarzenie wyglada na 2 h nowsze). Czas
+  // go w strefie hosta (przy TZ=UTC => zdarzenie wyglada na 2 h nowsze). Czas
   // z DPD nie bierze udzialu w liczeniu progu W OGOLE — ten test to przypieczetowuje:
   // znacznik proby jest swiezy, wiec „przyszly" czas zdarzenia niczego nie zmienia.
   it('czas zdarzenia z DPD (bez strefy) nie ma wpływu na próg odświeżania', async () => {

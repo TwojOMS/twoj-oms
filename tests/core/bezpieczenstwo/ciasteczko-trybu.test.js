@@ -79,7 +79,7 @@ describe('ciasteczko sesji zależne od trybu', () => {
     expect(nazwaCiasteczkaOms(true)).toBe('sesja_oms_proba');
   });
 
-  it('logowanie do piaskownicy na tym samym gospodarzu NIE wylogowuje z produkcji (i odwrotnie)', async () => {
+  it('logowanie do piaskownicy na tym samym gospodarzu NIE wylogowuje z instancji produkcyjnej (i odwrotnie)', async () => {
     const produkcja = await kompozycja(envProdukcja);
     const proba = await kompozycja(envProba);
     const s = sloik();

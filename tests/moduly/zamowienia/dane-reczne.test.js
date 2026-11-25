@@ -61,8 +61,7 @@ beforeEach(() => {
 });
 
 // ---------------------------------------------------------------------------------
-// Migracja. Na produkcji lezy ZYWA baza z prawdziwym zamowieniem i prawdziwa przesylka —
-// dolozenie kolumn nie jest cwiczeniem. Test idzie na PLIK, bo dwa razy ':memory:' to dwie
+// Migracja istniejacej bazy z danymi. Test idzie na PLIK, bo dwa razy ':memory:' to dwie
 // osobne bazy i nie sprawdzaloby to niczego.
 // ---------------------------------------------------------------------------------
 
@@ -70,7 +69,7 @@ describe('migracja kolumn z ręcznymi poprawkami', () => {
   const plikBazy = () => join(mkdtempSync(join(tmpdir(), 'oms-dane-')), 'oms.sqlite');
 
   it('dokłada trzy kolumny do bazy założonej wcześniej, nie ruszając danych', () => {
-    // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+    // Odmowa niezgodnego baseline + prawidłowe reopen.
     potwierdzOdmoweHistorycznegoSchema(
       [
         'ALTER TABLE zamowienia DROP COLUMN dostawa_reczna_json',
@@ -252,12 +251,12 @@ describe('chceFakture — przełącznik ręczny', () => {
 
 // ---------------------------------------------------------------------------------
 // sklejUlice() — sklep na pro.swietlik.example.test rozbija adres na address_1 (ulica) i
-// address_2 (numer budynku). Zamowienie 1275 z briefu: address_1='Papierowa',
+// address_2 (numer budynku). Zamowienie z briefu: address_1='Papierowa',
 // address_2='24' — panel czytal dotad WYLACZNIE address_1 i gubil numer budynku.
 // ---------------------------------------------------------------------------------
 
 describe('sklejUlice', () => {
-  it('skleja ulicę i numer budynku jedną spacją (zamówienie 1275 z briefu)', () => {
+  it('skleja ulicę i numer budynku jedną spacją (zamówienie z briefu)', () => {
     expect(sklejUlice('Papierowa', '24')).toBe('Papierowa 24');
   });
 
@@ -331,7 +330,7 @@ describe('roznice', () => {
 // ---------------------------------------------------------------------------------
 // ⚠️ NAJWAZNIEJSZY TEST CALEGO ZADANIA: poller nadpisuje dane zamowienia co dwie minuty.
 // Poprawka zapisana w polu, ktore synchronizacja przepisuje ze sklepu, dzialalaby
-// w testach jednostkowych i znikala na produkcji.
+// w testach jednostkowych i znikala po pierwszej synchronizacji.
 // ---------------------------------------------------------------------------------
 
 describe('ręczne poprawki a synchronizacja ze sklepem', () => {
@@ -380,7 +379,7 @@ describe('ręczne poprawki a synchronizacja ze sklepem', () => {
     zapiszNadpisaniaWysylki(db, id, { kod: '00-951', miasto: 'Nowa Wieś' });
     zapiszNadpisaniaFaktury(db, id, { nip: '5252445556' }, 0);
 
-    // Drugi przebieg — dokladnie to, co dzieje sie na produkcji co dwie minuty.
+    // Drugi przebieg — dokladnie to, co poller robi co dwie minuty.
     await poller.przebieg();
 
     const z = pobierzZamowienie(db, id);

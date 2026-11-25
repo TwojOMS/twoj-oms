@@ -56,7 +56,7 @@ describe('kolumny faktury dla łańcucha KSeF → Allegro', () => {
   // ruszy. Test MUSI iść na PLIKU: baza `:memory:` znika przy `close()`, więc drugie otwarcie
   // dostałoby świeży schemat i udowodniło coś zupełnie innego.
   it('STARA baza (bez tych kolumn) dostaje je migracją', () => {
-    // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+    // Odmowa niezgodnego baseline + prawidłowe reopen.
     potwierdzOdmoweHistorycznegoSchema(['ALTER TABLE faktury DROP COLUMN ksef_numer'], ['ksef_numer']);
     const plik = nowyPlik();
     const pierwsza = openOmsDb(plik);
@@ -73,7 +73,7 @@ describe('kolumny faktury dla łańcucha KSeF → Allegro', () => {
   // bez migracji czuwacz KSeF wywaliłby się na „no such column", w tle, co godzinę, i widać by
   // to było wyłącznie w logu kontenera.
   it('po migracji zapis numeru KSeF i danych z Allegro naprawdę siada w kolumnach', () => {
-    // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+    // Odmowa niezgodnego baseline + prawidłowe reopen.
     potwierdzOdmoweHistorycznegoSchema(['ALTER TABLE faktury DROP COLUMN allegro_invoice_id'], ['allegro_invoice_id']);
     const plik = nowyPlik();
     zZamowieniem(openOmsDb(plik)).close();
@@ -95,7 +95,7 @@ describe('kolumny faktury dla łańcucha KSeF → Allegro', () => {
   });
 
   it('drugie otwarcie niczego nie kasuje ani nie wywala (idempotentność)', () => {
-    // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+    // Odmowa niezgodnego baseline + prawidłowe reopen.
     potwierdzOdmoweHistorycznegoSchema(['ALTER TABLE faktury DROP COLUMN allegro_wyslana_at'], ['allegro_wyslana_at']);
     const plik = nowyPlik();
     zZamowieniem(openOmsDb(plik)).close();
@@ -129,7 +129,7 @@ describe('kolumny faktury dla łańcucha KSeF → Allegro', () => {
   // EXISTS` jej nie ruszy. Bez migracji czuwacz wywalalby sie na „no such column" co godzine,
   // w tle, a widac by to bylo wylacznie w logu kontenera.
   it('kolumnę ksef_odczyt ma świeża baza i dostaje ją STARA, migracją', () => {
-    // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+    // Odmowa niezgodnego baseline + prawidłowe reopen.
     potwierdzOdmoweHistorycznegoSchema(['ALTER TABLE faktury DROP COLUMN ksef_odczyt'], ['ksef_odczyt']);
     const swieza = openOmsDb(':memory:');
     const kolumna = swieza

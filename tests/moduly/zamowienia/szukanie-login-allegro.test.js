@@ -1,6 +1,6 @@
 // Wyszukiwarka nad listą zamówień znajduje zamówienie po loginie kupującego Allegro.
 //
-// Droga jak na produkcji: surowe zamówienie Allegro → mapowanie (login do bloku `klient`) → zapis → lista
+// Pełna droga: surowe zamówienie Allegro → mapowanie (login do bloku `klient`) → zapis → lista
 // z `?szukaj=` (indeks listy, funkcja SQL `lista_szukaj`, reguła `domena/szukanie.js`). Login jest tym samym
 // napisem, który lista pokazuje w kolumnie Klient — szukamy po tym, co operator widzi.
 import { describe, it, expect, beforeEach } from 'vitest';

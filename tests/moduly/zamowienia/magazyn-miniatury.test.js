@@ -16,7 +16,7 @@
 // Źródłem prawdy jest Store API sklepu (`/wp-json/wc/store/v1/products`, BEZ
 // uwierzytelniania): przy każdym zdjęciu oddaje gotowy `thumbnail`.
 //
-// ⚠️ Żadne wywołanie w tym pliku nie dotyka prawdziwego sklepu: `fetch` i klienci są
+// ⚠️ Żadne wywołanie w tym pliku nie wychodzi do sklepu: `fetch` i klienci są
 // atrapami, a baza siedzi w pamięci albo w katalogu tymczasowym.
 import { potwierdzOdmoweHistorycznegoSchema } from '../../pomoc/sprawdzanie-schematu-bazy.js';
 import { describe, it, expect, vi } from 'vitest';
@@ -43,8 +43,8 @@ const produktStore = (id, obrazy) => ({ id, name: `Produkt ${id}`, images: obraz
 
 describe('miniaturyZeStoreApi — mapa id → adres miniatury', () => {
   it('bierze `thumbnail` PIERWSZEGO zdjęcia produktu', () => {
-    const mapa = miniaturyZeStoreApi([produktStore(7179, [{ src: ORYGINAL, thumbnail: MINIATURA }])]);
-    expect(mapa.get('7179')).toBe(MINIATURA);
+    const mapa = miniaturyZeStoreApi([produktStore(71103, [{ src: ORYGINAL, thumbnail: MINIATURA }])]);
+    expect(mapa.get('71103')).toBe(MINIATURA);
   });
 
   // ⚠️ PARA DO TESTU WYŻEJ: produkt, o którego miniaturze Store API nic nie mówi, NIE MA
@@ -177,14 +177,14 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
       swietlik: sklepAtrapa({
         produkty: [
           {
-            id: 7179,
+            id: 71103,
             type: 'simple',
             name: 'Kandelabr',
             price: '99',
             images: [{ src: ORYGINAL }],
           },
         ],
-        miniatury: new Map([['7179', MINIATURA]]),
+        miniatury: new Map([['71103', MINIATURA]]),
       }),
     };
     await odswiezMagazyn({
@@ -207,9 +207,9 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
     const db = openOmsDb(':memory:');
     const sklepy = {
       swietlik: sklepAtrapa({
-        produkty: [{ id: 7179, type: 'variable', name: 'Kolekcja Las' }],
-        warianty: { 7179: [{ id: 7180, sku: 'W-1', price: '99' }] },
-        miniatury: new Map([['7179', MINIATURA]]),
+        produkty: [{ id: 71103, type: 'variable', name: 'Kolekcja Ogród' }],
+        warianty: { 71103: [{ id: 7180, sku: 'W-1', price: '99' }] },
+        miniatury: new Map([['71103', MINIATURA]]),
       }),
     };
     await odswiezMagazyn({
@@ -221,7 +221,7 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
       teraz: () => TERAZ,
     });
 
-    expect(wiersze(db)[0]).toMatchObject({ produkt_id: '7179', wariant_id: '7180', miniatura: MINIATURA });
+    expect(wiersze(db)[0]).toMatchObject({ produkt_id: '71103', wariant_id: '7180', miniatura: MINIATURA });
   });
 
   // ⚠️⚠️ PARA MILCZENIA — i najważniejsza z nich. Produkt, którego miniatury Store API nie
@@ -232,7 +232,7 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
     const db = openOmsDb(':memory:');
     const sklepy = {
       swietlik: sklepAtrapa({
-        produkty: [{ id: 7179, type: 'simple', name: 'Kandelabr', price: '99', images: [{ src: ORYGINAL }] }],
+        produkty: [{ id: 71103, type: 'simple', name: 'Kandelabr', price: '99', images: [{ src: ORYGINAL }] }],
         miniatury: new Map(),
       }),
     };
@@ -262,7 +262,7 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
     const sklepy = {
       swietlik: {
         pobierzWszystkieProdukty: vi.fn(async () => [
-          { id: 7179, type: 'simple', name: 'Kandelabr', price: '99', images: [{ src: ORYGINAL }] },
+          { id: 71103, type: 'simple', name: 'Kandelabr', price: '99', images: [{ src: ORYGINAL }] },
         ]),
         pobierzWarianty: vi.fn(async () => []),
         pobierzMiniatury: vi.fn(async () => {
@@ -295,8 +295,8 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
     const log = vi.fn();
     const sklepy = {
       swietlik: sklepAtrapa({
-        produkty: [{ id: 7179, type: 'simple', name: 'Kandelabr', price: '99' }],
-        miniatury: new Map([['7179', MINIATURA]]),
+        produkty: [{ id: 71103, type: 'simple', name: 'Kandelabr', price: '99' }],
+        miniatury: new Map([['71103', MINIATURA]]),
       }),
     };
     await odswiezMagazyn({
@@ -329,7 +329,7 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
             name: 'Ozdobny kandelabr',
             sellingMode: { price: { amount: '89.00', currency: 'PLN' } },
             publication: { status: 'ACTIVE' },
-            primaryImage: { url: 'https://9.allegroimg.com/original/03e7d6/772bd11044a79ce6967b62cfa489' },
+            primaryImage: { url: 'https://9.allegroimg.com/original/0a1b2c/f00dfacecafebeef0badc0de0001' },
           },
         ]),
       },
@@ -343,7 +343,7 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
       teraz: () => TERAZ,
     });
 
-    expect(wiersze(db)[0].miniatura).toBe('https://9.allegroimg.com/s150/03e7d6/772bd11044a79ce6967b62cfa489');
+    expect(wiersze(db)[0].miniatura).toBe('https://9.allegroimg.com/s150/0a1b2c/f00dfacecafebeef0badc0de0001');
   });
 
   // ⚠️ PARA: oferta bez zdjęcia zostaje z pustą kolumną, a nie ze sklejonym adresem —
@@ -384,15 +384,15 @@ describe('odswiezMagazyn — miniatura zapisana, nie zgadnięta', () => {
         db,
         sklepy: {
           swietlik: sklepAtrapa({
-            produkty: [{ id: 7179, type: 'simple', name: 'Kandelabr', price: '99' }],
+            produkty: [{ id: 71103, type: 'simple', name: 'Kandelabr', price: '99' }],
             miniatury: mapa,
           }),
         },
         allegro: null,
         teraz: () => TERAZ,
       });
-    await przebieg(new Map([['7179', MINIATURA]]));
-    await przebieg(new Map([['7179', inna]]));
+    await przebieg(new Map([['71103', MINIATURA]]));
+    await przebieg(new Map([['71103', inna]]));
     expect(wiersze(db)[0].miniatura).toBe(inna);
   });
 });
@@ -418,7 +418,7 @@ describe('lustro trzyma adres miniatury we WŁASNEJ kolumnie', () => {
           .run();
         id = zapiszProduktSklepowy(pierwsza, {
           kanal: 'kanal-testowy',
-          produkt_id: '7179',
+          produkt_id: '71103',
           wariant_id: '',
           nazwa: 'Kandelabr produktu',
           sku_sklepu: 'SKU-TEST',
@@ -446,7 +446,7 @@ describe('lustro trzyma adres miniatury we WŁASNEJ kolumnie', () => {
             .get(id),
         ).toEqual({
           kanal: 'kanal-testowy',
-          produkt_id: '7179',
+          produkt_id: '71103',
           wariant_id: '',
           nazwa: 'Kandelabr produktu',
           sku_sklepu: 'SKU-TEST',
@@ -477,7 +477,7 @@ describe('lustro trzyma adres miniatury we WŁASNEJ kolumnie', () => {
     ).run();
     const wiersz = {
       kanal: 'swietlik',
-      produkt_id: '7179',
+      produkt_id: '71103',
       wariant_id: '',
       nazwa: 'Kandelabr',
       odczytane_at: TERAZ,

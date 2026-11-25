@@ -12,8 +12,8 @@ import { createCzuwaczKosztow } from '../../../src/moduly/koszty/services/czuwac
 // nigdy nie wytwarza (`naWiersz` oddaje '100.00') — czyli utrwalaly ksztalt, ktory nie istnieje.
 //
 // Ten test broni KRYTERIUM AKCEPTACYJNEGO calego modulu, zapisanego przy tabeli `koszty`
-// w schema.sql: suma miesiaca ma sie zgadzac CO DO GROSZA z zestawieniem z KSeF (maj 2026 =
-// 2 269,55 zl, czerwiec 2026 = 2 881,04 zl). Dlatego dane wchodza tu w ksztalcie ODPOWIEDZI
+// w schema.sql: suma miesiaca ma sie zgadzac CO DO GROSZA z zestawieniem z KSeF.
+// Dlatego dane wchodza tu w ksztalcie ODPOWIEDZI
 // KSeF (camelCase, kwoty jako liczby JSON-a), przez PRAWDZIWEGO czuwacza, a wychodza jako HTML.
 //
 // Celowo sa w nich trzy przypadki, ktore najlatwiej zepsuc po cichu:
@@ -58,9 +58,9 @@ const MAJ = [
     permanentStorageDate: '2026-05-21T18:40:00.000Z',
     nip: '5250007313',
     nazwa: 'Poczta Polska S.A.',
-    netto: 345.16,
-    vat: 79.39,
-    brutto: 424.55,
+    netto: 372.36,
+    vat: 85.64,
+    brutto: 458,
   }),
 ];
 
@@ -106,9 +106,9 @@ const CZERWIEC = [
     permanentStorageDate: '2026-06-30T20:15:00.000Z',
     nip: '5252674798',
     nazwa: 'Allegro sp. z o.o.',
-    netto: -38.99,
-    vat: -8.97,
-    brutto: -47.96,
+    netto: -23.58,
+    vat: -5.42,
+    brutto: -29,
     rodzaj: 'Kor',
   }),
   // ⚠️ EUR: `vatAmount` z KSeF jest zawsze w PLN, wiec dokument nie ma jednej wspolnej waluty
@@ -173,7 +173,7 @@ async function pobierzIPokaz() {
 }
 
 describe('droga: ksztalt odpowiedzi KSeF → baza → ekran', () => {
-  it('⚠️ suma czerwca zgadza sie CO DO GROSZA (2 881,04 zl), z korekta na minus', async () => {
+  it('⚠️ suma czerwca zgadza sie CO DO GROSZA (2 900,00 zl), z korekta na minus', async () => {
     const { wynik, ekran } = await pobierzIPokaz();
 
     // Piec dokumentow weszlo do lustra, szosty (bez kwoty) do kwarantanny.
@@ -182,25 +182,25 @@ describe('droga: ksztalt odpowiedzi KSeF → baza → ekran', () => {
 
     const r = await ekran('2026-06');
     expect(r.statusCode).toBe(200);
-    // Brutto: 1230,00 + 1599,00 + 100,00 − 47,96 = 2 881,04 (EUR i dokument bez kwoty poza suma).
-    expect(r.body).toContain('2 881,04');
-    // Netto: 1000,00 + 1300,00 + 81,30 − 38,99 = 2 342,31; VAT: 230,00 + 299,00 + 18,70 − 8,97.
-    expect(r.body).toContain('2 342,31');
-    expect(r.body).toContain('538,73');
+    // Brutto: 1230,00 + 1599,00 + 100,00 − 29,00 = 2 900,00 (EUR i dokument bez kwoty poza suma).
+    expect(r.body).toContain('2 900,00');
+    // Netto: 1000,00 + 1300,00 + 81,30 − 23,58 = 2 357,72; VAT: 230,00 + 299,00 + 18,70 − 5,42.
+    expect(r.body).toContain('2 357,72');
+    expect(r.body).toContain('542,28');
     // ⚠️ KOREKTA POMNIEJSZA SUME. Suma bez niej to 2 929,00 — gdyby kwoty korekty weszly
     // modulem (albo wypadly z sumy), na ekranie stalaby wlasnie ta liczba.
     expect(r.body).not.toContain('2 929,00');
     expect(r.body).toContain('KOR/2026/06/3');
   });
 
-  it('⚠️ suma maja zgadza sie CO DO GROSZA (2 269,55 zl)', async () => {
+  it('⚠️ suma maja zgadza sie CO DO GROSZA (2 303,00 zl)', async () => {
     const { ekran } = await pobierzIPokaz();
 
     const r = await ekran('2026-05');
     expect(r.statusCode).toBe(200);
-    expect(r.body).toContain('2 269,55');
-    expect(r.body).toContain('1 845,16');
-    expect(r.body).toContain('424,39');
+    expect(r.body).toContain('2 303,00');
+    expect(r.body).toContain('1 872,36');
+    expect(r.body).toContain('430,64');
   });
 
   it('⚠️ dokument w EUR stoi osobno i NIE wchodzi do sumy PLN', async () => {
@@ -209,8 +209,8 @@ describe('droga: ksztalt odpowiedzi KSeF → baza → ekran', () => {
     const r = await ekran('2026-06');
     expect(r.body).toContain('INV-2026-0610');
     expect(r.body).toContain('EUR');
-    // Gdyby EUR wpadlo do sumy, brutto czerwca wynioslo by 3 781,04.
-    expect(r.body).not.toContain('3 781,04');
+    // Gdyby EUR wpadlo do sumy, brutto czerwca wynioslo by 3 800,00.
+    expect(r.body).not.toContain('3 800,00');
   });
 
   it('⚠️ dokument bez kwoty jest w kwarantannie, widoczny i poza suma', async () => {
@@ -221,7 +221,7 @@ describe('droga: ksztalt odpowiedzi KSeF → baza → ekran', () => {
     expect(r.body).toContain('FV/BEZ-KWOTY/1');
     expect(r.body).toMatch(/nie wchodz\w*\s+do sumy/i);
     // Suma zostaje ta sama — dokument bez kwoty nie ma prawa jej ruszyc w zadna strone.
-    expect(r.body).toContain('2 881,04');
+    expect(r.body).toContain('2 900,00');
   });
 
   // ⚠️ KSZTALT W BAZIE JEST NAPISOWY, i to jest cala arytmetyka pieniedzy w tym module
@@ -238,7 +238,7 @@ describe('droga: ksztalt odpowiedzi KSeF → baza → ekran', () => {
     const korekta = db
       .prepare('SELECT netto, rodzaj FROM koszty WHERE ksef_number = ?')
       .get('5252674798-20260630-FF6666-01');
-    expect(korekta).toEqual({ netto: '-38.99', rodzaj: 'Kor' });
+    expect(korekta).toEqual({ netto: '-23.58', rodzaj: 'Kor' });
   });
 
   // ⚠️ NIP ZNORMALIZOWANY PO DRODZE — kategoria kosztu dobiera sie po NIP-ie, a KSeF potrafi

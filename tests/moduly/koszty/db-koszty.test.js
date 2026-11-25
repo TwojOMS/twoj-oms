@@ -106,7 +106,7 @@ describe('tabela kosztow', () => {
   it('suma miesiaca z bazy jest dokladna co do grosza', () => {
     const db = openOmsDb();
     const kwoty = [
-      '1067.00',
+      '1299.45',
       '245.41',
       '36.90',
       '12.30',
@@ -123,7 +123,7 @@ describe('tabela kosztow', () => {
     ];
     kwoty.forEach((brutto, i) => zapiszKoszt(db, wiersz({ ksefNumber: `K-${i}`, brutto })));
     const suma = kosztyMiesiaca(db, '2026-06').reduce((acc, w) => acc + grosze(w.brutto, 'brutto'), 0);
-    expect(suma).toBe(226955);
+    expect(suma).toBe(250200);
   });
 
   it('miesiac filtruje po dacie WYSTAWIENIA', () => {
@@ -600,8 +600,8 @@ describe('slownik kategorii kosztow', () => {
 });
 
 // ⚠️⚠️ ZMIANA NAZWY KATEGORII NIE DOCIERA PRZEZ `INSERT OR IGNORE`. Wgranie startowe dokłada
-// wyłącznie to, czego w bazie NIE MA — wiersz `1200001140 → 'Hosting'`, który leży na produkcji
-// od pierwszego uruchomienia modułu, przeszedłby obok każdej poprawki napisu w tablicy.
+// wyłącznie to, czego w bazie NIE MA — wiersz `1200001140 → 'Hosting'`, wgrany przy pierwszym uruchomieniu
+// modułu, przeszedłby obok każdej poprawki napisu w tablicy.
 describe('migracja: „Hosting" → „Hosting i domeny"', () => {
   // Baza w stanie SPRZED zmiany: przypisanie ze starą nazwą, bez śladu po migracji.
   const bazaSprzedZmiany = () => {

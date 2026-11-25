@@ -551,7 +551,7 @@ describe('reczne fakty przezywaja PELNY przebieg pollera', () => {
     await wyslij(`/zamowienia/${id}/wysylka/metoda`, { metoda: 'dpd', pobranie: '1', kwota_pobrania: '246.00' });
 
     // Sklep oddaje TO SAMO zamowienie zmienione pozniej — dokladnie to, co poller robi
-    // co dwie minuty na produkcji.
+    // co dwie minuty.
     woo.pobierzZamowienia.mockResolvedValue({ zamowienia: [surowe(1641, '2026-07-30T11:00:00')], stron: 1 });
     await p.przebieg();
 
@@ -624,7 +624,7 @@ describe('POST /zamowienia/:id/przesylki/reczna', () => {
   });
 
   // ⚠️ ZERO rozmowy z kurierem: paczka JUZ ZOSTALA nadana poza panelem, wiec wywolanie
-  // DPD zalozyloby DRUGA, prawdziwa paczke.
+  // DPD zalozyloby DRUGA paczke.
   it('NIE wola DPD ani uslugi nadania', async () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(1652), {});
     const { serwer, nadanie, dpd } = await zAtrapami();

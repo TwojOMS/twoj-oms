@@ -2,13 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { atrybucjaZeSurowych, atrybucjaZWiersza, opisAtrybucji } from '../../src/domena/atrybucja.js';
 
 // Skad przyszlo zamowienie — WooCommerce Order Attribution.
-// Ksztalt pol odwzorowany z PRAWDZIWYCH zamowien produkcyjnych (odczyt 25.08): #28224
-// (kupon wrzesien30, typein/(direct), wejscie na karte produktu, iPhone) i #28029
+// Ksztalt pol: jedno zamowienie (typein/(direct), wejscie na karte produktu, iPhone) i drugie
 // (referral z m.facebook.com).
 
 const meta = (pary) => ({ meta_data: Object.entries(pary).map(([key, value]) => ({ key, value })) });
 
-// Dokladnie zamowienie 28224 z produkcji.
 const SUROWE_28224 = meta({
   _wc_order_attribution_source_type: 'typein',
   _wc_order_attribution_utm_source: '(direct)',
@@ -21,7 +19,7 @@ const SUROWE_28224 = meta({
 });
 
 describe('atrybucjaZeSurowych', () => {
-  it('czyta komplet pól z prawdziwego zamówienia 28224', () => {
+  it('czyta komplet pól z zamówienia', () => {
     expect(atrybucjaZeSurowych(SUROWE_28224)).toEqual({
       typ: 'typein',
       zrodlo: '(direct)',
@@ -66,8 +64,8 @@ describe('atrybucjaZeSurowych', () => {
     expect(a).toMatchObject({ typ: 'utm', zrodlo: 'instagram', kampania: 'wrzesien30' });
   });
 
-  // ⚠️ BRAK ATRYBUCJI TO CO INNEGO NIZ „bezposrednie": 21 zamowien w bazie powstalo PRZED
-  // wlaczeniem tej funkcji w sklepie (na PRO dopiero 31.07). `null` znaczy „nie wiemy
+  // ⚠️ BRAK ATRYBUCJI TO CO INNEGO NIZ „bezposrednie": czesc zamowien w bazie powstala PRZED
+  // wlaczeniem tej funkcji w sklepie (na PRO pozniej niz w glownym). `null` znaczy „nie wiemy
   // i nigdy nie bedziemy wiedziec", a nie „klient wszedl wprost".
   it('brak pól atrybucji → null, a nie pusty obiekt', () => {
     expect(atrybucjaZeSurowych(meta({ _billing_nip: '1234567890' }))).toBeNull();

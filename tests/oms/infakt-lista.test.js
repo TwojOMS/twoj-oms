@@ -2,9 +2,9 @@
 import { describe, it, expect } from 'vitest';
 import { createInfaktClient, STRONA_INFAKTU, SUFIT_STRON, ROWNOLEGLE_STRON } from '../../src/oms/infakt/client.js';
 
-// ⚠️⚠️ NAJWAŻNIEJSZY TEST TEJ GAŁĘZI. inFakt IGNORUJE parametr `limit` — zmierzone 06.08.2026
-// dla limit=10/25/50/100/200: za każdym razem `count: 10` przy `total_count: 64`. Klient, który
-// weźmie pierwszą stronę i uzna ją za komplet, pokaże „cały czerwiec" jako 10 z 64 faktur —
+// ⚠️⚠️ NAJWAŻNIEJSZY TEST TEJ GAŁĘZI. inFakt IGNORUJE parametr `limit` — zmierzone
+// dla limit=10/25/50/100/200: za każdym razem `count: 10` przy większym `total_count`. Klient, który
+// weźmie pierwszą stronę i uzna ją za komplet, pokaże „cały czerwiec" jako 10 faktur z kilkudziesięciu —
 // bez błędu, bez ostrzeżenia, z poprawnie wyglądającą tabelą.
 function fakeInfakt({ total, wolania = [] }) {
   return async (url) => {
@@ -25,10 +25,10 @@ function fakeInfakt({ total, wolania = [] }) {
 describe('listaFaktur', () => {
   it('oddaje KOMPLET dokumentów, nie pierwszą stronę', async () => {
     const wolania = [];
-    const c = createInfaktClient({ apiKey: 'x', fetchImpl: fakeInfakt({ total: 64, wolania }) });
+    const c = createInfaktClient({ apiKey: 'x', fetchImpl: fakeInfakt({ total: 70, wolania }) });
     const wynik = await c.listaFaktur({ od: '2026-06-01', do: '2026-06-30' });
-    expect(wynik).toHaveLength(64);
-    expect(wolania).toHaveLength(7); // 64 dokumenty / 10 na stronę
+    expect(wynik).toHaveLength(70);
+    expect(wolania).toHaveLength(7); // 70 dokumentów / 10 na stronę
   });
 
   it('filtruje po dacie wystawienia albo po dacie sprzedaży', async () => {

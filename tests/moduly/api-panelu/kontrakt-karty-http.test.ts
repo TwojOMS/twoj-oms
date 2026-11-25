@@ -39,7 +39,7 @@ const KA = any(kluczeApi);
 const SS = any(sekretSesji);
 const S = any(sesja);
 
-const SHA_KLIENTA_FROZEN = 'c9e1292afd4aa6667bc62eb9bbc7509685cf623b815c7b1c23804a8ce7ee1240';
+const SHA_KLIENTA_FROZEN = 'bd677348792ad8b737cc929b5eba3683d4ed51823647788fdce7b5c5348efe31';
 const METODY = [
   'createFromCard',
   'getForCard',
@@ -714,7 +714,7 @@ const bearer = (s: Srodowisko) => {
 const sprzedaz = (s: Srodowisko, q: string) =>
   surowe(s.baseUrl, 'GET', `/api/v1/sprzedaz${q}`, { authorization: bearer(s) });
 
-describe('/api/v1/sprzedaz — nowy kontrakt na prawdziwej bazie', () => {
+describe('/api/v1/sprzedaz — nowy kontrakt', () => {
   const reczne = (db: any, numer: string, utworzone: string, okresId: number | null = null) =>
     db
       .prepare(

@@ -3,13 +3,10 @@ import { METODY_WZA, wolnoNadacZOms } from '../../src/domena/allegro-wysylka.js'
 import { kurierzyDoWyboru, metodaNadania, wymagaWyboruKuriera } from '../../src/domena/kurier-nadania.js';
 import { wybierzKuriera } from '../../src/oms/kurierzy/index.js';
 
-// OSIEM USLUG ALLEGRO DOPUSZCZONYCH DO „Wysylam z Allegro" (zgloszenie właściciela 18.09.2026:
-// „nie da sie nadac orlena i DHL z OMS").
+// OSIEM USLUG ALLEGRO DOPUSZCZONYCH DO „Wysylam z Allegro".
 //
-// ⚠️⚠️ WSZYSTKIE IDENTYFIKATORY ZMIERZONE, NIE PRZEPISANE. Zrodlo: `delivery.method.id`
-// z SUROWYCH zamowien produkcyjnych, zestawione z `GET /shipment-management/delivery-services`
-// (18.09.2026, konto `allegro_swietlik`, 305 uslug: 299 `owner: ALLEGRO`, 6 `owner: CLIENT`).
-// Dopasowanie PO NAZWIE jest zawodne i dlatego go nie ma: „Allegro Kurier DPD" daje w katalogu
+// ⚠️⚠️ IDENTYFIKATORY to `delivery.method.id` z zamowien Allegro, zestawione z katalogiem
+// `GET /shipment-management/delivery-services`. Dopasowanie PO NAZWIE jest zawodne i dlatego go nie ma: „Allegro Kurier DPD" daje w katalogu
 // CZTERY trafienia, a uslugi DHL z naszych zamowien nie pasuja do katalogu wcale, bo tam
 // nazywaja sie z sufiksem „(AD)".
 //
@@ -104,7 +101,7 @@ describe('ekran nadania proponuje WzA dla metod punktowych', () => {
     });
   }
 
-  it('paczkomat z Allegro NADAL nadajemy sami — „oprócz paczkomatów" (decyzja właściciela 18.09)', () => {
+  it('paczkomat z Allegro NADAL nadajemy sami — „oprócz paczkomatów"', () => {
     // `allegro_paczkomat` siedzi w NADAJEMY_SAMI i ma tam zostać: Allegro nie sprzedaje
     // na nią etykiety, więc nie ma czego dublować, a my umiemy ją nadać własną umową.
     expect(wymagaWyboruKuriera(zamowienie('allegro_paczkomat'))).toBe(false);

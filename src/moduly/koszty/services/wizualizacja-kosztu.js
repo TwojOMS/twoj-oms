@@ -5,8 +5,8 @@ import { zbudujKosztPdf } from '../pdf/koszt-pdf.js';
 
 // Wizualizacja faktury kosztowej NA ZADANIE — przycisk „PDF" na zakladce KOSZTY.
 //
-// ⚠️⚠️ XML POBIERA SIE Z KSeF TU I TERAZ, A NIE Z ARCHIWUM NA NAS-IE. Archiwum jest dzis
-// na produkcji WYLACZONE (`KSEF_ARCHIWUM` nieustawione — patrz bootstrap.js), wiec droga
+// ⚠️⚠️ XML POBIERA SIE Z KSeF TU I TERAZ, A NIE Z ARCHIWUM NA NAS-IE. Archiwum bywa
+// WYLACZONE (`KSEF_ARCHIWUM` nieustawione — patrz bootstrap.js), wiec droga
 // „pobierz z zakladki" oparta o plik na dysku bylaby martwa dokladnie tam, gdzie ma dzialac.
 // Ta sama zasada, co w calej zakladce: baza jest lustrem, plik na NAS-ie jest DODATKIEM.
 //

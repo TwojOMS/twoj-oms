@@ -54,10 +54,7 @@ const wejdz = async (url) => {
 const tresc = (odp) => odp.body.slice(odp.body.indexOf('<div class="tresc">'));
 
 describe('ekran zarzadczy', () => {
-  // ⚠️ MIESIAC MUSI BYC SPOZA `wgrajDaneStartowe` (db/dane-miesieczne.js): ta migracja wgrywa
-  // 2026-01…2026-06 z zus.csv przy KAZDYM otwarciu bazy, takze ':memory:'. Test pisany na
-  // czerwcu nie sprawdzalby wiec niczego — wiersz tam JEST i zawsze bedzie, wiec sciezka
-  // „brak danych" nigdy by sie nie wykonala. Lipiec jest pierwszym niewgranym.
+  // Lipiec bez wpisu danych miesiecznych — sciezka „brak danych" musi sie wykonac.
   it('BRAK ZUS: raport powstaje, ale mowi o tym wprost i nie pokazuje „zostaje"', async () => {
     const odp = await wejdz('/finanse?od=2026-07-01&do=2026-07-31');
     expect(odp.statusCode).toBe(200);
@@ -83,7 +80,7 @@ describe('ekran zarzadczy', () => {
   // ⚠️⚠️ ZDANIE STALE — stoi ZAWSZE, nie warunkowo. Pelna ksiegowosc prowadzi biuro rachunkowe
   // instancji i jego liczby sa wiazace (bez nazwy biura — ekran widzi kazdy klient).
   it('zdanie „to nie jest wynik ksiegowy" stoi na ekranie ZAWSZE', async () => {
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00' });
     const pelny = await wejdz('/finanse?od=2026-06-01&do=2026-06-30');
     expect(pelny.body).toMatch(/To nie jest wynik księgowy/);
     expect(pelny.body).toContain('Wiążące są liczby Twojego biura rachunkowego');
@@ -95,31 +92,31 @@ describe('ekran zarzadczy', () => {
   // ⚠️⚠️ VAT POZA RACHUNKIEM. Mylenie go z zyskiem jest klasycznym bledem — to pieniadz
   // przechodni, a nie zarobek.
   it('VAT stoi w OSOBNEJ karcie, a nie w rachunku', async () => {
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', vat7: '1617.00' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', vat7: '1500.00' });
     const odp = await wejdz('/finanse?od=2026-06-01&do=2026-06-30');
     expect(tresc(odp)).toContain('pieniądz przechodni, nie zysk');
     // Kwota VAT-u stoi POZA tabela rachunku — miedzy „ZOSTAJE" a nia nie ma juz zadnego
     // wiersza tabeli.
     const t = tresc(odp);
     const rachunekDo = t.indexOf('ZOSTAJE');
-    expect(t.slice(0, rachunekDo)).not.toContain('1 617,00');
-    expect(t).toContain('1 617,00');
+    expect(t.slice(0, rachunekDo)).not.toContain('1 500,00');
+    expect(t).toContain('1 500,00');
   });
 
   // ⚠️⚠️ PROG POKRYCIA 95%: rozbicie policzone z jednej trzeciej wydatkow dalby prog
   // rentownosci, w ktory dalo by sie uwierzyc — a bylby zmysleniem.
   it('POKRYCIE PONIZEJ 95% gasi kategorie i wskazniki, a zdanie mowi ile procent', async () => {
     koszt('K1', '2026-06-05', '500.00');
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', kpirKoszty: '4245.83' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', kpirKoszty: '4000.00' });
     const odp = await wejdz('/finanse?od=2026-06-01&do=2026-06-30');
-    expect(tresc(odp)).toMatch(/pokrywają 11,8% kwoty z KPiR/);
+    expect(tresc(odp)).toMatch(/pokrywają 12,5% kwoty z KPiR/);
     expect(tresc(odp)).not.toContain('Próg rentowności');
     expect(tresc(odp)).not.toContain('Na co poszły pieniądze');
   });
 
   it('POKRYCIE POWYZEJ 95% wpuszcza kategorie, prog i wskazniki', async () => {
-    koszt('K1', '2026-06-05', '2881.04');
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', kpirKoszty: '2881.04' });
+    koszt('K1', '2026-06-05', '2900.00');
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', kpirKoszty: '2900.00' });
     const odp = await wejdz('/finanse?od=2026-06-01&do=2026-06-30');
     expect(tresc(odp)).toContain('Na co poszły pieniądze');
     expect(tresc(odp)).toContain('Prowizje sprzedażowe');
@@ -130,7 +127,7 @@ describe('ekran zarzadczy', () => {
   });
 
   it('podatek jest opisany jako SZACUNEK i pokazuje odleglosc od progu 32%', async () => {
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', zusSpoleczne: '1788.29' });
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', zusSpoleczne: '1500.00' });
     const odp = await wejdz('/finanse?od=2026-06-01&do=2026-06-30');
     expect(tresc(odp)).toContain('SZACUNEK');
     expect(tresc(odp)).toMatch(/do progu 32%/i);
@@ -222,8 +219,8 @@ describe('przebudowany ekran finansow', () => {
   // Kolumna typu (staly/zmienny) zniknela z listy na zyczenie — ale PODZIAL zostaje w tle,
   // bo z niego licza sie prog rentownosci i marza po kosztach zmiennych.
   it('kategorie NIE MAJA kolumny typu, a wskazniki dalej sie licza', async () => {
-    koszt('K1', '2026-06-05', '2881.04');
-    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2821.06', kpirKoszty: '2881.04' });
+    koszt('K1', '2026-06-05', '2900.00');
+    zapiszDaneMiesiaca(db, '2026-06', { zusRazem: '2420.00', kpirKoszty: '2900.00' });
     const t = tresc(await wejdz('/finanse?od=2026-06-01&do=2026-06-30'));
     expect(t).toContain('Na co poszły pieniądze');
     expect(t).not.toMatch(/<span class="znacznik">(zmienny|stały|drobne)<\/span>/);

@@ -1,5 +1,5 @@
 // Krótkie zdanie po drugim zgłoszeniu i plakietka „Zlecono do KSeF” na karcie.
-// Data jak w decyzji właściciela 4.11: `D.M GG:MM` w czasie Warszawy, inny rok → z rokiem (`kiedyRuchu`).
+// Data w formacie `D.M GG:MM` w czasie Warszawy, inny rok → z rokiem (`kiedyRuchu`).
 import { describe, it, expect } from 'vitest';
 import { zdanieJuzWyslano, wysylkaZKarty, coWolnoWyslac, powodJuzZlecona } from '../../src/domena/wysylka-ksef.js';
 

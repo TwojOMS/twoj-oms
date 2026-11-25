@@ -57,8 +57,8 @@ describe('klient Allegro — utworzenie przesyłki (WYDAJE PIENIĄDZE)', () => {
 
   // ⚠️ `commandId` JEST KLUCZEM IDEMPOTENCJI ALLEGRO i MUSI przyjsc z rezerwacji w bazie.
   // Wylosowany w kliencie znaczy, ze ponowienie po zerwanym polaczeniu kupuje DRUGI przewoz
-  // — dokladnie ta usterka, ktora ma panel Allegro (dwie etykiety do zamowienia #1140,
-  // ) i ktorej OMS mial nie miec.
+  // — dokladnie ta usterka, ktora ma panel Allegro (dwie etykiety do jednego zamowienia)
+  // i ktorej OMS mial nie miec.
   it('ODMAWIA bez commandId — nie losuje własnego, nie leci do sieci', async () => {
     const { klient, wolania } = klientZeSzpiegiem();
     await expect(klient.utworzPrzesylke({ input: wejscie() })).rejects.toThrow(/commandId/);

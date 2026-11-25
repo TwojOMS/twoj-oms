@@ -4,10 +4,6 @@ import { datyFaktury, PRZY_ODBIORZE, BEZ_TERMINU, ZAPLACONE, TERMINY_DNI } from 
 // Nazwy pól są z dokumentacji API inFakt v3 („Definicja faktury VAT"):
 // `invoice_date` = „Data wystawienia (RRRR-MM-DD)", `payment_date` = „Termin zapłaty".
 //
-// `sale_date` i `paid_price` NIE są brane z dokumentacji, tylko ZMIERZONE na żywym API
-// 2026-08-04: osiem faktur
-// wystawionych na koncie produkcyjnym, odczytanych z dokumentu i skasowanych.
-//
 // ⚠️ Drugi argument `datyFaktury` to KWOTA W GROSZACH (potrzebna wariantowi „zapłacone"),
 // a „dzisiaj" przesunęło się na trzeci. Testy, które podpowiadają dzień, podają `null`
 // w miejscu kwoty — dla wszystkich wariantów poza „zapłacone" jest ona nieużywana.
@@ -199,7 +195,7 @@ describe('termin płatności — śmieć w polu terminu', () => {
 });
 
 // ⚠️ DATA SPRZEDAŻY to nie ozdobnik, tylko obowiązkowy element faktury (art. 106e ust. 1
-// pkt 6). Zmierzone na żywym API: BRAK `sale_date` w payloadzie daje na dokumencie
+// pkt 6). BRAK `sale_date` w payloadzie daje na dokumencie
 // datę sprzedaży równą dacie wystawienia — czyli każda faktura wystawiona dotąd z panelu dla
 // zamówienia opłaconego wcześniej niosła datę niezgodną z prawem.
 describe('data sprzedaży — sale_date w payloadzie', () => {
@@ -267,7 +263,7 @@ describe('data sprzedaży — sale_date w payloadzie', () => {
   });
 });
 
-// ⚠️ SEDNO WARIANTU „ZAPŁACONE". Zmierzone na żywym API:
+// ⚠️ SEDNO WARIANTU „ZAPŁACONE".
 //   - `POST /v3/async/invoices/{uuid}/paid.json` zmienia tylko WEWNĘTRZNY status faktury —
 //     dokument dla klienta dalej mówi „Zapłacono: 0,00 / Pozostało: 123,00". Odpadł.
 //   - `paid_price` W PAYLOADZIE PRZY TWORZENIU daje `left_to_pay: 0` i na dokumencie

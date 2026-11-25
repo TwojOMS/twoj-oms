@@ -19,8 +19,7 @@ import { wymagajListyKanalow } from './lista-kanalow.js';
  * Pyta o to `czyPominietyCelowo` z `domena/karta-z-produktu.js` — ta sama warstwa, ktora
  * rozstrzyga o zakladaniu karty, nie druga jej kopia.
  *
- * ⚠️ BIAŁA LISTA KANAŁÓW („celowe = nie ze sklepu") JEST ZA WĄSKA. Pomiar na prawdziwej bazie
- * pokazał pozycje ZE SKLEPU, które kartami nie będą nigdy (projekt indywidualny — warianty
+ * ⚠️ BIAŁA LISTA KANAŁÓW („celowe = nie ze sklepu") JEST ZA WĄSKA. Są pozycje ZE SKLEPU, które kartami nie będą nigdy (projekt indywidualny — warianty
  * różniące się samą ceną — i zaślepka panelu ofert). Przy białej liście leżały na górze ekranu
  * jako robota i udawały usterkę, której naprawić się nie da.
  *

@@ -4,11 +4,11 @@ import { wartoPytacAllegroONumery, OKNO_DOPYTANIA_PO_WYSLANIU_DNI } from '../../
 // CZY PYTAC ALLEGRO O NUMERY LISTOW TEGO ZAMOWIENIA.
 //
 // Do tej pory warunek brzmial „dopoki zamowienie NIE MA `wyslane_at`" — czyli dopoki wisi
-// na liscie roboczej. Zmierzone na produkcji tego dnia: **22 zamowienia Allegro oznaczone
-// jako wyslane nie maja w panelu ANI JEDNEJ przesylki**, a numery po stronie Allegro sa.
+// na liscie roboczej. Zamowienie Allegro bywa oznaczone
+// jako wyslane, choc nie ma w panelu ANI JEDNEJ przesylki, a numery po stronie Allegro sa.
 //
-// Wzorcowy przypadek to zamowienie 1207: przesylka powstala w Allegro o 09:11:40, a czlowiek
-// oznaczyl zamowienie jako wyslane o 09:12 — DWADZIESCIA SEKUND pozniej. Okno zamknelo sie,
+// Wzorcowy przypadek: przesylka powstala w Allegro, a czlowiek
+// oznaczyl zamowienie jako wyslane kilkanascie sekund pozniej. Okno zamknelo sie,
 // zanim ktokolwiek otworzyl karte. Ograniczenie bylo udokumentowane, ale WASKO: jako
 // „dosylka nadana po oznaczeniu wysylki nie dojdzie". W praktyce zjadalo tez numer PIERWSZEJ
 // paczki, gdy operator klika szybciej, niz panel zdazy zajrzec.

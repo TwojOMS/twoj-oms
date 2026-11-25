@@ -9,7 +9,7 @@ const SKLEP = 'https://swietlik.example.test';
 const zeSklepu = { sklep: 'swietlik' };
 const zAllegro = { sklep: 'allegro_swietlik' };
 
-const wiersz = (nad = {}) => ({ produktId: 28040, ofertaId: null, sku: 'PRO-1', reczna: false, ...nad });
+const wiersz = (nad = {}) => ({ produktId: 50040, ofertaId: null, sku: 'PRO-1', reczna: false, ...nad });
 const adres = (...a) => odnosnikPozycji(...a)?.adres ?? null;
 
 describe('odnosnikPozycji — sklep (WooCommerce)', () => {
@@ -47,7 +47,7 @@ describe('odnosnikPozycji — sklep (WooCommerce)', () => {
 
   // ⚠️ Zaslepka panelu indywidualnego to wysylka albo realizacja priorytetowa, a nie towar.
   // Odnosnik prowadzilby operatora w slepy zaulek — wszystkie pozycje takiego zamowienia
-  // maja TEN SAM product_id zaslepki (zmierzone na zywym sklepie, zamowienie 28046).
+  // maja TEN SAM product_id zaslepki.
   it('pozycja z zaslepki panelu indywidualnego nie dostaje odnosnika', () => {
     expect(adres(zeSklepu, wiersz({ sku: SKU_PLACEHOLDERA }), { baseUrl: SKLEP })).toBe(null);
   });
@@ -118,7 +118,7 @@ describe('odnosnikPozycji — Allegro', () => {
 
   // ⚠️ Granica w druga strone: identyfikator PRODUKTU nie ma prawa zrobic adresu oferty.
   it('sam produkt_id nie robi odnosnika w kanale Allegro', () => {
-    expect(odnosnikPozycji(zAllegro, wiersz({ produktId: 28040, ofertaId: null }), { baseUrl: SKLEP })).toBe(null);
+    expect(odnosnikPozycji(zAllegro, wiersz({ produktId: 50040, ofertaId: null }), { baseUrl: SKLEP })).toBe(null);
   });
 });
 
@@ -130,7 +130,7 @@ describe('odnosnikPozycji — kanal nieznany', () => {
   it('brak zamowienia nie wywala odnosnika', () => {
     expect(odnosnikPozycji(null, wiersz())).toBe(null);
     expect(odnosnikPozycji(undefined, wiersz(), { baseUrl: SKLEP })?.adres).toBe(
-      'https://swietlik.example.test/?post_type=product&p=28040',
+      'https://swietlik.example.test/?post_type=product&p=50040',
     );
   });
 });

@@ -234,7 +234,7 @@ describe('piaskownica', () => {
     }
   });
 
-  it('próba bez atrapy, zapis z ekranu → odmowa 400 zamiast prawdziwej Fakturowni', async () => {
+  it('próba bez atrapy, zapis z ekranu → odmowa 400 zamiast wywołania Fakturowni', async () => {
     const { db, sprobuj } = zbuduj(createModulFaktury(), PROBA, { fakturownia: true });
     try {
       const { uslugi } = sprobuj();

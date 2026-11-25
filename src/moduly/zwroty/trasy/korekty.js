@@ -96,7 +96,7 @@ export function registerKorektyRoutes(
   // ---------------------------------------------------------------------------------
   // ⚠️⚠️ DWA WYJSCIA ZE ZLECENIA KOREKTY, KTORE PRZEPADLO.
   //
-  // Zmierzone na zywym koncie: inFakt oddaje `201` NAWET NA PUSTE CIALO i odrzuca tresc
+  // inFakt oddaje `201` NAWET NA PUSTE CIALO i odrzuca tresc
   // dopiero w przetwarzaniu w tle. Bez tych tras po progu ekran pisałby „zlecenie zostało
   // odrzucone" — i na tym by się kończyło: przycisku „Wystaw korektę" już nie ma, skasowania
   // zwrotu odmawia `powodOdmowyUsunieciaZwrotu`, a zwrot zostałby NIEROZLICZONY NA ZAWSZE,

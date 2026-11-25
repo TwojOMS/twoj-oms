@@ -65,7 +65,7 @@ export function fabrykiKurierowPiaskownicy({ env, baza = () => null }) {
 // PRZ-108.09: `baza` — funkcja oddająca bazę piaskownicy (otwiera się DOPIERO po złożeniu modułów, bo migracje biorą
 // listę modułów). Atrapy kurierów czytają z niej `utworzona_at` paczki, żeby oddać realistyczny przebieg statusów.
 // PRZ-119.11a: `profilFakturowni` — ścieżka pliku profilu próby Fakturowni (domyślnie w prywatnym katalogu konfiguracji
-// kontenera). Plik jest = prawdziwe konto próbne przez osłonięty transport; brak pliku = atrapa, nawet z tokenem w bazie.
+// kontenera). Plik jest = zewnętrzne konto próbne przez osłonięty transport; brak pliku = atrapa, nawet z tokenem w bazie.
 /** @param {any} env @param {{baza?:()=>import('node:sqlite').DatabaseSync|null, profilFakturowni?:string}} [opcje] */
 export function modulyPiaskownicy(env, { baza = () => null, profilFakturowni = SCIEZKA_PROFILU_FAKTUROWNI } = {}) {
   wymagajTrybuProby(env, 'moduły piaskownicy');

@@ -71,7 +71,7 @@ describe('opcjeKlientaDpd', () => {
 describe('śledzenie WzA a DPD bez kanału DPD Info', () => {
   const surowa = JSON.stringify({
     carrier: 'DPD',
-    carrierTrackingData: { carrierId: 'DPD', carrierWaybill: '1049419215075U' },
+    carrierTrackingData: { carrierId: 'DPD', carrierWaybill: '1000000000103U' },
     packages: [{ waybill: 'AD0WZA1' }],
   });
   const paczka = { kurier: 'allegro_wza', numer_listu: 'AD0WZA1', odpowiedz_surowa: surowa };
@@ -83,7 +83,7 @@ describe('śledzenie WzA a DPD bez kanału DPD Info', () => {
     const dpd = { bezSledzenia: false, statusPrzesylki: () => {} };
     expect(sledzeniePrzesylki(paczka, { dpd, allegro, allegro_wza: { bezSledzenia: true } })).toMatchObject({
       klient: dpd,
-      numer: '1049419215075U',
+      numer: '1000000000103U',
     });
   });
 });

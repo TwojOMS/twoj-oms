@@ -40,7 +40,7 @@ const zbuduj = (fetchImpl) =>
 describe('statusPrzesylki', () => {
   it('oddaje opis i czas zdarzenia z prawdziwej odpowiedzi', async () => {
     const c = zbuduj(vi.fn().mockResolvedValue(odp(200, fixture('info-events-ok.xml'))));
-    expect(await c.statusPrzesylki('1000000000001U')).toMatchObject({
+    expect(await c.statusPrzesylki('1000000000101U')).toMatchObject({
       opis: 'Zarejestrowano dane przesyłki, przesyłka jeszcze nie nadana',
       at: '2026-07-29T20:07:14.918',
     });
@@ -48,7 +48,7 @@ describe('statusPrzesylki', () => {
 
   it('pyta usługę zdarzeń, nie usługi nadań', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(odp(200, fixture('info-events-ok.xml')));
-    await zbuduj(fetchImpl).statusPrzesylki('1000000000001U');
+    await zbuduj(fetchImpl).statusPrzesylki('1000000000101U');
     expect(fetchImpl.mock.calls[0][0]).toBe('https://dpd/info');
     expect(fetchImpl.mock.calls[0][1].body).toContain('getEventsForWaybillV1');
   });
@@ -57,7 +57,7 @@ describe('statusPrzesylki', () => {
   // potwierdzania zdarzen. Uzycie jej moglo by zabrac innemu programowi zdarzenia, ktorych nigdy nie zobaczy.
   it('nigdy nie sięga po kolejkę zdarzeń całego konta', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(odp(200, fixture('info-events-ok.xml')));
-    await zbuduj(fetchImpl).statusPrzesylki('1000000000001U');
+    await zbuduj(fetchImpl).statusPrzesylki('1000000000101U');
     const body = fetchImpl.mock.calls[0][1].body;
     expect(body).not.toContain('getEventsForCustomer');
     expect(body).not.toContain('markEventsAsProcessed');
@@ -66,7 +66,7 @@ describe('statusPrzesylki', () => {
   // authDataV1 usługi zdarzeń ma channel, NIE masterFid — ta sama nazwa, inna zawartość.
   it('autoryzuje się kanałem, nie Master FID-em', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(odp(200, fixture('info-events-ok.xml')));
-    await zbuduj(fetchImpl).statusPrzesylki('1000000000001U');
+    await zbuduj(fetchImpl).statusPrzesylki('1000000000101U');
     const auth = fetchImpl.mock.calls[0][1].body.match(/<authDataV1>[\s\S]*?<\/authDataV1>/)[0];
     expect(auth).toContain(`<channel>${KANAL}</channel>`);
     expect(auth).not.toContain('masterFid');
@@ -80,7 +80,7 @@ describe('statusPrzesylki', () => {
   // i sprawdza wylacznie try/catch.
   it('zapytanie o status niesie własny AbortSignal (twardy limit czasu)', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(odp(200, fixture('info-events-ok.xml')));
-    await zbuduj(fetchImpl).statusPrzesylki('1000000000001U');
+    await zbuduj(fetchImpl).statusPrzesylki('1000000000101U');
     const { signal } = fetchImpl.mock.calls[0][1];
     expect(signal).toBeInstanceOf(AbortSignal);
     expect(signal.aborted).toBe(false);
@@ -101,7 +101,7 @@ describe('statusPrzesylki', () => {
     const szpieg = vi.spyOn(AbortSignal, 'timeout');
     try {
       const fetchImpl = vi.fn().mockResolvedValue(odp(200, fixture('info-events-ok.xml')));
-      await zbuduj(fetchImpl).statusPrzesylki('1000000000001U');
+      await zbuduj(fetchImpl).statusPrzesylki('1000000000101U');
       expect(szpieg).toHaveBeenCalledTimes(1);
       expect(szpieg).toHaveBeenCalledWith(LIMIT_ZAPYTANIA_STATUS_MS);
       expect(szpieg).not.toHaveBeenCalledWith(LIMIT_NADANIA_MS);
@@ -115,7 +115,7 @@ describe('statusPrzesylki', () => {
     const pusto =
       '<S:Envelope><S:Body><ns2:getEventsForWaybillV1Response><return><confirmId>0</confirmId></return></ns2:getEventsForWaybillV1Response></S:Body></S:Envelope>';
     const c = zbuduj(vi.fn().mockResolvedValue(odp(200, pusto)));
-    expect(await c.statusPrzesylki('1000000000001U')).toBeNull();
+    expect(await c.statusPrzesylki('1000000000101U')).toBeNull();
   });
 
   it('przy wielu zdarzeniach oddaje NAJNOWSZE, nie pierwsze z brzegu', async () => {
@@ -126,7 +126,7 @@ describe('statusPrzesylki', () => {
       '<eventsList><description>W doręczeniu</description><eventTime>2026-07-31T06:00:00.000</eventTime></eventsList>' +
       '</return>';
     const c = zbuduj(vi.fn().mockResolvedValue(odp(200, wiele)));
-    expect((await c.statusPrzesylki('1000000000001U')).opis).toBe('Doręczona');
+    expect((await c.statusPrzesylki('1000000000101U')).opis).toBe('Doręczona');
   });
 
   // JAXB po stronie DPD POMIJA pola null calkowicie (puste stringi oddaje jako
@@ -145,7 +145,7 @@ describe('statusPrzesylki', () => {
         '</return>';
       const c = zbuduj(vi.fn().mockResolvedValue(odp(200, xml)));
       // Parowanie po indeksie dawalo tu { opis: 'Zwrot do nadawcy', at: '2026-07-31T10:00…' }.
-      expect(await c.statusPrzesylki('1000000000001U')).toMatchObject({
+      expect(await c.statusPrzesylki('1000000000101U')).toMatchObject({
         opis: 'Doręczona',
         at: '2026-07-31T10:00:00.000',
       });
@@ -161,7 +161,7 @@ describe('statusPrzesylki', () => {
         '<eventsList><eventTime>2026-07-31T10:00:00.000</eventTime></eventsList>' +
         '</return>';
       const c = zbuduj(vi.fn().mockResolvedValue(odp(200, xml)));
-      const wynik = await c.statusPrzesylki('1000000000001U');
+      const wynik = await c.statusPrzesylki('1000000000101U');
       expect(wynik.at).toBe('2026-07-31T10:00:00.000');
       // toBeNull, NIE toBeUndefined — undefined jest wlasnie tym, czego baza nie przyjmie.
       expect(wynik.opis).toBeNull();
@@ -170,7 +170,7 @@ describe('statusPrzesylki', () => {
     it('same zdarzenia bez eventTime → null, jak przy pustej liście', async () => {
       const xml = '<return><eventsList><description>Nadana</description></eventsList></return>';
       const c = zbuduj(vi.fn().mockResolvedValue(odp(200, xml)));
-      expect(await c.statusPrzesylki('1000000000001U')).toBeNull();
+      expect(await c.statusPrzesylki('1000000000101U')).toBeNull();
     });
   });
 
@@ -183,7 +183,7 @@ describe('statusPrzesylki', () => {
       `Auth failed for channel=${KANAL} login=${LOGIN} password=${HASLO} masterFid=${FID}` +
       '</faultstring></soap:Fault>';
     const c = zbuduj(vi.fn().mockResolvedValue(odp(500, fault)));
-    const blad = await c.statusPrzesylki('1000000000001U').catch((e) => e);
+    const blad = await c.statusPrzesylki('1000000000101U').catch((e) => e);
     expect(blad.message).not.toContain(LOGIN);
     expect(blad.message).not.toContain(HASLO);
     expect(blad.message).not.toContain(FID);
@@ -205,7 +205,7 @@ describe('statusPrzesylki', () => {
       },
     });
     const blad = await zbuduj(fetchImpl)
-      .statusPrzesylki('1000000000001U')
+      .statusPrzesylki('1000000000101U')
       .catch((e) => e);
     expect(blad.dlaOperatora).toBe(true);
     expect(blad.message).toContain('DPD nieosiągalne');
@@ -213,10 +213,10 @@ describe('statusPrzesylki', () => {
   });
 });
 
-// ——— ZDARZENIA-NOTYFIKACJE (zmierzone na produkcji 23.08) ————————————————————————————
+// ——— ZDARZENIA-NOTYFIKACJE (notyfikacje DPD) ————————————————————————————
 // DPD dosyla wpisy „Powiadomienie mail"/„Powiadomienie SMS" — czysta notyfikacja, ktora
-// NIE mowi nic o paczce, a bywa NAJNOWSZA w historii. Na 62 nadanych paczkach 24 mialy
-// wlasnie ja jako snapshot i doreczone wygladaly na „w drodze". Wybor najnowszego zdarzenia
+// NIE mowi nic o paczce, a bywa NAJNOWSZA w historii. Paczka z notyfikacja jako snapshotem i
+// doreczona wygladalaby na „w drodze". Wybor najnowszego zdarzenia
 // pomija notyfikacje — chyba ze w historii nie ma NICZEGO innego (wtedy lepsza notyfikacja
 // niz falszywe „brak zdarzen").
 describe('statusPrzesylki — zdarzenia-notyfikacje', () => {

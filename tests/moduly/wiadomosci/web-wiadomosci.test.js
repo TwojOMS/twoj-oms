@@ -300,7 +300,7 @@ describe('usługa wiadomości', () => {
 
 // ⚠️ TEST OKABLOWANIA, a nie usługi: pilnuje DROGI od `buildOmsServer` do karty zamówienia.
 // Usługa może być zbudowana i przetestowana co do joty, a mimo to nie dojść do tras — i wtedy
-// cała suita świeci na zielono, a na produkcji sekcji po prostu NIE MA. Ta klasa cichej awarii
+// cała suita świeci na zielono, a sekcji po prostu NIE MA. Ta klasa cichej awarii
 // zdarzyła się w tym projekcie już przy `fakturaAllegro`, `fakturyWidok` i `wysylkaKsef`.
 describe('okablowanie', () => {
   it('serwer przyjmuje usługę wiadomości i karta pokazuje sekcję', async () => {
@@ -576,7 +576,7 @@ describe('trasy sekcji wiadomości', () => {
 // Cannot read properties of null" — zdanie, z którego nie wynika ani co jest zepsute, ani
 // gdzie to naprawić.
 //
-// ⚠️ UKŁAD Z PRODUKCJI, NIE WYMYŚLONY: panel ma pocztę (więc `wiadomosci` powstaje), ale nie
+// ⚠️ UKŁAD: panel ma pocztę (więc `wiadomosci` powstaje), ale nie
 // ma katalogu proform ani sekcji `INFAKT_*` — i ma w bazie dokumenty sprzed tej zmiany.
 describe('brakująca usługa: powód dla operatora, nigdy TypeError', () => {
   let app, baza, idZ;

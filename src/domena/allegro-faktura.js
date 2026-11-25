@@ -116,8 +116,7 @@ export function wolnoWyslacDoAllegro(z) {
  *
  * ⚠️ CZYTAMY DWA MIEJSCA, bo dokumentacja podaje dwa sprzeczne ksztalty: tutorial mowi
  * `file.securityVerification.status`, a ogloszenie funkcji (allegro-api#4130) — to samo pole
- * na najwyzszym poziomie wpisu. Rozstrzygnie pierwsza prawdziwa faktura; do tego czasu czytanie
- * jednego miejsca znaczyloby 50% szans, ze panel nigdy nie zobaczy odrzucenia pliku — czyli
+ * na najwyzszym poziomie wpisu. Czytanie jednego miejsca znaczyloby 50% szans, ze panel nigdy nie zobaczy odrzucenia pliku — czyli
  * twierdzilby, ze kupujacy ma fakture, ktorej nie ma.
  *
  * `eptVerification` (platnosci odroczone) NIE jest tym samym pojeciem i tu go nie mieszamy —

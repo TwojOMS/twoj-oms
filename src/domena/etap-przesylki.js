@@ -13,7 +13,7 @@
 // dwoch galezi niczego nie zmienia — sprawdzone mutacja (przezyla jako ROWNOWAZNA, nie
 // jako luka; to inna sytuacja niz p24/przelew w metodach platnosci, gdzie wzorzec jeden
 // ZAWIERA drugi i kolejnosc jest trescia).
-// Wzorce DPD zmierzone sondą na żywym API zdarzeń i bazą produkcyjną; wzorce
+// Wzorce DPD pochodzą z opisów zdarzeń API DPD; wzorce
 // InPost to NASZE etykiety z OPISY_STANOW (oms/kurierzy/inpost.js) — jedno źródło słów.
 
 import { dzienWarszawa } from './format-daty.js';
@@ -29,7 +29,7 @@ const ETYKIETY = {
 };
 
 /**
- * KODY MASZYNOWE ALLEGRO → etap. Zmierzone sondą na żywym API
+ * KODY MASZYNOWE ALLEGRO → etap
  * (`GET /order/carriers/ALLEGRO/tracking`).
  *
  * ⚠️ ISTNIEJE, BO OPIS ALLEGRO JEST TLUMACZENIEM. Zasob oddaje `code` (maszynowy) obok

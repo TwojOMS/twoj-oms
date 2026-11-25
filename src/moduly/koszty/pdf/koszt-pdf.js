@@ -67,7 +67,7 @@ const SZARY_LINIA = '#cccccc';
 // tłumaczyło adresatowi coś, co już wiedział.
 //
 // ⚠️⚠️ NIE PRZYWRACAĆ PRZY KOLEJNEJ PRZEBUDOWIE UKŁADU bez nowej, wyraźnej decyzji.
-// To, że kartka upodabnia się do prawdziwej faktury (tytuł „e-Faktura", nabywca, adnotacje,
+// To, że kartka upodabnia się do faktury (tytuł „e-Faktura", nabywca, adnotacje,
 // rozbicie VAT), NIE JEST powodem, żeby to zdanie samemu przywrócić „dla bezpieczeństwa" —
 // decyzję podjęto, znając ten układ. Miejsca, w których zdanie kiedyś stało, są oznaczone
 // niżej (`stopka`, sekcja „Tytuł i metryczka").

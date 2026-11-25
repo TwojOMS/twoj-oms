@@ -3,7 +3,7 @@ import { ostrzezenia } from '../../src/domena/ostrzezenia-raportu.js';
 
 // Kazdy kanal historyczny (w tym GDD, tag 9 — patrz kanaly-raportowe.js) potrzebuje wlasnej
 // granicy: sprzedazWOkresie/granicaDla PRZERYWA na kanale bez wpisu w granice_historii, wiec
-// w prawdziwych danych (import 2309 zamowien juz przeszedl) granica dla GDD musi istniec.
+// po imporcie historii granica dla GDD musi istniec.
 const granice = [
   { kanal: 'SWIETLIK_PL', do_dnia: '2026-07-02', zrodlo: 'pomiar', uwaga: null },
   { kanal: 'GDD', do_dnia: '2026-07-02', zrodlo: 'pomiar', uwaga: null },
@@ -39,7 +39,7 @@ describe('pas ostrzezen', () => {
   it('liczy zamowienia BEZ POTWIERDZONEJ PLATNOSCI', () => {
     // bruttoGrosze:12300 / nettoGrosze:10000 to spojna para (12300 / 1.23 = 10000 dokladnie) —
     // ostrzezenie liczy NETTO z wiersza, wiec oba pola musza sie zgadzac, inaczej test sprawdza
-    // przypadek, ktory nie moze wystapic w prawdziwych danych.
+    // przypadek, ktory nie moze wystapic w poprawnych danych.
     const o = ostrzezenia([w({ oplacone: false, bruttoGrosze: 12300, nettoGrosze: 10000 })], {
       od: '2026-06-01',
       do: '2026-06-30',

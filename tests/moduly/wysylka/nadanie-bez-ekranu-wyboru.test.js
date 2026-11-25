@@ -140,10 +140,7 @@ describe('furtka na dosyłkę naszą umową zostaje', () => {
 });
 
 describe('ekran wyboru mówi prawdę o tym, czyją umową jedzie paczka', () => {
-  // ⚠️ To jest PIERWOTNE zgłoszenie właściciela (19.09): przeczytał na tym ekranie, że panel
-  // kupuje etykietę „tylko wtedy, gdy świadomie każesz mu użyć naszej umowy" — czyli tekst
-  // ODRADZAŁ właściwą drogę, mimo że przycisk „Wysyłam z Allegro" stał tuż pod nim.
-  // Żaden test nie pilnował treści tego akapitu, więc zdanie przeżyło zmianę z 18.09.
+  // Tekst o umowie nie może odradzać właściwej drogi: przycisk „Wysyłam z Allegro" stoi tuż pod nim.
   it('przy usłudze kupowanej u Allegro nie odradza już właściwej drogi', async () => {
     const { serwer, id } = zServerem();
     const r = await get(serwer, `/zamowienia/${id}/nadaj?wybor=1`);

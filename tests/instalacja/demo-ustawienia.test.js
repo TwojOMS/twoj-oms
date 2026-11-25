@@ -230,7 +230,7 @@ describe('Ustawienia w demo — gość ogląda wszystko', () => {
     expect(lista).not.toContain('class="ostrzezenia"');
   });
 
-  it('administrator demo widzi prawdziwe dane i może zapisywać — podgląd dotyczy tylko gościa', async () => {
+  it('administrator demo widzi dane bez podglądu i może zapisywać — podgląd dotyczy tylko gościa', async () => {
     const { html } = await get('/ustawienia/konta', admin);
     expect(html).toContain(ADMIN.login);
     expect(html).not.toContain(PODGLAD);

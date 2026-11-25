@@ -33,7 +33,7 @@ export function czyPozycjaPlaceholdera(sku) {
   return typeof sku === 'string' && sku.trim().startsWith(SKU_PLACEHOLDERA);
 }
 
-// Wartosc meta bywa raz liczba, raz napisem ('28311' i 28311 to ta sama oferta). Zero
+// Wartosc meta bywa raz liczba, raz napisem ('12345' i 12345 to ta sama oferta). Zero
 // i pustka znacza BRAK oferty, a nie oferte o numerze zero — inaczej kazde zamowienie
 // z pustym polem wpadaloby do kanalu indywidualnego.
 function maIdentyfikatorOferty(linia) {

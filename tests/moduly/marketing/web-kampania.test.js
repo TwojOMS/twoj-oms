@@ -91,7 +91,7 @@ describe('trasa /kampania', () => {
   });
 
   it('liczy zamówienie z kodem do kafli i pokazuje je w tabeli z linkiem do karty', async () => {
-    const id = zapiszZamowienie(db, 'sklep-test', zmapowane(28224), {});
+    const id = zapiszZamowienie(db, 'sklep-test', zmapowane(50224), {});
     const r = await pobierz('/kampania?dzien=2026-08-25');
     expect(r.body).toContain('150.72 zł');
     expect(r.body).toContain('-58.17 zł');
@@ -99,15 +99,15 @@ describe('trasa /kampania', () => {
   });
 
   it('anulowane zamówienie stoi w tabeli ze statusem, ale kafel użyć go nie liczy', async () => {
-    zapiszZamowienie(db, 'sklep-test', zmapowane(28224), {});
-    zapiszZamowienie(db, 'sklep-test', zmapowane(28225, { anulowane: 1 }), {});
+    zapiszZamowienie(db, 'sklep-test', zmapowane(50224), {});
+    zapiszZamowienie(db, 'sklep-test', zmapowane(50225, { anulowane: 1 }), {});
     const r = await pobierz('/kampania?dzien=2026-08-25');
     expect(r.body).toContain('+ 1 anulowanych');
-    expect(r.body).toContain('28225');
+    expect(r.body).toContain('50225');
   });
 
   it('użycie kodu w innym sklepie ląduje w „poza zasięgiem", nie w kaflach', async () => {
-    zapiszZamowienie(db, 'pro', zmapowane(1290), {});
+    zapiszZamowienie(db, 'pro', zmapowane(5290), {});
     const r = await pobierz('/kampania?dzien=2026-08-25');
     expect(r.body).toContain('Poza zasięgiem kampanii: 1');
   });
@@ -122,7 +122,7 @@ describe('trasa /kampania', () => {
     zapiszZamowienie(
       db,
       'pro',
-      zmapowane(1275, {
+      zmapowane(5275, {
         kupony: [{ kod: 'free50', rabat: '14.95' }],
         kwota_brutto: '14.95',
       }),
@@ -158,13 +158,13 @@ describe('bieżący ekran Reklamy', () => {
       polaczenieId: p.id,
       pobranoAt: '2026-09-23T09:00:00Z',
       wiersze: [
-        { dzien: '2026-09-22', kampaniaId: 'produktowa', transactionId: '1451', przychod: '97.40', waluta: 'PLN' },
+        { dzien: '2026-09-22', kampaniaId: 'produktowa', transactionId: '5451', przychod: '97.40', waluta: 'PLN' },
       ],
     });
     const order = db
       .prepare(
         `INSERT INTO zamowienia (sklep,zrodlo_id,numer,kwota_brutto,koszt_dostawy_brutto,
-      utworzone_at) VALUES ('pro',1451,'1451','144.80','25.00','2026-09-22T12:00:00Z') RETURNING id`,
+      utworzone_at) VALUES ('pro',5451,'5451','144.80','25.00','2026-09-22T12:00:00Z') RETURNING id`,
       )
       .get();
     db.prepare(
@@ -189,13 +189,13 @@ describe('bieżący ekran Reklamy', () => {
       polaczenieId: p.id,
       pobranoAt: '2026-09-23T09:00:00Z',
       wiersze: [
-        { dzien: '2026-09-22', kampaniaId: 'produktowa', transactionId: '1451', przychod: '97.40', waluta: 'PLN' },
+        { dzien: '2026-09-22', kampaniaId: 'produktowa', transactionId: '5451', przychod: '97.40', waluta: 'PLN' },
       ],
     });
     const order = db
       .prepare(
         `INSERT INTO zamowienia (sklep,zrodlo_id,numer,kwota_brutto,utworzone_at)
-      VALUES ('pro',1451,'1451','144.80','2026-09-22T12:00:00Z') RETURNING id`,
+      VALUES ('pro',5451,'5451','144.80','2026-09-22T12:00:00Z') RETURNING id`,
       )
       .get();
     db.prepare(
@@ -430,7 +430,7 @@ describe('sekcja Reklama (Meta)', () => {
   });
 
   it('z danymi pokazuje wydatek, koszt użycia kodu, CPC z punktem odniesienia i ROAS', async () => {
-    zapiszZamowienie(db, 'sklep-test', zmapowane(28224), {});
+    zapiszZamowienie(db, 'sklep-test', zmapowane(50224), {});
     wstawMete(metaWiersz());
     const body = await zKonfiguracja({ meta: { token: 'x', konta: ['act_1'] } });
 
@@ -498,7 +498,7 @@ describe('lejek reklamy: od wyświetlenia do zamówienia', () => {
   // ⚠️ ASERCJA PO PELNYM ATRYBUCIE `class="..."`, nie po golej nazwie klasy — gola trafia
   // w arkusz stylow szkieletu, ktory niesie kazda z tych klas (pulapka nr 1, rozdz. 10).
   it('tory Mety pojawiają się dopiero przy danych z Mety; tor zamówień jest zawsze', async () => {
-    zapiszZamowienie(db, 'sklep-test', zmapowane(28224), {});
+    zapiszZamowienie(db, 'sklep-test', zmapowane(50224), {});
     const bezMety = await zKonfiguracja({});
     expect(bezMety).toContain('Od wyświetlenia do zamówienia');
     expect(bezMety).toContain('class="dzien-tor dzien-tor--zamowienia"');
@@ -513,7 +513,7 @@ describe('lejek reklamy: od wyświetlenia do zamówienia', () => {
   });
 
   it('opis dnia niesie pełny lejek: zamówienia, wyświetlenia i kliknięcia w link', async () => {
-    zapiszZamowienie(db, 'sklep-test', zmapowane(28224), {});
+    zapiszZamowienie(db, 'sklep-test', zmapowane(50224), {});
     wstawMete(metaWiersz({ dzien: '2026-08-25' }));
     const body = await zKonfiguracja({ meta: { token: 'x', konta: ['act_1'] } });
     expect(body).toContain('title="2026-08-25 (wt) · 1 zamówienie kampanijne · 1600 wyświetleń · 20 kliknięć w link"');
@@ -525,7 +525,7 @@ describe('lejek reklamy: od wyświetlenia do zamówienia', () => {
     zapiszZamowienie(
       db,
       'sklep-test',
-      zmapowane(28226, {
+      zmapowane(50226, {
         kupony: [],
         kwota_brutto: '64.79',
         atrybucja: { typ: 'utm', zrodlo: 'facebook', medium: 'cpc', kampania: 'promo-test' },
@@ -604,7 +604,7 @@ describe('sekcja Zamówienia z reklam', () => {
     const id = zapiszZamowienie(
       db,
       'sklep-test',
-      zmapowane(28226, {
+      zmapowane(50226, {
         kupony: [],
         kwota_brutto: '64.79',
         atrybucja: { typ: 'utm', zrodlo: 'facebook', medium: 'cpc', kampania: 'promo-test', urzadzenie: 'Mobile' },
@@ -631,7 +631,7 @@ describe('sekcja Zamówienia z reklam', () => {
     zapiszZamowienie(
       db,
       'sklep-test',
-      zmapowane(28224, {
+      zmapowane(50224, {
         atrybucja: { typ: 'utm', zrodlo: 'facebook', medium: 'cpc', kampania: 'promo-test' },
       }),
       {},
@@ -711,7 +711,7 @@ describe('układ strony kampanii', () => {
 
 describe('wykres Pieniądze dzień po dniu', () => {
   it('rysuje przychód z kodu nad osią i wydatek pod nią, z etykietami maksimów', async () => {
-    zapiszZamowienie(db, 'sklep-test', zmapowane(28224), {}); // 150.72 z kodem, 25.08
+    zapiszZamowienie(db, 'sklep-test', zmapowane(50224), {}); // 150.72 z kodem, 25.08
     wstawMete(metaWiersz()); // 50.00 wydatku, 24.08
     const r = await pobierz('/kampania?dzien=2026-08-25');
 
@@ -729,7 +729,7 @@ describe('wykres Pieniądze dzień po dniu', () => {
     zapiszZamowienie(
       db,
       'sklep-test',
-      zmapowane(28226, {
+      zmapowane(50226, {
         kupony: [],
         kwota_brutto: '64.79',
         atrybucja: { typ: 'utm', zrodlo: 'facebook', medium: 'cpc', kampania: 'promo-test' },
@@ -748,7 +748,7 @@ describe('wykres Pieniądze dzień po dniu', () => {
 
   // ETAPY: prowadnice fal z kampanie.fale_json.
   it('rysuje prowadnice etapów z kampanii i strefę „przed reklamami"', async () => {
-    zapiszZamowienie(db, 'sklep-test', zmapowane(28224), {});
+    zapiszZamowienie(db, 'sklep-test', zmapowane(50224), {});
     const r = await pobierz('/kampania?dzien=2026-08-25');
     expect(r.body).toContain('fala 2</span>');
     expect(r.body).toContain('fala 3</span>');
@@ -759,7 +759,7 @@ describe('wykres Pieniądze dzień po dniu', () => {
 
   it('bez skonfigurowanych etapów wraca wyliczany „start reklam" z pierwszego dnia z wydatkiem', async () => {
     db.prepare("UPDATE kampanie SET fale_json = NULL WHERE kod = 'promo-test'").run();
-    zapiszZamowienie(db, 'sklep-test', zmapowane(28224), {});
+    zapiszZamowienie(db, 'sklep-test', zmapowane(50224), {});
     wstawMete(metaWiersz());
     const r = await pobierz('/kampania?dzien=2026-08-25');
     expect(r.body).toContain('start reklam');

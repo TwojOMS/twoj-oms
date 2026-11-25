@@ -2,8 +2,7 @@ import { bladOperatora } from './bledy.js';
 
 // InPost przyjmuje odbiorce WYLACZNIE jako DZIEWIEC CYFR — bez '+', bez zer wiodacych
 // kraju, bez odstepow. WooCommerce oddaje numery w roznych ksztaltach (+48600100200,
-// 48600100200, 0048600100200, z odstepami i myslnikami) — porownanie zamowienia ze sklepu
-// z odpowiadajaca mu przesylka InPostu potwierdzilo na zywym API, ze prefiks trzeba
+// 48600100200, 0048600100200, z odstepami i myslnikami) — prefiks trzeba
 // zdejmowac samemu.
 //
 // To ta sama rodzina bledu co kod pocztowy w DPD ('00-001' -> NONEXISTING_POSTAL_CODE,

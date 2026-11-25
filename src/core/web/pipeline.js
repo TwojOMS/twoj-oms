@@ -218,7 +218,7 @@ export function registerWeb(app, { db, config, odczytDzwonka = undefined }) {
       htmx: false,
       // Gorny pasek rysuje sie WSZEDZIE poza ekranem logowania. Wartosc domyslna stoi
       // tutaj, a nie w kazdej trasie osobno - inaczej pierwszy widok dopisany pozniej
-      // wywalilby caly szablon na brak zmiennej, i to dopiero na produkcji.
+      // wywalilby caly szablon na brak zmiennej.
       bezPaska: false,
       proba: false,
       demo: null,

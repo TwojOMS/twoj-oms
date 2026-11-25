@@ -360,7 +360,7 @@ export function zapiszCennikiHurtu(db, wpis, { at = teraz(), kto = null } = {}) 
  * Oddaje liczbe faktycznie zmienionych wierszy.
  *
  * ⚠️⚠️ TRANSAKCJA JEST OBOWIAZKOWA. Czesciowo zapisany zestaw jest GORSZY niz odmowa: blad
- * na trzechsetnej karcie z 645 zostawilby polowe katalogu z nowym wymiarem i polowe ze starym,
+ * na trzechsetnej karcie z kilkuset zostawilby polowe katalogu z nowym wymiarem i polowe ze starym,
  * a ekran nie mialby jak powiedziec, gdzie przebiega granica. Drugie klikniecie „naprawilo by"
  * reszte, wiec rejestr powstalby z dwoch przebiegow i nikt by juz nie wiedzial, ktora karta
  * skad ma wymiar — a z tego wymiaru liczy sie paczka, gabaryt i wymiar w sklepie. To ta sama zasada, co przy
@@ -373,7 +373,7 @@ export function zapiszCennikiHurtu(db, wpis, { at = teraz(), kto = null } = {}) 
  * ma odmowic CALOSCI, zanim cokolwiek sie zacznie. Wyjatek, a nie ciche pominiecie — ciche
  * znaczyloby „zaznaczylem 600 kart, ustawilem kategorie i nic sie nie stalo", bez slowa.
  *
- * ⚠️ ZEGAR PYTANY RAZ NA PRZEBIEG. 645 kart z jednego klikniecia dostaje JEDEN znacznik —
+ * ⚠️ ZEGAR PYTANY RAZ NA PRZEBIEG. Setki kart z jednego klikniecia dostaje JEDEN znacznik —
  * po nim i tylko po nim da sie potem powiedziec „to sa te z tamtego przycisku" i cofnac
  * pomylke masowa.
  */
@@ -395,8 +395,8 @@ export function zastosujHurtem(db, plan, { at = teraz(), zrodlo = 'reczne', kto 
   // Pusty plan nie otwiera transakcji i nie przestawia zadnej daty — nic sie nie zmienilo.
   if (!kroki.length) return 0;
 
-  // Jedno zapytanie na KSZTALT planu, a nie na wiersz: przy 645 kartach o tym samym
-  // komplecie kolumn `prepare` wykonalby sie 645 razy zamiast raz.
+  // Jedno zapytanie na KSZTALT planu, a nie na wiersz: przy setkach kart o tym samym
+  // komplecie kolumn `prepare` wykonalby sie setki razy zamiast raz.
   const zapytania = new Map();
   const zapytanie = (pola) => {
     const klucz = pola.join(',');
@@ -510,7 +510,7 @@ export function zajeteSku(db, { pomijajProduktyKart = [] } = {}) {
   ];
   // ⚠️ `karta_id IS NULL OR karta_id NOT IN (...)`: produkt NIEPOWIAZANY z zadna karta ma
   // zostac. `NOT IN` na kolumnie nullowalnej sam z siebie odsiewa NULL-e (porownanie z NULL
-  // nie jest prawdziwe), czyli bez tego warunku znikneloby 1241 numerow niepowiazanych.
+  // nie jest prawdziwe), czyli bez tego warunku znikneloby wiele numerow niepowiazanych.
   const gdzie = pomijane.length
     ? ` AND (karta_id IS NULL OR karta_id NOT IN (${pomijane.map(() => '?').join(', ')}))`
     : '';
@@ -766,7 +766,7 @@ function wymagajKarty(db, kartaId) {
 // ⚠️⚠️ BRAKI JAKO WYRAZENIA SQL — JEDNA DEFINICJA KAZDEGO, uzywana w CZTERECH
 // miejscach naraz: filtr `brak=…`, kolumna `liczba_brakow` wiersza listy, sortowanie 'braki'
 // i zliczenia kafli nad tabela. Kafel PROWADZI do listy, wiec druga kopia ktoregokolwiek
-// wyrazenia znaczylaby „kafel mowi 217, lista pokazuje 214" — bez jednego bledu i bez
+// wyrazenia znaczylaby „kafel mowi 17, lista pokazuje 14" — bez jednego bledu i bez
 // szansy zgadniecia, ktora liczba klamie.
 //
 // ⚠️ ALIAS `w.` JEST CZESCIA KONTRAKTU: te wyrazenia wklejamy do OBU zapytan listy, a oba
@@ -1204,7 +1204,7 @@ export function kanalyDostepnosciKart(db, kartaIds, { kanalyZeStatusem = [] } = 
  *
  * ⚠️ KAZDY SKLADNIK TO TO SAMO WYRAZENIE, ktorego uzywa filtr i kolumna `liczba_brakow`
  * (stale `BRAK_*_SQL` na gorze sekcji). Osobne zapytanie z wlasna kopia warunku dawaloby
- * kafel „bez SKU: 217" prowadzacy do listy z 214 wierszami.
+ * kafel „bez SKU: 17" prowadzacy do listy z 14 wierszami.
  *
  * ⚠️ `doPrzejecia` to PODZBIOR `bezSku`, a nie osobny brak: karta bez NASZEGO numeru, ktorego
  * ZYWY produkt ma juz wlasny numer w sklepie — jest wiec co przejac (domena/przejecie-sku.js).
@@ -1412,7 +1412,7 @@ export function utworzKartyZNiepowiazanych(db, { teraz: kiedy = teraz, kanalySkl
 //
 // ⚠️⚠️ DLACZEGO OSOBNE ZAPYTANIA, A NIE ROZSZERZENIE `niepowiazaneProdukty`. Tamta funkcja
 // sluzy TWORZENIU kart z produktow sklepowych i jest sparowana z `powodPominiecia` —
-// oferty Allegro odpadaja jej CELOWO (447 z 473 pominietych). Tutaj jest dokladnie odwrotny
+// oferty Allegro odpadaja jej CELOWO (wiekszosc pominietych). Tutaj jest dokladnie odwrotny
 // zbior i odwrotna praca: karta JUZ ISTNIEJE (powstala z katalogu sklepu), a oferte trzeba
 // do niej DOBRAC recznie, bo `external` jest na Allegro puste we wszystkich ofertach,
 // a nazwy sa sprzedazowe.
@@ -1508,7 +1508,7 @@ export function kartyDoPowiazania(db) {
  * Oddaje `{ powiazane: [idOferty], nieaktualne: [idOferty] }`.
  *
  * ⚠️⚠️ WARUNEK `karta_id IS NULL` W UPDATE TO STRAZNIK STANU NIEAKTUALNEGO, nie ozdoba.
- * Panel nie ma JavaScriptu, wiec formularz z 447 wierszami zyje w karcie tak dlugo, jak
+ * Panel nie ma JavaScriptu, wiec formularz z setkami wierszy zyje w karcie tak dlugo, jak
  * dlugo jest ona otwarta. Druga karta, przycisk Wstecz albo powtorzone wyslanie tego samego
  * formularza przynosza pare, ktora ktos w miedzyczasie rozstrzygnal INACZEJ — bezwarunkowy
  * UPDATE nadpisalby tamten wybor po cichu i bez sladu. Oferta, ktora „nie weszla", wraca

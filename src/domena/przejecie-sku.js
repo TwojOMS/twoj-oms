@@ -24,7 +24,7 @@
  * ⚠️ WIELKIE LITERY, choc `UNIQUE` na `karty.sku` jest w SQLite czuly (BINARY). I to jest cala
  * roznica: „PD10" przejete z jednego sklepu i „pd10" z drugiego przejda przez nasza kolumne
  * jako DWA rozne numery, a w sklepie beda JEDNYM — czyli zapis odbilby sie o duplikat
- * dopiero na produkcji. Ta sama regula stoi w `sku-generator.js` i `oms/db/magazyn.js`.
+ * dopiero przy zapisie. Ta sama regula stoi w `sku-generator.js` i `oms/db/magazyn.js`.
  */
 const kluczNumeru = (sku) =>
   String(sku ?? '')

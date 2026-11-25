@@ -33,8 +33,7 @@ function poPolsku(dataIso) {
  * nigdy przed — więc wiersz wpłaty opisany metodą „Za pobraniem" nie ma prawa uruchomić
  * tej gałęzi, bez względu na to, jaką datę nosi.
  *
- * ⚠️ TO NIE JEST HIPOTEZA. Zmierzone na prawdziwym zamówieniu: sklep, oznaczając
- * zamówienie jako zrealizowane, zapisuje `date_paid`, a poller czyta to
+ * ⚠️ Sklep, oznaczając zamówienie jako zrealizowane, zapisuje `date_paid`, a poller czyta to
  * jako wpłatę (`zrodlo: 'sklep'`, `metoda: 'Za pobraniem'`) — mimo że paczka dopiero
  * ruszyła w drogę, a `left_to_pay` na fakturze wynosił pełną kwotę. Bez tej bramki panel
  * proponuje datę sprzedaży ze zdaniem „zapłacono D.MM — art. 19a ust. 8", czyli podaje

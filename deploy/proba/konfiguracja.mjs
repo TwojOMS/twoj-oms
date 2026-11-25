@@ -1,7 +1,7 @@
 // Konfiguracja piaskownicy oms-proba (PRZ-072), liczona na laptopie przez proba.ps1 zaloz.
 // Pisze do <katalog>: proba.env (ENV_DEMO + losowy OMS_PASS konta serwisowego, które gaśnie po
 // pierwszym koncie, + losowy klucz poświadczeń OMS_KLUCZ_SEKRETOW) i konto.json (login + hash scrypt). Hasło logowania zostaje WYŁĄCZNIE
-// w C:/Users/uzytkownik/.oms/proba.json (istniejące jest używane ponownie) — nigdy na ekranie.
+// w ~/.oms/proba.json (istniejące jest używane ponownie) — nigdy na ekranie.
 // Użycie: node deploy/proba/konfiguracja.mjs <katalog-wyjściowy> [adres-piaskownicy]
 // Adres trafia tylko do NOWEGO proba.json (domyślnie localhost); istniejący plik zostaje bez zmian.
 import fs from 'node:fs';

@@ -1,6 +1,5 @@
 // createInfaktClient.sprawdzPolaczenie(): przycisk „Sprawdź połączenie” na ekranie Ustawienia →
-// Integracje → inFakt. Jedno żądanie GET pierwszej strony listy faktur (to samo, którym startuje listaFaktur —
-// zmierzone na żywym koncie 06.08.2026), nic nie wystawia. Odpowiedź z pliku tests/oms/fixtures/infakt/ (zmyślona).
+// Integracje → inFakt. Jedno żądanie GET pierwszej strony listy faktur (to samo, którym startuje listaFaktur), nic nie wystawia. Odpowiedź z pliku tests/oms/fixtures/infakt/ (zmyślona).
 // Klucz API nie może dojść do komunikatu, nawet gdy inFakt odbije go w treści błędu.
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';

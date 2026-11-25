@@ -32,11 +32,11 @@ const zmapowane = (nad = {}) => ({
   ...nad,
 });
 
-// Prawdziwy numer listu DPD to np. '1000000000001U' — 14 znaków ZAKOŃCZONYCH LITERĄ,
+// Prawdziwy numer listu DPD to np. '1000000000101U' — 14 znaków ZAKOŃCZONYCH LITERĄ,
 // nie czysta liczba. Atrapy w tym pliku celowo używają takiego formatu, żeby żaden
 // test nie utrwalił błędnego założenia "numer listu = cyfry".
-const NUMER_LISTU = '1000000000001U';
-const NUMER_LISTU_2 = '1048069488099X';
+const NUMER_LISTU = '1000000000101U';
+const NUMER_LISTU_2 = '1000000000102X';
 
 const logi = (db, akcja) => db.prepare('SELECT * FROM log WHERE akcja = ?').all(akcja);
 
@@ -392,7 +392,7 @@ describe('nadanie — awaria PO przydzieleniu numeru listu', () => {
   const poNumerze = () => {
     const e = new Error('DPD nie wystawiło etykiety: NOT_FOUND');
     e.numerListu = NUMER_LISTU;
-    e.surowa = '<Waybill>1000000000001U</Waybill>';
+    e.surowa = '<Waybill>1000000000101U</Waybill>';
     return vi.fn().mockRejectedValue(e);
   };
 
@@ -403,7 +403,7 @@ describe('nadanie — awaria PO przydzieleniu numeru listu', () => {
     const p = pobierzZamowienie(db, id).przesylki[0];
     expect(p.status).toBe('do_wyjasnienia');
     expect(p.numer_listu).toBe(NUMER_LISTU);
-    expect(p.odpowiedz_surowa).toContain('1000000000001U');
+    expect(p.odpowiedz_surowa).toContain('1000000000101U');
     expect(p.blad_opis).toContain('NOT_FOUND');
   });
 

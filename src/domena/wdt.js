@@ -97,10 +97,9 @@ export function numerWdt(rok, miesiac, kolejny) {
  * pusty obiekt, żeby payload faktury krajowej nie dostał żadnego pola WDT
  * (ta sama zasada, co `sposobPlatnosciFaktury`).
  *
- * Kształt zmierzony na żywym koncie (dokument próbny, skasowany):
  * `sale_type: 'merchandise'` jest przy nabywcy zagranicznym WYMAGANE („Proszę określić
- * rodzaj sprzedaży"), `sales_kind: 'sprzedaz_podstawowa'` to wartość potwierdzona tym
- * dokumentem. Adnotacja w `notes` niesie NIP sprzedawcy z prefiksem `PL`, bo inFakt sam
+ * rodzaj sprzedaży"), `sales_kind: 'sprzedaz_podstawowa'` to wartość przyjmowana przez API.
+ * Adnotacja w `notes` niesie NIP sprzedawcy z prefiksem `PL`, bo inFakt sam
  * go nie drukuje, a art. 106e ust. 1 pkt 24 w zw. z art. 97 ust. 10 ustawy o VAT wymaga
  * go przy WDT na dokumencie.
  */

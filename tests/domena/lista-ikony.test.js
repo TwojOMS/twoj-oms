@@ -92,9 +92,9 @@ describe('ikonaPrzesylki', () => {
   });
 
   it('jedna paczka z numerem → stan "nadana", link ze WSPÓLNEJ funkcji linkSledzeniaPaczki', () => {
-    const ikona = ikonaPrzesylki({ id: 1, przesylki: [{ numer_listu: '1000000000001U', kurier: 'dpd' }] });
+    const ikona = ikonaPrzesylki({ id: 1, przesylki: [{ numer_listu: '1000000000101U', kurier: 'dpd' }] });
     expect(ikona.stan).toBe('nadana');
-    expect(ikona.href).toBe('https://tracktrace.dpd.com.pl/parcelDetails?typ=1&p1=1000000000001U');
+    expect(ikona.href).toBe('https://tracktrace.dpd.com.pl/parcelDetails?typ=1&p1=1000000000101U');
   });
 
   // Paczka WzA (`kurier = allegro_wza`) nie mówi kodem, kto wiezie — link z tej samej
@@ -115,8 +115,8 @@ describe('ikonaPrzesylki', () => {
     const ikona = ikonaPrzesylki({
       id: 42,
       przesylki: [
-        { numer_listu: '1000000000001U', kurier: 'dpd' },
-        { numer_listu: '1048069488027U', kurier: 'dpd' },
+        { numer_listu: '1000000000101U', kurier: 'dpd' },
+        { numer_listu: '1000000000106U', kurier: 'dpd' },
       ],
     });
     expect(ikona.stan).toBe('nadana');
@@ -126,7 +126,7 @@ describe('ikonaPrzesylki', () => {
   // `zewnetrzny` rzadzi otwieraniem w nowej karcie (widok dokleja target=_blank). Reguly
   // pilnujemy TUTAJ, bo widok nie ma prawa zgadywac jej z ksztaltu adresu.
   it('śledzenie u kuriera jest ZEWNĘTRZNE — ma się otworzyć w nowej karcie', () => {
-    const ikona = ikonaPrzesylki({ id: 1, przesylki: [{ numer_listu: '1000000000001U', kurier: 'dpd' }] });
+    const ikona = ikonaPrzesylki({ id: 1, przesylki: [{ numer_listu: '1000000000101U', kurier: 'dpd' }] });
     expect(ikona.zewnetrzny).toBe(true);
   });
 
@@ -134,8 +134,8 @@ describe('ikonaPrzesylki', () => {
     const ikona = ikonaPrzesylki({
       id: 42,
       przesylki: [
-        { numer_listu: '1000000000001U', kurier: 'dpd' },
-        { numer_listu: '1048069488027U', kurier: 'dpd' },
+        { numer_listu: '1000000000101U', kurier: 'dpd' },
+        { numer_listu: '1000000000106U', kurier: 'dpd' },
       ],
     });
     expect(ikona.zewnetrzny).toBe(false);
@@ -167,12 +167,12 @@ describe('ikonaPrzesylki', () => {
   // zakladce, czyli na regres: operator traci pewny link i traci liste spod reki.
   // Dopisanie wzorca zaczerwieni ten test razem z bramka w tests/domena/przewoznik-przesylki.test.js.
   it('paczka z Allegro → link do karty zamówienia, bez nowej karty (adres śledzenia niezmierzony)', () => {
-    const ikona = ikonaPrzesylki({ id: 91, przesylki: [{ numer_listu: 'AD0LK57DLG0756H4H', kurier: 'allegro' }] });
+    const ikona = ikonaPrzesylki({ id: 91, przesylki: [{ numer_listu: 'AD0TESTPACZKA0001', kurier: 'allegro' }] });
     expect(ikona.stan).toBe('nadana');
     expect(ikona.href).toBe('/zamowienia/91');
     expect(ikona.zewnetrzny).toBe(false);
     // Numer listu ma byc dalej WIDOCZNY dla operatora — brak linku nie znaczy „brak paczki".
-    expect(ikona.opis).toContain('AD0LK57DLG0756H4H');
+    expect(ikona.opis).toContain('AD0TESTPACZKA0001');
   });
 });
 

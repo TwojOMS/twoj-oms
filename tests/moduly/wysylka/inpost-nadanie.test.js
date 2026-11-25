@@ -38,7 +38,7 @@ const ZPL = '^XA^FO50,50^FDInPost^FS^XZ';
 const zmapowane = (nad = {}) => ({
   zrodlo_id: 28045,
   numer: '28045',
-  klient: { email: 'j@k.pl', phone: '+48500900008' },
+  klient: { email: 'j@k.pl', phone: '+48512345678' },
   dostawa: {
     first_name: 'Jan',
     last_name: 'Kowalski',
@@ -275,7 +275,7 @@ describe('awaria po utworzeniu przesyłki zostawia identyfikator', () => {
     const p = wiersz(db, id);
     expect(p.id_przesylki_kuriera).toBe(String(SHIPMENT_ID));
     // ⚠️ NIE 'blad': ten status zwalnia indeks czesciowy, czyli otwiera droge do DRUGIEJ
-    // prawdziwej paczki — a InPost nie odsieje jej po referencji.
+    // paczki — a InPost nie odsieje jej po referencji.
     expect(p.status).toBe('w_trakcie');
     expect(p.blad_opis).toMatch(/timeout/);
     expect(stanPrzesylki(p)).toBe('tworzona_u_kuriera');
@@ -347,7 +347,7 @@ describe('stan „przesyłka tworzona u kuriera"', () => {
 
   // ⚠️ Prog zawieszenia (5 min) NIE MA prawa przemianowac tego stanu na 'zawieszona':
   // tamten stan znaczy „nie wiadomo, czy paczka powstala", a jego wyjscie zwalnia indeks.
-  // Tutaj wiadomo, ze powstala — zwolnienie indeksu daloby druga prawdziwa paczke.
+  // Tutaj wiadomo, ze powstala — zwolnienie indeksu daloby druga paczke.
   it('nie zmienia się w „zawieszoną" nawet po progu', () => {
     expect(stanPrzesylki(wTrakcie, Date.parse('2026-08-01T12:00:00Z'))).toBe('tworzona_u_kuriera');
   });

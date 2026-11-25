@@ -47,12 +47,12 @@ const log = (id) => db.prepare('SELECT * FROM log WHERE zamowienie_id = ?').all(
 describe('numery listów z Allegro', () => {
   it('dopisuje przesyłkę z kurierem ALLEGRO, nie z domyślnym DPD', async () => {
     const id = zamowienie();
-    const u = usluga({ allegro_swietlik: klientZ([{ waybill: 'AD0LK57DLG0756H4H', carrierId: 'ALLEGRO' }]) });
+    const u = usluga({ allegro_swietlik: klientZ([{ waybill: 'AD0TESTPACZKA0001', carrierId: 'ALLEGRO' }]) });
 
     expect(await u.odswiez(id)).toEqual({ dopisane: 1 });
 
     const [p] = wiersze(id);
-    expect(p.numer_listu).toBe('AD0LK57DLG0756H4H');
+    expect(p.numer_listu).toBe('AD0TESTPACZKA0001');
     // ⚠️ Zapasowe 'dpd' zniosloby numer Allegro na tracktrace.dpd.com.pl.
     expect(p.kurier).toBe('allegro');
     expect(p.status).toBe('nadana');
@@ -213,9 +213,9 @@ describe('numery listów z Allegro', () => {
 
   it('zapisuje w logu, że numer PRZYSZEDŁ z Allegro, a panel niczego nie nadał', async () => {
     const id = zamowienie();
-    await usluga({ allegro_swietlik: klientZ([{ waybill: 'AD0LK57DLG0756H4H' }]) }).odswiez(id);
+    await usluga({ allegro_swietlik: klientZ([{ waybill: 'AD0TESTPACZKA0001' }]) }).odswiez(id);
     const wpis = log(id).find((w) => w.akcja === 'allegro.przesylka');
-    expect(wpis.wynik).toContain('AD0LK57DLG0756H4H');
+    expect(wpis.wynik).toContain('AD0TESTPACZKA0001');
     expect(wpis.wynik).toMatch(/nada/i);
   });
 
@@ -242,7 +242,7 @@ describe('numery listów z Allegro', () => {
 describe('identyfikator przewoźnika z Allegro', () => {
   it('zapisuje carrierId razem z numerem listu', async () => {
     const id = zamowienie();
-    const u = usluga({ allegro_swietlik: klientZ([{ waybill: 'A005DUH6H5', carrierId: 'ALLEGRO' }]) });
+    const u = usluga({ allegro_swietlik: klientZ([{ waybill: 'A00TEST001', carrierId: 'ALLEGRO' }]) });
 
     expect(await u.odswiez(id)).toEqual({ dopisane: 1 });
 
@@ -255,7 +255,7 @@ describe('identyfikator przewoźnika z Allegro', () => {
   // HTTP 200 z `trackingDetails: null`, czyli odpowiedz nie do odroznienia od „brak zdarzen".
   it('brak carrierId w odpowiedzi zapisuje NULL, nie zgadywana stala', async () => {
     const id = zamowienie();
-    const u = usluga({ allegro_swietlik: klientZ([{ waybill: 'A005DUH6H5' }]) });
+    const u = usluga({ allegro_swietlik: klientZ([{ waybill: 'A00TEST001' }]) });
 
     await u.odswiez(id);
 
@@ -265,7 +265,7 @@ describe('identyfikator przewoźnika z Allegro', () => {
 
   it('przewoźnik inny niż ALLEGRO idzie do bazy dokładnie taki, jaki przyszedł', async () => {
     const id = zamowienie();
-    const u = usluga({ allegro_swietlik: klientZ([{ waybill: 'A005DUH6H5', carrierId: 'INPOST' }]) });
+    const u = usluga({ allegro_swietlik: klientZ([{ waybill: 'A00TEST001', carrierId: 'INPOST' }]) });
 
     await u.odswiez(id);
 

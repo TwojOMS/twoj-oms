@@ -26,7 +26,6 @@ vi.mock('../../../src/moduly/zamowienia/pdf/specyfikacja-pdf.js', async (orygina
 });
 
 const AUTH = { authorization: `Basic ${Buffer.from('operator:fixture').toString('base64')}` };
-// Zmyślona firma — żadnych prawdziwych danych.
 const ADRES_ENV = {
   DPD_NADAWCA_NAZWA: 'Lampy Zmyślone sp. z o.o.',
   DPD_NADAWCA_ULICA: 'Fikcyjna 7',

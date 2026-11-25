@@ -8,7 +8,7 @@ import { platnosciZamowienia } from '../../../src/oms/db/platnosci.js';
 import { createWooAdapter } from '../../../src/oms/woo/adapter.js';
 import { createPoller } from '../../../src/moduly/kanaly/services/poller.js';
 
-// ⚠️ NA PRODUKCJI SA TRZY ZAMOWIENIA, W TYM OPLACONE, Z PRAWDZIWA PRZESYLKA. Od tej zmiany
+// ⚠️ ISTNIEJACE ZAMOWIENIA, W TYM OPLACONE, Z PRZESYLKA. Od tej zmiany
 // `oplacone_at` wynika z listy wplat, wiec zamowienie ze starym znacznikiem, a bez wiersza
 // na liscie, wygladaloby po wdrozeniu na NIEOPLACONE — i panel zaczalby ostrzegac przy
 // nadawaniu paczki za zamowienie zaplacone dawno temu.

@@ -314,14 +314,14 @@ it('e411-ostrzezenia-filtr: Woo odpytuje tylko oferty z własnym stanem i kartą
   await odczytajOstrzezenia(db, { klucz: 'sklep_polcien', typ: 'woo' }, { sklepy: { sklep_polcien: klient } });
   expect(widziane).toEqual([['12', '34']]);
 });
-it('e411-fulfillment: kształt P20d (pomiar 14.11) — isFulfillment na elemencie listy; szczegóły bez pola = brak odczytu', async () => {
+it('e411-fulfillment: kształt P20d — isFulfillment na elemencie listy; szczegóły bez pola = brak odczytu', async () => {
   const fx = (n) => JSON.parse(readFileSync(new URL(`../../fixtures/allegro/${n}`, import.meta.url), 'utf8'));
   const { offers } = fx('e4-zmyslona-lista-ofert-fulfillment.json');
   const opcje = (oferty) => ({
     kontaAllegro: () => [{ klucz: 'allegro', klient: { pobierzOferty: async () => oferty } }],
   });
   const ostrzezenia = async (oferty) => odczytajOstrzezenia(db, { klucz: 'allegro', typ: 'allegro' }, opcje(oferty));
-  // Oferta z true to założenie z dokumentacji (pomiar: 446 ofert, same false).
+  // Oferta z true to założenie z dokumentacji.
   const w = await ostrzezenia(offers);
   expect(w.fulfillment).toBe(1);
   expect([...w.fulfillmentIds]).toEqual(['9000000011']);

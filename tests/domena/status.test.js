@@ -22,7 +22,7 @@ const dawnoNadanie = () => new Date(Date.now() - PROG_ZAWIESZONEGO_NADANIA_MS - 
 // opisuje paczke bez etykiety, czyli jeden z tych stanow, ktore wlasnie znikaly z listy.
 const nadana = (nad = {}) => ({
   status: 'nadana',
-  numer_listu: '1000000000001U',
+  numer_listu: '1000000000101U',
   etykieta_sciezka: '/etykiety/1301.pdf',
   sync_woo_blad: null,
   status_kuriera_blad: null,
@@ -161,7 +161,7 @@ describe('doZrobienia', () => {
   // nieudanym odesłaniu statusu CAŁEGO zamówienia (`zamowienia.sync_woo_blad`).
   //
   // Zmierzone: masowa zmiana na „Wysłane" przy padniętym kanale zapisała ślad
-  // 20/20, a na liście roboczej nie było WIDOCZNE ANI JEDNO z nich — bo `wyliczStatus` daje
+  // przy każdym zamówieniu, a na liście roboczej nie było WIDOCZNE ANI JEDNO z nich — bo `wyliczStatus` daje
   // wtedy 'wyslane' i zamówienie schodzi z listy w tej samej sekundzie, w której powstał
   // problem. Kupujący dalej widzi u siebie stary status i nikt się o tym nie dowie bez
   // otwarcia karty.
@@ -268,9 +268,9 @@ describe('anulowane z żywą przesyłką albo fakturą', () => {
   //
   // Tak brzmi komentarz przy kolumnie `ukryta_at` w schema.sql od dnia jej dołożenia
   // — i do dziś to nie było prawdą: `anulowaneWymagaUwagi` liczyło KAŻDY
-  // wiersz przesyłki, także ukryty. Zmierzone na produkcji 13.09: zamówienie 1267
-  // (anulowane ręcznie, paczka ukryta przez człowieka 25.08, list 1048123722945U) wisiało
-  // na liście „Do zrobienia" 19 dni — jako 1 z 7 pozycji, czyli 14% tej listy — wbrew
+  // wiersz przesyłki, także ukryty. Przypadek: zamówienie
+  // anulowane ręcznie, z paczką ukrytą przez człowieka, wisiało
+  // na liście „Do zrobienia" — wbrew
   // decyzji, którą ten człowiek już podjął i która ma w bazie swojego autora (`ukryta_przez`).
   //
   // ⚠️ Predykatem jest `przesylkaUkryta`, NIE goła kolumna `ukryta_at` — bo ukrycie
@@ -323,9 +323,9 @@ describe('anulowane z żywą przesyłką albo fakturą', () => {
 
 // ——— STATUS „INDYWIDUALNE" ————————————————————————————————————————————
 //
-// Prośba właściciela, wprost: „Status «indywidualne» jest zwykłym statusem gdzie
-// zamówienie trafia na czas jego przetwarzania aż projekt indywidualny zostanie
-// zaakceptowany i przenoszone jest do statusu «w realizacji» razem z resztą zamówień."
+// Status «indywidualne» jest zwykłym statusem: zamówienie trafia do niego na czas przetwarzania,
+// aż projekt indywidualny zostanie zaakceptowany, i jest przenoszone do statusu «w realizacji»
+// razem z resztą zamówień.
 // Do tej pory `indywidualne` było WYŁĄCZNIE trwałym znacznikiem kanału (wyliczanym
 // z pozycji zamówienia — domain/indywidualne.js), więc zamówienie z panelu indywidualnego
 // pokazywało „Nowe" i było „Indywidualne" na zawsze, równolegle. Liczniki w panelu bocznym
@@ -357,7 +357,7 @@ describe('status „indywidualne”', () => {
     expect(wyliczStatus(z({ indywidualne: 1, anulowane: 1 }))).toBe('anulowane');
   });
 
-  // ⚠️ BEZ TEGO 14 ZAMÓWIEŃ ZNIKNĘŁOBY Z LISTY ROBOCZEJ w dniu wdrożenia: `doZrobienia`
+  // ⚠️ BEZ TEGO ZAMÓWIENIA INDYWIDUALNE ZNIKNĘŁYBY Z LISTY ROBOCZEJ w dniu wdrożenia: `doZrobienia`
   // wypisuje statusy wprost, a „indywidualne" to praca do wykonania, nie stan końcowy.
   it('zamówienie indywidualne ZOSTAJE na liście roboczej', () => {
     expect(doZrobienia(z({ indywidualne: 1 }))).toBe(true);
@@ -368,7 +368,7 @@ describe('status „indywidualne”', () => {
   });
 
   // Kolejność kluczy w ETYKIETY steruje kolejnością zakładek w panelu bocznym.
-  // Właściciel poprosił o status „obok nowe".
+  // Status stoi „obok nowe".
   it('stoi w panelu bocznym zaraz za „Nowe”', () => {
     const klucze = Object.keys(ETYKIETY);
     expect(klucze[klucze.indexOf('nowe') + 1]).toBe('indywidualne');

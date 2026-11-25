@@ -1,6 +1,6 @@
 // Wejście kontenera oms-proba (PRZ-072). Brak bazy = świeże demo: generator (scripts/demo-dane.mjs)
 // na dzisiejszy dzień i konto administratora z /konfiguracja/konto.json (login + hash scrypt; hasło
-// zna tylko C:/Users/uzytkownik/.oms/proba.json na laptopie). Potem OMS z atrapami integracji (PRZ-076, deploy/proba/atrapy).
+// zna tylko ~/.oms/proba.json na laptopie). Potem OMS z atrapami integracji (PRZ-076, deploy/proba/atrapy).
 // `proba.ps1 reset` zostawia znacznik dane/oms.sqlite.reset-proba i zapisuje deploy/proba/.przeladuj — node --watch
 // uruchamia ten plik od nowa, a wykonajZlecenieResetu zakłada świeże demo z zachowaną konfiguracją Allegro Sandbox.
 import fs from 'node:fs';

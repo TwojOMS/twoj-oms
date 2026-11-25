@@ -387,7 +387,7 @@ export function renderMailHtml({ text, footer = '', naglowek = '' } = {}) {
         // ⚠️ CELOWO NIE `naglowekSekcji` Z GÓRY TEGO PLIKU:
         // tamta funkcja ma rozstrzelenie 1px i inne marginesy, a tutaj nagłówek jest ROZPOZNANY
         // we wpisanym przez człowieka tekście, więc dochodzi jeszcze obcięcie dwukropka z końca.
-        // Podmiana na wspólną wersję zmieniłaby wygląd maili z wyceną, które chodzą na produkcji.
+        // Podmiana na wspólną wersję zmieniłaby wygląd maili z wyceną.
         return `<p style="margin:22px 0 2px;font-family:${FONT};font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:${KOLOR.akcent};">${b.tekst.replace(/:$/, '')}</p>`;
       }
       return `<p style="margin:0 0 14px;font-family:${FONT};font-size:15px;line-height:1.6;color:${KOLOR.tekst};">${b.linie.join('<br>')}</p>`;

@@ -701,7 +701,7 @@ const FAZY = {
     const karta = czytajStan().karty[0];
     const w = { ruch: await ruch(a, karta, 'przyjecie', 4, 'dowód 2: przyjęcie po zerze') };
     w.przebiegNatychmiast = await przebiegi(a, 1);
-    await spij(130000); // D64: wznowienie po pulsie pollera (co 120 s na produkcji)
+    await spij(130000); // D64: wznowienie po pulsie pollera (co 120 s)
     w.przebiegi = await doSpokoju(a, 8, { poller: true, pauza: 9000 });
     await spij(16000);
     w.dobicie = await przebiegi(a, 2, { pauza: 8000 });

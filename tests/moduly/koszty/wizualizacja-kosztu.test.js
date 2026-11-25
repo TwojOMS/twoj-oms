@@ -26,7 +26,7 @@ const wiersz = (n = {}) => ({
 });
 
 describe('wizualizacja kosztu na żądanie', () => {
-  // ⚠️⚠️ TO JEST CALY POWOD ISTNIENIA TEJ USLUGI. Archiwum na NAS-ie jest na produkcji
+  // ⚠️⚠️ TO JEST CALY POWOD ISTNIENIA TEJ USLUGI. Archiwum na NAS-ie bywa
   // WYLACZONE (`KSEF_ARCHIWUM` nieustawione), wiec `sciezka_xml`/`sciezka_pdf` sa puste —
   // a przycisk „PDF" ma dzialac mimo to.
   it('pobiera XML z KSeF NA ZADANIE, także gdy archiwum nic nie zapisało', async () => {

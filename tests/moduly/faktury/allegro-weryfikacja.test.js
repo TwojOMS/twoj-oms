@@ -547,18 +547,9 @@ describe('pasek „Do załatwienia" — weryfikacja pliku w Allegro', () => {
     db.close();
   });
 
-  // ⚠️⚠️ WYCISZONE 06.08.2026, PO PIERWSZEJ PRAWDZIWEJ FAKTURZE — i to jest zmiana wobec
-  // Zadania 10, ktore kazalo tu zapalac UWAGE po dobie.
-  //
-  // Zadanie 10 stalo na hipotezie z notatki 2026-08-05 §2.2: „400 znaczy, ze zamowienie nie ma
-  // ANI JEDNEJ faktury" — czyli ze zasob ozyje, gdy faktura sie pojawi, i `WAITING` bedzie
-  // stanem PRZEJSCIOWYM. Pomiar z 06.08.2026 te hipoteze OBALIL: `GET .../invoices` oddaje 400
-  // takze na zamowieniu, ktore fakture JUZ MA. Zasob jest dla nas niedostepny, wiec
-  // `allegro_weryfikacja` NIGDY nie wyjdzie z `WAITING`.
-  //
-  // Skutek dla paska bylby wiec dokladnie taki, przed jakim ostrzegal komentarz przy tej
-  // sprawie: uwaga zapalalaby sie przy KAZDEJ wyslanej fakturze i na zawsze — czyli
-  // wylaczalaby pasek jako narzedzie. Reguła: wyciszyc.
+  // ⚠️⚠️ `WAITING` nie zapala uwagi na pasku. `GET .../invoices` oddaje 400 takze na zamowieniu,
+  // ktore fakture JUZ MA, wiec `allegro_weryfikacja` NIGDY nie wychodzi z `WAITING`. Uwaga po dobie
+  // zapalalaby sie przy KAZDEJ wyslanej fakturze i na zawsze — czyli wylaczalaby pasek jako narzedzie.
   it('WAITING po dobie NIE zapala już nic na pasku', () => {
     const db = openOmsDb(':memory:');
     const id = zFaktura(db, { wyslanaAt: przedGodzinami(25) });

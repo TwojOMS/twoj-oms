@@ -118,7 +118,7 @@ async function bilans(a) {
 }
 
 const iloscZapisu = (z) => z.zapis && ZAPIS_ILOSCI.has(z.metoda);
-/** n przebiegów pętli; `poller` = najpierw zegar pollera zamówień (puls D64), jak co 120 s na produkcji. */
+/** n przebiegów pętli; `poller` = najpierw zegar pollera zamówień (puls D64), jak co 120 s. */
 async function przebiegi(a, n, { poller = false } = {}) {
   const wynik = [];
   for (let i = 0; i < n; i++) {

@@ -1,4 +1,4 @@
-// Zamówienia „w toku” w demo według listy właściciela (16.10). Liczymy tym samym indeksem, z którego boczne menu
+// Zamówienia „w toku” w demo. Liczymy tym samym indeksem, z którego boczne menu
 // i lista biorą liczniki (src/oms/db/indeks-listy.js), na prawdziwym zegarze — tak, jak zobaczy to gość.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';

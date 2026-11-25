@@ -5,11 +5,10 @@ import { kuponyZeSurowych, kuponyZWiersza } from '../../src/domena/kupony.js';
 // `coupon_lines`: kod + rabat netto (`discount`) + VAT od rabatu (`discount_tax`).
 // Panel pokazuje rabat BRUTTO (netto + VAT), bo wszystkie kwoty na karcie sa brutto —
 // rabat w innej skali niz kwota zamowienia obok bylby liczba, ktorej nie da sie
-// z niczym zestawic. Dane zgodne z prawdziwym zamowieniem 28224 (wrzesien30:
-// 47.29 + 10.88 = 58.17 przy kwocie 150.72).
+// z niczym zestawic. Przyklad: 47.29 + 10.88 = 58.17.
 
 describe('kuponyZeSurowych', () => {
-  it('sklada kod i rabat brutto (netto + VAT) z linii kuponu — zamówienie 28224', () => {
+  it('sklada kod i rabat brutto (netto + VAT) z linii kuponu', () => {
     const surowe = { coupon_lines: [{ code: 'wrzesien30', discount: '47.29', discount_tax: '10.88' }] };
     expect(kuponyZeSurowych(surowe)).toEqual([{ kod: 'wrzesien30', rabat: '58.17' }]);
   });
@@ -27,9 +26,9 @@ describe('kuponyZeSurowych', () => {
     ]);
   });
 
-  // Zamowienie 28196 z produkcji: kod „bombadura" naliczyl 0 zl. Kupon ISTNIEJE i ma byc
+  // Kod kuponu moze naliczyc 0 zl. Kupon ISTNIEJE i ma byc
   // widoczny — klient go wpisal, a „nic nie dal" to informacja, nie brak informacji.
-  it('kupon z zerowym rabatem zostaje (produkcyjne zamówienie 28196)', () => {
+  it('kupon z zerowym rabatem zostaje', () => {
     const surowe = { coupon_lines: [{ code: 'bombadura', discount: '0', discount_tax: '0' }] };
     expect(kuponyZeSurowych(surowe)).toEqual([{ kod: 'bombadura', rabat: '0.00' }]);
   });

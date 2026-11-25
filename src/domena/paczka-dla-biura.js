@@ -101,7 +101,7 @@ function wierszSprzedazy(d, miesiac, numeryPoId) {
     // Korekta bez wskazania pierwotnej faktury jest dla ksiegowej bezuzyteczna. Trzy zrodla,
     // w tej kolejnosci:
     // 1. `corrected_invoice_number` — encja korekty inFaktu NIESIE numer faktury pierwotnej
-    //    (sprawdzone na zywym koncie; po tym polu szuka tez moduly/zwroty/services/korekta.js).
+    //    (po tym polu szuka tez moduly/zwroty/services/korekta.js).
     //    Jest pierwsze, bo dziala takze dla korekty do faktury spoza tej paczki.
     // 2. numer z TEJ paczki po `parent_id` — porownanie PO NAPISACH, bo inFakt potrafi oddac
     //    `id` liczba, a `parent_id` napisem; mapa po surowych wartosciach chybialaby po cichu.

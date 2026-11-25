@@ -7,10 +7,8 @@ import { kluczLustra, miniaturaZLustra, miniaturaPozycji } from '../../../src/do
 // ================================================================================
 // MINIATURA POZYCJI ZAMOWIENIA — PRAWDA Z LUSTRA, ZGADYWANIE JAKO SIATKA
 //
-// Zgloszenie wlasciciela: zdjecia produktow nie laduja sie na ekranach zamowien. Powod jest
-// ten sam, ktory 2026-08-12 naprawiono w magazynie: `adresMiniatury` DOKLEJA `-150x150` do
-// nazwy pliku oryginalu, a swietlik.example.test skaluje miniatury do `247x296`. Zmierzone na
-// produkcji: pro.swietlik.example.test 0% brakow, swietlik.example.test 608 brakow na 684 (89%).
+// Powod: `adresMiniatury` DOKLEJA `-150x150` do nazwy pliku oryginalu, a sklep skalujacy miniatury
+// do `247x296` takiego pliku nie ma (ten sam blad naprawiono wczesniej w magazynie).
 //
 // ⚠️⚠️ POPRAWA MA BYC SCISLE JEDNOSTRONNA i to jest NAJWAZNIEJSZY warunek tej zmiany, a nie
 // ostroznosc. Przy naprawie magazynu ekran przestawiono na czytanie WYLACZNIE nowej kolumny;

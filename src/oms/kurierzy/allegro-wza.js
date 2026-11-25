@@ -57,7 +57,7 @@ const czekaj = (ms) =>
 // i `waybill` — obu tych pol Allegro nie zwraca NIGDZIE, wiec paczka konczyla jako
 // „tworzona u kuriera" mimo statusu SUCCESS: kupiona, oplacona i bez etykiety.
 //
-// ⚠️ Kształtu nie da się zmierzyć bez prawdziwej paczki — GET na komendę bez niej oddaje
+// ⚠️ Kształtu nie da się sprawdzić bez istniejącej paczki — GET na komendę bez niej oddaje
 // `404 SHIPMENT_NOT_FOUND`. Zgadnięty kształt przechodzi przez testy, bo atrapa zwraca to,
 // co w niej założono.
 const numerListuZPrzesylki = (p) => p?.packages?.find((x) => x?.waybill)?.waybill ?? null;
@@ -354,7 +354,7 @@ export function createAllegroWzaClient({
     //
     // ⚠️⚠️ „Allegro nie oddaje przez to API zdarzeń przewozu” jest prawdą o TYM zasobie
     // i FAŁSZEM jako wniosek o całym API. Zasób obok, `GET /order/carriers/{carrierId}/tracking?waybill=`,
-    // oddaje PEŁNĄ historię zdarzeń (zmierzone sondą na żywym koncie). Za szeroki wniosek
+    // oddaje PEŁNĄ historię zdarzeń. Za szeroki wniosek
     // kazałby uznać cały kanał Allegro za ślepy: doręczone paczki wisiałyby
     // w zakładce jako „bez ruchu”.
     //

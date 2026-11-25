@@ -256,7 +256,7 @@ it('Potwierdź cenę: zapis cenaPotwierdzonaGr; zła kwota 409; drugie kliknięc
   expect(wywolania()).toEqual([]);
 });
 
-it('Wznów (decyzja właściciela 14.11: bez sprawdzania opłat): flaga bez kwoty i bez zgody; drugie kliknięcie bez zmian', async () => {
+it('Wznów (bez sprawdzania opłat): flaga bez kwoty i bez zgody; drugie kliknięcie bez zmian', async () => {
   const o = zakonczonaRecznie();
   zmienOferte(db, o.id, {
     liczbaProb: 3,

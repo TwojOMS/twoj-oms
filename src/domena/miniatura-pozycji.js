@@ -1,9 +1,8 @@
 // Miniatura POZYCJI ZAMÓWIENIA — jedna reguła dla wszystkich ekranów, które ją pokazują.
 //
 // ⚠️⚠️ PO CO TEN PLIK ISTNIEJE. Samo `adresMiniatury` (domena/miniatury.js) liczy adres
-// miniatury ZGADYWANIEM, czyli DOKLEJA `-150x150` do nazwy pliku oryginału. Zmierzone na
-// prawdziwych sklepach: w jednym zgadywanie trafiało w każdy adres, w drugim dawało 404
-// na zdecydowanej większości (blisko 9 na 10).
+// miniatury ZGADYWANIEM, czyli DOKLEJA `-150x150` do nazwy pliku oryginału. Gdy sklep skaluje
+// miniatury inaczej, taki adres daje 404.
 //
 // Powód: sklep może skalować miniatury do własnego rozmiaru, a nie do WordPressowego `150x150`.
 // Tam, gdzie zgadywanie trafia, trafia PRZYPADKIEM. Prawdziwy adres leży w kolumnie

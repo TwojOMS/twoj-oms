@@ -192,7 +192,7 @@ describe('GET /zamowienia/:id/nadaj — ekran nadania', () => {
   // widzi operator, NIE ochrony technicznej: numer kolejny niesiony przez formularz,
   // indeks częściowy `przesylki (zamowienie_id, kolejnosc)` i odmowa DPD dla powtórzonej
   // referencji zostają nietknięte — patrz testy niżej i w tests/moduly/wysylka/wiele-paczek.test.js.
-  it('NIE ostrzega już, że zatwierdzenie jest nieodwracalne (decyzja właściciela 04.08)', async () => {
+  it('NIE ostrzega już, że zatwierdzenie jest nieodwracalne', async () => {
     const { serwer, id } = zServerem();
     await serwer.ready();
     const r = await serwer.inject({ method: 'GET', url: `/zamowienia/${id}/nadaj`, headers: naglowek });

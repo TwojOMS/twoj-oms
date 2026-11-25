@@ -3,9 +3,9 @@ import { daneFaktury, bezEtykietyNip } from '../../src/domena/dane-faktury.js';
 import { mapujZamowienieAllegro } from '../../src/domena/allegro-mapowanie.js';
 import { metodaZId } from '../../src/domena/allegro-dostawa.js';
 
-// Zgłoszenie właściciela 14.10 (pierwszy test faktur hurtem): kupujący na Allegro wpisał w pole
+// Kupujący na Allegro wpisał w pole
 // NIP „NIP: 5250000009”, OMS przekazał to dosłownie, inFakt odrzucił (422 „Podany NIP jest
-// nieprawidłowy”). W bazie produkcyjnej były co najmniej dwa takie zamówienia.
+// nieprawidłowy”).
 describe('NIP bez etykiety „NIP”', () => {
   it.each([
     ['NIP: 5250000009', '5250000009'],

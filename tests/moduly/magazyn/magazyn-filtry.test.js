@@ -479,8 +479,7 @@ describe('saJakiesFiltry', () => {
 });
 
 describe('parametryUkryte — formularze niosa nawzajem swoje wartosci', () => {
-  // ⚠️ SEDNO. Prosba wlasciciela przy liscie zamowien brzmiala: „chce poszukac klienta
-  // i wyswietlic jego zamowienia z okreslonego czasu". Tu jest tak samo: fraza i filtry
+  // ⚠️ SEDNO: fraza i filtry
   // musza sie LACZYC. Formularz GET wysyla TYLKO wlasne pola, wiec kazdy z dwoch
   // formularzy musi niesc wartosci drugiego ukrytymi polami.
   it('formularz filtrow niesie dalej fraze', () => {

@@ -96,11 +96,11 @@ it('dokłada tabele definicji i wartości z ograniczeniami i indeksami ze specyf
   }
 });
 
-it('przenosi paczkomat 1:1 przy rozkładzie 4 tak / 9 nie / 965 bez oznaczenia', () => {
+it('przenosi paczkomat 1:1 przy rozkładzie 4 tak / 9 nie / 950 bez oznaczenia', () => {
   const db = przed22();
   try {
     const oczekiwane = new Map<number, string>();
-    for (let i = 1; i <= 978; i++) {
+    for (let i = 1; i <= 963; i++) {
       const p = i <= 4 ? 'tak' : i <= 13 ? 'nie' : null;
       // Przeplatamy, żeby przeniesienie nie zależało od kolejności kart.
       const id = karta(db, `LMP-${String((i * 7919) % 100000).padStart(5, '0')}`, p);
@@ -125,13 +125,13 @@ it('przenosi paczkomat 1:1 przy rozkładzie 4 tak / 9 nie / 965 bez oznaczenia',
     expect(ile(db, "SELECT COUNT(*) AS n FROM karty_parametry WHERE wartosc = 'tak'")).toBe(4);
     expect(ile(db, "SELECT COUNT(*) AS n FROM karty_parametry WHERE wartosc = 'nie'")).toBe(9);
     // Karta bez oznaczenia zostaje BEZ wiersza (brak wartości to brak wiersza, nigdy pusty napis) — dzięki
-    // temu wymagany parametr liczy te same 965 kart do braków co dawne „bez paczkomatu”.
+    // temu wymagany parametr liczy te same 950 kart do braków co dawne „bez paczkomatu”.
     expect(
       ile(
         db,
         'SELECT COUNT(*) AS n FROM karty_produktow k WHERE NOT EXISTS (SELECT 1 FROM karty_parametry kp WHERE kp.karta_id = k.id)',
       ),
-    ).toBe(965);
+    ).toBe(950);
     // Kolumna zostaje w bazie z danymi — nie kasujemy niczego.
     expect(ile(db, "SELECT COUNT(*) AS n FROM karty_produktow WHERE paczkomat IN ('tak', 'nie')")).toBe(13);
 

@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { mapujZamowienie } from '../../src/domena/mapowanie.js';
 
-// DATY ZAMOWIENIA W UTC Z SUFIKSEM `Z` — naprawa skazenia z audytu 22.08.2026.
+// DATY ZAMOWIENIA W UTC Z SUFIKSEM `Z` — naprawa skazenia z audytu.
 //
 // Woo oddaje DWIE wersje kazdej daty: `date_created` (czas LOKALNY sklepu, bez oznaczenia
 // strefy) i `date_created_gmt` (UTC — ale TEZ bez `Z` na koncu!). Mapowanie bralo wersje
 // lokalna, wiec kanaly Woo pisaly do bazy czas warszawski, a Allegro i reczne — UTC z `Z`.
-// Zmierzone na produkcji: 53 zamowienia z czasem nagim, 3 z UJEMNYM czasem do nadania,
+// Skutek: zamowienia z czasem nagim, czesc z UJEMNYM czasem do nadania,
 // kazde porownanie dat miedzy kanalami w SQL bledne o 2 h.
 //
 // Regula: GMT z dolozonym `Z`; wersja lokalna WYLACZNIE gdy GMT nie przyszlo (stare

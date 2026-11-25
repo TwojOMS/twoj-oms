@@ -39,7 +39,7 @@ const wstaw = (d = {}) => {
   // Zakładka czyta teraz `oplacone_at` EFEKTYWNE (wyliczone z tabeli `platnosci`, tak samo
   // jak lista zamówień), a nie surową kolumnę. Poller naprawdę dopisuje taki wiersz przy
   // każdej synchronizacji (`zsynchronizujWplateSklepu` w db/platnosci.js), więc fikstura
-  // z samą kolumną opisywała stan NIEOSIĄGALNY na produkcji — zamówienie, które panel uważa
+  // z samą kolumną opisywała stan NIEOSIĄGALNY — zamówienie, które panel uważa
   // za nieopłacone, mimo że sklep zapisał datę zapłaty.
   if (w.oplacone_at) {
     const { id } = db.prepare('SELECT id FROM zamowienia WHERE zrodlo_id = ?').get(w.zrodlo_id);

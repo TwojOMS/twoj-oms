@@ -24,7 +24,7 @@ const zdrowy = (extra) =>
 
 describe('kanal wiszacy na tym samym koncie co inny', () => {
   it('jest PILNY, a nie tylko „do przewiazania"', () => {
-    const s = zdrowy({ kontoAllegro: '36457435', kolizjaKonta: true });
+    const s = zdrowy({ kontoAllegro: '10000017', kolizjaKonta: true });
     // Kanal na cudzym koncie sciaga cudze zamowienia POD SWOJA NAZWA — to awaria danych,
     // nie zblizajacy sie termin.
     expect(s.pilne).toBe(true);
@@ -32,13 +32,13 @@ describe('kanal wiszacy na tym samym koncie co inny', () => {
   });
 
   it('OTWIERA bariere wiazania — inaczej naprawa idzie przez terminal', () => {
-    expect(zdrowy({ kontoAllegro: '36457435', kolizjaKonta: true }).wolnoWiazac).toBe(true);
+    expect(zdrowy({ kontoAllegro: '10000017', kolizjaKonta: true }).wolnoWiazac).toBe(true);
   });
 
   it('powod NAZYWA konto, na ktorym kanal wisi', () => {
-    const { powod } = zdrowy({ kontoAllegro: '36457435', kolizjaKonta: true });
+    const { powod } = zdrowy({ kontoAllegro: '10000017', kolizjaKonta: true });
     // Bez numeru czlowiek nie ma jak sprawdzic, ktore z dwoch wiazan poszlo nie tam.
-    expect(powod).toContain('36457435');
+    expect(powod).toContain('10000017');
     // I musi wiedziec, ze samo klikniecie nie wystarczy: trzeba sie WYLOGOWAC z Allegro,
     // bo inaczej powtorzy dokladnie ten sam blad.
     expect(powod).toMatch(/wyloguj/i);
@@ -46,14 +46,14 @@ describe('kanal wiszacy na tym samym koncie co inny', () => {
 
   it('kolizja ma pierwszenstwo przed zblizajacym sie terminem', () => {
     // Oba naraz: termin poczeka, cudze zamowienia nie.
-    const s = zdrowy({ zostaloDni: 3, kontoAllegro: '36457435', kolizjaKonta: true });
+    const s = zdrowy({ zostaloDni: 3, kontoAllegro: '10000017', kolizjaKonta: true });
     expect(s.pilne).toBe(true);
-    expect(s.powod).toContain('36457435');
+    expect(s.powod).toContain('10000017');
   });
 
   it('trafia na liste kanalow wymagajacych uwagi, PRZED uprzedzeniami', () => {
-    const kolizja = zdrowy({ kanal: 'allegro_polcien2', kontoAllegro: '36457435', kolizjaKonta: true });
-    const wygasa = zdrowy({ kanal: 'allegro_swietlik', zostaloDni: 3, kontoAllegro: '75246625' });
+    const kolizja = zdrowy({ kanal: 'allegro_polcien2', kontoAllegro: '10000017', kolizjaKonta: true });
+    const wygasa = zdrowy({ kanal: 'allegro_swietlik', zostaloDni: 3, kontoAllegro: '10000029' });
     expect(kanalyWymagajaceUwagi([wygasa, kolizja]).map((s) => s.kanal)).toEqual([
       'allegro_polcien2',
       'allegro_swietlik',
@@ -65,13 +65,13 @@ describe('kanal zdrowy i sam na swoim koncie', () => {
   it('NIE dostaje przycisku wiazania', () => {
     // Bariera zostaje barierą: ponowne wiazanie nadpisuje dzialajaca pare tokenow
     // i uniewaznia ja po stronie Allegro.
-    expect(zdrowy({ kontoAllegro: '75246625', kolizjaKonta: false }).wolnoWiazac).toBe(false);
+    expect(zdrowy({ kontoAllegro: '10000029', kolizjaKonta: false }).wolnoWiazac).toBe(false);
   });
 
   it('POKAZUJE konto Allegro, mimo ze nic sie nie dzieje', () => {
     // ⚠️ TO JEST WLASCIWA NAPRAWA TEJ POMYLKI. Gdyby ekran pokazywal konto od poczatku,
     // wlasciciel zobaczylby swoj blad zaraz po klikniecu — a nie po podwojnym imporcie.
-    expect(zdrowy({ kontoAllegro: '75246625', kolizjaKonta: false }).kontoAllegro).toBe('75246625');
+    expect(zdrowy({ kontoAllegro: '10000029', kolizjaKonta: false }).kontoAllegro).toBe('10000029');
   });
 
   it('znosi brak informacji o koncie bez wywracania sie', () => {
@@ -88,14 +88,14 @@ describe('stanyKanalowZKolizjami — jedna funkcja dla ekranu i dla uslugi', () 
         kanal: 'allegro_swietlik',
         polaczony: true,
         zostaloDni: 89,
-        kontoAllegro: '36457435',
+        kontoAllegro: '10000017',
         brakujaceUprawnienia: [],
       },
       {
         kanal: 'allegro_polcien2',
         polaczony: true,
         zostaloDni: 89,
-        kontoAllegro: '36457435',
+        kontoAllegro: '10000017',
         brakujaceUprawnienia: [],
       },
     ]);
@@ -110,14 +110,14 @@ describe('stanyKanalowZKolizjami — jedna funkcja dla ekranu i dla uslugi', () 
         kanal: 'allegro_swietlik',
         polaczony: true,
         zostaloDni: 89,
-        kontoAllegro: '36457435',
+        kontoAllegro: '10000017',
         brakujaceUprawnienia: [],
       },
       {
         kanal: 'allegro_polcien2',
         polaczony: true,
         zostaloDni: 89,
-        kontoAllegro: '75246625',
+        kontoAllegro: '10000029',
         brakujaceUprawnienia: [],
       },
     ]);

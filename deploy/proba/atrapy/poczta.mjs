@@ -1,6 +1,6 @@
 // PRZ-087 — atrapa poczty dla piaskownicy i demo publicznego. Bez SMTP_* moduł wiadomości nie składa usługi
 // `wiadomosci` (uslugi.ts: mailer = null), więc karta zamówienia nie pokazywała sekcji wiadomości wcale — gość demo
-// nie wiedział, że panel pisze do klienta. Decyzja właściciela 16.10: sekcja stoi, „Wyślij” przechodzi całą drogę
+// nie wiedział, że panel pisze do klienta. Sekcja stoi, „Wyślij” przechodzi całą drogę
 // (szablon, podgląd, zapis w historii zamówienia), a list nie wychodzi nigdzie.
 //
 // ⛔ Atrapa ZASTĘPUJE pocztę także wtedy, gdy ktoś wpisze SMTP_* do env piaskownicy: z piaskownicy i demo żaden

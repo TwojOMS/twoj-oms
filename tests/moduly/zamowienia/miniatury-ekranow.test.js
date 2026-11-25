@@ -11,11 +11,10 @@ import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 // ================================================================================
 // CZTERY EKRANY, JEDNA DROGA DO MINIATURY
 //
-// Zgloszenie wlasciciela: „zdjecia produktow nie laduja sie na ekranach zamowien". Reguly
-// zgadywania (`-150x150` doklejane do nazwy pliku) uzywaly CZTERY miejsca naraz: lista
-// zamowien, karta zamowienia, ekran nadania i galeria na karcie produktu. Zmierzone na
-// produkcji: sklep A 608 brakow na 684 adresy (89%), bo TEN sklep skaluje miniatury
-// do `247x296`; sklep PRO 0% brakow, bo tam zgadywanie trafialo przypadkiem.
+// Reguly zgadywania miniatury (`-150x150` doklejane do nazwy pliku) uzywaly CZTERY miejsca naraz:
+// lista zamowien, karta zamowienia, ekran nadania i galeria na karcie produktu. Sklep, ktory skaluje
+// miniatury do `247x296`, dostawal adresy nieistniejace; sklep, ktorego pliki zgadywanie trafialo,
+// dzialal przypadkiem.
 //
 // ⚠️⚠️ KAZDY EKRAN MA TU PARE TESTOW, i to jest cala tresc tego pliku:
 //   * PRODUKT ZNANY LUSTRU bierze adres ZE SKLEPU (naprawa dla sklepu A);

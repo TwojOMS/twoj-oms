@@ -299,7 +299,7 @@ describe.skipIf(!PDFTOTEXT)('PDF specyfikacji — tresc odczytana z gotowego dok
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Cztery uzupelnienia kartki z 24.08.2026 (prosba wlasciciela). Wszystkie sprawdzane
+// Cztery uzupelnienia kartki. Wszystkie sprawdzane
 // ODCZYTEM POWROTNYM z gotowego PDF-a — asercja na danych wejsciowych nie dowiodlaby,
 // ze cokolwiek naprawde trafilo na papier.
 // ─────────────────────────────────────────────────────────────────────────────

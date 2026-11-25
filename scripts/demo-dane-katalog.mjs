@@ -5,7 +5,7 @@
 //   • atrapy piaskownicy (deploy/proba/atrapy) — oddają ten sam katalog, więc synchronizacja w piaskownicy
 //     niczego nie rozjeżdża („zniknęło 40 produktów” po pierwszym kliknięciu).
 // Warianty to pary, które w katalogu są już osobnymi SKU (zamówienia
-// demo nadal trafiają w te same SKU). Adresy w domenie .invalid — żaden link nie prowadzi do prawdziwego sklepu.
+// demo nadal trafiają w te same SKU). Adresy w domenie .invalid — żaden link nie prowadzi do działającego sklepu.
 import { KANALY, PRODUKTY, PRODUKTY_KATALOGU, USTAWIENIA_WOO_DEMO } from './demo-dane-firma.mjs';
 import { wstawOferte, zmienOferte, zapiszUstawieniaOfertKonta } from '../src/oms/db/oferty-kanalow.ts';
 import { dodajProducenta, przypiszMarki, ustawDomyslnego } from '../src/oms/db/producenci.js';

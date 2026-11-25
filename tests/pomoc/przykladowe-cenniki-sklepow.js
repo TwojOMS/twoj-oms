@@ -1,5 +1,5 @@
 // Historyczne cenniki zamrożonych testów (stałe sprzed przeniesienia do OMS_CENNIKI).
-// Jawne dane fixture; produkcja nie importuje tego pliku — produkcja właściciela ma tę samą listę w .env.oms.
+// Jawne dane fixture; produkcja nie importuje tego pliku.
 import * as cennik from '../../src/domena/magazyn-do-zamowienia.js';
 
 export const CENNIKI_HISTORYCZNE = Object.freeze([

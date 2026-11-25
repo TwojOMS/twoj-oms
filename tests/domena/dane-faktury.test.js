@@ -31,21 +31,20 @@ describe('daneFaktury — dane podstawowe', () => {
 });
 
 // Sklep na pro.swietlik.example.test rozbija adres na address_1 (ulica) i address_2 (numer budynku) —
-// dokładnie tak samo jak w bloku `shipping` (patrz adres-odbiorcy.test.js). Zamówienie 1275
-// z briefu miało billing.address_1="Papierowa", billing.address_2="24": faktura wychodziłaby
-// bez numeru budynku nabywcy.
+// dokładnie tak samo jak w bloku `shipping` (patrz adres-odbiorcy.test.js). Przy billing.address_1="Papierowa"
+// i billing.address_2="24" faktura wychodziłaby bez numeru budynku nabywcy.
 describe('daneFaktury — sklejanie address_1 i address_2', () => {
-  it('zamówienie 1275: billing.address_1="Papierowa" + address_2="24" → ulica "Papierowa 24"', () => {
+  it('billing.address_1="Papierowa" + address_2="24" → ulica "Papierowa 24"', () => {
     const z = zamowienie({ klient: { ...zamowienie().klient, address_1: 'Papierowa', address_2: '24' } });
     expect(daneFaktury(z).ulica).toBe('Papierowa 24');
   });
 
-  it('zamówienie 1276: billing.address_2="242" (numer inny niż w shipping) → sklejone osobno od dostawy', () => {
+  it('billing.address_2="242" (numer inny niż w shipping) → sklejone osobno od dostawy', () => {
     const z = zamowienie({ klient: { ...zamowienie().klient, address_1: 'Papierowa', address_2: '242' } });
     expect(daneFaktury(z).ulica).toBe('Papierowa 242');
   });
 
-  it('numer już w address_1, address_2 puste → bez zmian, bez spacji na końcu (zamówienie 1267)', () => {
+  it('numer już w address_1, address_2 puste → bez zmian, bez spacji na końcu', () => {
     const z = zamowienie({ klient: { ...zamowienie().klient, address_1: '3 maja 22', address_2: '' } });
     expect(daneFaktury(z).ulica).toBe('3 maja 22');
   });

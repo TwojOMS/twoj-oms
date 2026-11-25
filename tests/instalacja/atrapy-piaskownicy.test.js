@@ -1,7 +1,7 @@
 // Piaskownica z atrapami inFaktu, Woo i Allegro (deploy/proba/atrapy): Faktury i Magazyn mają dane
 // demo i dają się obsługiwać, a nic nie wychodzi z procesu (fetch zablokowany przez cały plik).
 //
-// ⛔ Trzy bariery przed atrapą na produkcji — każdą łamie tu osobny przypadek:
+// ⛔ Trzy bariery przed atrapą w trybie produkcyjnym — każdą łamie tu osobny przypadek:
 //   1) obraz produkcji nie kopiuje deploy/ (Dockerfile), 2) atrapy i złożenie odmawiają poza OMS_TRYB=proba,
 //   3) moduł faktur odmawia fabryk atrap poza trybem próby (tests/moduly/faktury/modul.test.ts).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';

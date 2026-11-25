@@ -49,7 +49,7 @@ describe('tabela proformy', () => {
   // (CREATE TABLE IF NOT EXISTS), wiec tabela ma dojechac takze do bazy zalozonej wczesniej,
   // bez niej — i to bez przebudowywania czegokolwiek, co juz tam stoi.
   it('dokłada się do istniejącej bazy i nie kasuje jej danych', () => {
-    // Wyjątek zatwierdzony przez właściciela 2026-09-30: odmowa niezgodnego baseline + prawidłowe reopen.
+    // Odmowa niezgodnego baseline + prawidłowe reopen.
     potwierdzOdmoweHistorycznegoSchema(['DROP TABLE proformy'], ['proformy']);
     const plik = plikBazy();
     const pierwsza = openOmsDb(plik);

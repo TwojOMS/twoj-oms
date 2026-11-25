@@ -598,7 +598,6 @@ describe('zapiszNumerKsef', () => {
 
 // ——— PARTIA 4: AUTOMAT WYSYŁKI FAKTURY DO ALLEGRO ——————————————————————
 //
-// Prośba właściciela po pierwszej ręcznej wysyłce: „trzeba to rzeczywiście wrzucić na automat".
 // Do tej pory czuwacz TYLKO zapisywał numer KSeF, a PDF do kupującego szedł przyciskiem.
 //
 // ⚠️⚠️ TO JEST NAJBARDZIEJ NIEODWRACALNA OPERACJA W CAŁYM PANELU wykonywana BEZ CZŁOWIEKA:

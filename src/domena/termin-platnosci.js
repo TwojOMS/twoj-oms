@@ -9,8 +9,7 @@ import { zNumeruDnia, sklejDate as sklej, numerDniaZNapisu } from './kalendarz.j
 // inFakt.
 //
 // Nazwy pól nie są zgadywane. Dwa pierwsze pochodzą z dokumentacji API v3 („Definicja
-// faktury VAT"), dwa kolejne ZMIERZONO na żywym API (faktury próbne wystawione, odczytane
-// z dokumentu i skasowane):
+// faktury VAT"), dwa kolejne wynikają z odpowiedzi API:
 //   `invoice_date` — „Data wystawienia (RRRR-MM-DD)"     [dokumentacja]
 //   `payment_date` — „Termin zapłaty"                    [dokumentacja]
 //   `sale_date`    — data sprzedaży; POMINIĘTE daje `sale_date = invoice_date`  [pomiar]
@@ -60,7 +59,7 @@ export const BEZ_TERMINU = 'bez_terminu';
  *
  * ⚠️ OPŁACENIE IDZIE POLEM `paid_price`, A NIE OSOBNYM WYWOŁANIEM
  * (POST /v3/async/invoices/{uuid}/paid.json). Zasada „nie wysyłamy do dokumentu księgowego
- * pól o zgadniętej nazwie" obowiązuje — dlatego obie drogi sprawdzono pomiarem na żywym API:
+ * pól o zgadniętej nazwie" obowiązuje — dlatego wybrano drogę, którą API potwierdza:
  *
  *   - `paid_price` ISTNIEJE: przyjmowane w payloadzie przy tworzeniu, zwracane w odpowiedzi,
  *     daje `left_to_pay: 0`, a na dokumencie „Zapłacono: 123,00 / Pozostało do zapłaty: 0,00".
@@ -175,7 +174,7 @@ export function datyFaktury(
     // Bez porównania z datą wystawienia: inFakt przyjmuje sprzedaż zarówno WCZEŚNIEJSZĄ
     // (przedpłata zafakturowana później), jak i PÓŹNIEJSZĄ (faktura do pobrania wystawiona
     // w przeddzień wyjazdu paczki) — oba przypadki są legalne (art. 106i ust. 1, 2 i 7)
-    // i oba zmierzone na żywym API.
+    // i inFakt przyjmuje oba.
     daty.sale_date = sklej(zNumeruDnia(numerSprzedazy));
   }
 

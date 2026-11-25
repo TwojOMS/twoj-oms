@@ -2263,8 +2263,8 @@
     .slupek { display: grid; grid-template-columns: 4.6rem minmax(4rem, 1fr) auto; gap: .7rem; align-items: center; font-size: .88rem; }
     .slupek-nazwa { color: var(--tekst-przygaszony); font-variant-numeric: tabular-nums; }
     .slupek-tor { background: var(--powierzchnia-2); border-radius: .2rem; height: .95rem; overflow: hidden; }
-    /* ⚠️ `min-width` — sprzedaz NIEZEROWA ma byc WIDOCZNA. Zmierzone na prawdziwych danych: */
-    /* kanal z ulamkiem procenta udzialu mial slupek o szerokosci 0 px — pusty tor wyglada */
+    /* ⚠️ `min-width` — sprzedaz NIEZEROWA ma byc WIDOCZNA. */
+    /* Kanal z ulamkiem procenta udzialu mialby slupek o szerokosci 0 px — pusty tor wyglada */
     /* dokladnie jak brak sprzedazy. Wartosc ZEROWA nie rysuje */
     /* wypelnienia w ogole (warunek w raporty.ejs), wiec ten prog niczego nie zmysla. */
     .slupek-wypelnienie { height: 100%; min-width: 2px; background: var(--marka); border-radius: .2rem; }

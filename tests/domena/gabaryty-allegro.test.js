@@ -85,7 +85,7 @@ describe('gabaryty Allegro', () => {
     expect(profilGabarytuAllegro('nieznane-id')).toBeNull();
   });
 
-  // Limit zmierzony 01.10.2026 w `delivery-proposals` zamówienia #1376 (Automaty DPD, APM).
+  // Limit z `delivery-proposals` (Automaty DPD, APM).
   it('Automat DPD mieści L w żywym limicie 59 × 38 × 41 cm, a domyślnej paczki 110 × 75 nie', async () => {
     const { parsujGabarytAllegro, sprawdzLimityGabarytuAllegro } = await import('../../src/domena/gabaryty-allegro.js');
     const opcje = [

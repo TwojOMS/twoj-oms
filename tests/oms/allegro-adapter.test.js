@@ -33,7 +33,7 @@ const klientAtrapa = () => ({ pobierzZamowienia: vi.fn(async () => ({ zamowienia
 describe('adapter kanału Allegro', () => {
   // Poller nie ma prawa wiedziec, z kim rozmawia — wiec adapter Allegro musi miec
   // DOKLADNIE ten sam zestaw metod, co adapter WooCommerce. Brakujaca metoda konczy sie
-  // `kanal.zlozoneZ is not a function` dopiero na produkcji, przy pierwszym zamowieniu.
+  // `kanal.zlozoneZ is not a function` dopiero przy pierwszym zamowieniu.
   it('ma ten sam kontrakt, co adapter WooCommerce', () => {
     const a = createAllegroAdapter({ klient: klientAtrapa() });
     const woo = createWooAdapter({ woo: {}, mapowanie: {} });
@@ -44,7 +44,7 @@ describe('adapter kanału Allegro', () => {
   // ⚠️ `kursor` i `od` to DWIE ROZNE RZECZY i adapter przekazuje je OSOBNO. Sklejenie ich
   // tutaj (`kursor ?? od`, jak robi Woo) znaczyloby, ze na PUSTYM STANIE klient trafia
   // w galaz „mam kursor" i pyta o wszystko zmodyfikowane od daty startowej, czyli o cale
-  // archiwum konta (775 zamowien w chwili rozpoznania). Klient Allegro sam wybiera galaz.
+  // archiwum konta (setki zamowien). Klient Allegro sam wybiera galaz.
   it('przekazuje `od`, `kursor` i `strona` do klienta bez sklejania', async () => {
     const klient = klientAtrapa();
     const a = createAllegroAdapter({ klient });

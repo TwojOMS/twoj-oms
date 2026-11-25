@@ -18,8 +18,7 @@ const MIESIECY_W_OKNIE = 3;
 //     ale w wynikach zapytania pojawia sie pozniej;
 //   • DWA DOKUMENTY Z IDENTYCZNYM ZNACZNIKIEM CZASU, z ktorych tylko jeden zmiescil sie
 //     w przeczytanej stronie;
-//   • `from` okazujace sie WYLACZAJACE (dokumentacja MF tego nie rozstrzyga, a my nie
-//     zmierzylismy tego na zywym API).
+//   • `from` okazujace sie WYLACZAJACE (dokumentacja MF tego nie rozstrzyga).
 // W kazdej z nich dokument nie trafi juz do ZADNEGO przyszlego okna, bo kursor nad nim
 // przeskoczyl, a podloga zabrania cofania sie recznie. Objaw: zanizona suma miesiaca, bez ani
 // jednego bledu — czyli dokladnie ta awaria, przed ktora broni caly ten modul.

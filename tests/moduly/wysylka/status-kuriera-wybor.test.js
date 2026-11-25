@@ -19,7 +19,7 @@ const config = { auth: { user: 'adam', pass: 'x' } };
 const naglowek = { authorization: 'Basic ' + Buffer.from('adam:x').toString('base64'), origin: 'http://localhost' };
 const poller = { stan: () => ({ ostatni_przebieg_at: '2026-07-29T12:00:00', ostatni_blad: null }) };
 
-const NUMER_DPD = '1000000000001U';
+const NUMER_DPD = '1000000000101U';
 const NUMER_INPOST = '520000123456789012345678';
 
 const zmapowane = (id, nad = {}) => ({
@@ -245,7 +245,7 @@ describe('kod zdarzenia przezywa zapis', () => {
     const id = zapiszZamowienie(db, 'allegro_swietlik', zmapowane(zrodloId), {});
     db.prepare(
       'INSERT INTO przesylki (zamowienie_id, kurier, status, numer_listu, kolejnosc, carrier_allegro, utworzona_at)' +
-        " VALUES (?, 'allegro', 'nadana', 'A005DUH6H5', 1, 'ALLEGRO', '2026-07-29T13:00:00')",
+        " VALUES (?, 'allegro', 'nadana', 'A00TEST001', 1, 'ALLEGRO', '2026-07-29T13:00:00')",
     ).run(id);
     return id;
   };
@@ -262,7 +262,7 @@ describe('kod zdarzenia przezywa zapis', () => {
 
     await otworzKarte(id, { allegro });
 
-    const w = db.prepare("SELECT * FROM przesylki WHERE numer_listu = 'A005DUH6H5'").get();
+    const w = db.prepare("SELECT * FROM przesylki WHERE numer_listu = 'A00TEST001'").get();
     expect(w.status_kuriera_kod).toBe('DELIVERED');
     expect(w.status_kuriera).toBe('Przesyłka została doręczona');
   });
@@ -281,7 +281,7 @@ describe('kod zdarzenia przezywa zapis', () => {
 
     await otworzKarte(id, { allegro });
 
-    const w = db.prepare("SELECT * FROM przesylki WHERE numer_listu = 'A005DUH6H5'").get();
+    const w = db.prepare("SELECT * FROM przesylki WHERE numer_listu = 'A00TEST001'").get();
     expect(w.status_kuriera_kod).toBe(null);
   });
 });

@@ -3,7 +3,7 @@
 // `etapPrzesylki` (ten nieznany stan InPostu uznaje za „w drodze”, a opis z „odbiorc” za doręczenie).
 //
 // Przykładowe odpowiedzi to zapisane stany z repo:
-//  • DPD — opisy z sondy na żywym API zdarzeń i produkcyjnej bazy (`domena/przejecie-przesylki.js`, PRZEJETE_DPD;
+//  • DPD — opisy stanów zdarzeń API (`domena/przejecie-przesylki.js`, PRZEJETE_DPD;
 //    fikstura `tests/oms/fixtures/dpd/info-events-ok.xml` — „Zarejestrowano dane przesyłki, przesyłka jeszcze nie nadana”);
 //  • InPost — NASZE opisy stanów (`oms/kurierzy/inpost.js`, OPISY_STANOW; tylko stany widziane na koncie);
 //  • Allegro — maszynowe kody zasobu śledzenia (`domena/etap-przesylki.js`, KODY_ALLEGRO).

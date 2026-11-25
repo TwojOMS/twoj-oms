@@ -137,7 +137,7 @@ describe('pozycjaZProduktu', () => {
 
 describe('rozmiarDoPokazania', () => {
   // ⚠️ Lustro wpisuje w `rozmiar_tekst` CALA NAZWE, gdy produkt nie ma atrybutu rozmiaru
-  // (`rozmiarZAtrybutow(...) ?? nazwa` w services/magazyn-sync.js). Zmierzone na produkcji:
+  // (`rozmiarZAtrybutow(...) ?? nazwa` w services/magazyn-sync.js). Skutek:
   // „Klosz opalowy - plafon 30x48cm" wychodzilo na liscie dwa razy pod rzad.
   it('nie pokazuje rozmiaru, który jest całą nazwą', () => {
     expect(

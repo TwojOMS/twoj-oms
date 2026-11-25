@@ -1,11 +1,11 @@
 // Usługa wysyłki KSeF i automat dzienny podają regule flagę `korekty`:
 // flaga = program ma zdolność `wyslijDoKsef`, a nie „program wbudowany”.
-// Prawdziwe `createFakturyWidok`, `createWysylkaKsef`, `createAutomatKsef` na prawdziwej bazie (:memory:) i programie
+// Prawdziwe `createFakturyWidok`, `createWysylkaKsef`, `createAutomatKsef` na bazie w pamięci (:memory:) i programie
 // fakturowym w procesie (bez sieci). Dwa programy o tym samym koncie dokumentów:
 //   • `test` (bez `opis.wbudowany`, ze zdolnością `wyslijDoKsef`) — korekty jak przy wbudowanym: K1 leci, K0 czeka;
 //   • wbudowany (`opis.wbudowany: true`, jak TwojeFaktury) — korekta faktury już w KSeF jest kandydatem (podgląd,
 //     zatwierdzenie, automat), korekta faktury jeszcze nie w KSeF czeka (POWOD_KOREKTA_CZEKA — nie „w inFakcie”).
-// Dane zmyślone (NIP-y testowe, numery KSeF wg wzoru TNumerKSeF).
+// NIP-y testowe, numery KSeF wg wzoru TNumerKSeF.
 import { describe, it, expect } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { createFakturyWidok } from '../../../src/moduly/faktury/services/faktury-widok.js';

@@ -4,7 +4,7 @@ import { rozkladMetod } from '../../src/domena/statystyki-platnosci.js';
 const z = (metoda, sklep = 'swietlik') => ({ metoda_platnosci: metoda, sklep });
 
 describe('rozkladMetod', () => {
-  // ⚠️ Na produkcji baza trzyma „BLIK" (15×) i „Blik" (28×) jako dwa różne napisy.
+  // ⚠️ Baza może trzymać „BLIK" i „Blik" jako dwa różne napisy.
   // Bez słownika ekran pokazałby dwa wiersze i żaden nie odpowiadałby na pytanie o BLIK.
   it('skleja BLIK i Blik w jeden kubełek', () => {
     const { pozycje } = rozkladMetod([z('BLIK'), z('Blik'), z('blik')]);
@@ -28,7 +28,7 @@ describe('rozkladMetod', () => {
   });
 
   // ⚠️⚠️ SEDNO TEJ SEKCJI. Allegro oddaje wyłącznie `payment.type` (ONLINE /
-  // CASH_ON_DELIVERY) — nie mówi, czym kupujący zapłacił. Na produkcji to 92 z 226 zamówień.
+  // CASH_ON_DELIVERY) — nie mówi, czym kupujący zapłacił.
   it('zamówienia Allegro stoją POZA procentami, z własnym licznikiem', () => {
     const w = rozkladMetod([
       z('BLIK'),
@@ -51,7 +51,7 @@ describe('rozkladMetod', () => {
   });
 
   // Decyzja zapisana w spec §3.5: wyrzucenie zamówień ręcznych podniosłoby udział BLIK-u
-  // z 36% na 52%, czyli zmieniłoby ODPOWIEDŹ, nie tylko mianownik.
+  // wyraźnie, czyli zmieniłoby ODPOWIEDŹ, nie tylko mianownik.
   it('zamówienia ręczne zostają w rozkładzie', () => {
     const w = rozkladMetod([z('BLIK'), z('Przelew', 'reczne')]);
     expect(w.mianownik).toBe(2);

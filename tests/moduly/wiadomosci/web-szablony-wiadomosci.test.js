@@ -112,7 +112,7 @@ describe('ekran Ustawienia → Szablony wiadomości', () => {
     ])
       expect(r.body).toContain(`<td>${n}</td>`);
     // Dwa maile do zespołu w osobnej sekcji — tu liczymy tylko maile do klienta.
-    const klient = r.body.slice(r.body.indexOf('id="szablony-wbudowane"'), r.body.indexOf('id="zdania-platnosci"')); // „Szablony własne” przeniesione na górę ekranu (decyzja właściciela 22.10)
+    const klient = r.body.slice(r.body.indexOf('id="szablony-wbudowane"'), r.body.indexOf('id="zdania-platnosci"'));
     expect(klient.match(/<td>domyślna<\/td>/g)).toHaveLength(5);
     expect(r.body.match(/<td>domyślna<\/td>/g)).toHaveLength(7);
     expect(r.body).toContain('href="/ustawienia/szablony-wiadomosci/nowy"');

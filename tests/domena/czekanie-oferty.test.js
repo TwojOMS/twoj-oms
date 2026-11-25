@@ -118,9 +118,9 @@ describe('nagłówek oferty na karcie', () => {
       naglowekOferty({
         rodzaj: 'allegro',
         konto: konto(),
-        oferta: { kanal: 'allegro_polcien', idZewnetrzne: '19137921550' },
+        oferta: { kanal: 'allegro_polcien', idZewnetrzne: '18000000102' },
       }),
-    ).toBe('Allegro · Pracownia Półcień · oferta 19137921550');
+    ).toBe('Allegro · Pracownia Półcień · oferta 18000000102');
   });
   it('ERLI: numer dopiero, gdy oferta wyszła ze stanu do wysłania', () => {
     const erli = { klucz: 'erli-polcien', nazwa: 'Półcień' };

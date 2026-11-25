@@ -57,9 +57,8 @@ const gdyJestPdftotext = PDFTOTEXT ? it : it.skip;
 // literami (patrz test długiej uwagi pod tabelą). `-layout` trzyma kolejność pionową, więc
 // tekst narysowany na wysokości stopki wychodzi w TEJ SAMEJ linii co stopka.
 //
-// ⚠️ DECYZJA WŁAŚCICIELA — zdanie „Wizualizacja dokumentu z KSeF — oryginałem
-// jest plik XML." zostało ZDJĘTE z wydruku (pod tytułem i w stopce). Biuro księgowe pracuje
-// z dokumentami z KSeF na co dzień i samo wie, że to wizualizacje. Testy niżej sprawdzają, że
+// ⚠️ Zdanie „Wizualizacja dokumentu z KSeF — oryginałem
+// jest plik XML." jest ZDJĘTE z wydruku (pod tytułem i w stopce). Testy niżej sprawdzają, że
 // zdanie NIE STOI już na żadnej stronie — patrz uzasadnienie w src/oms/pdf/koszt-pdf.js.
 const NAPIS_ODROZNIAJACY = 'Wizualizacja dokumentu z KSeF — oryginałem jest plik XML.';
 const STOPKA_ZRODLA = 'Wyrysowana w panelu zamówień z pliku pobranego z KSeF.';

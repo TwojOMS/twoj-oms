@@ -3,16 +3,14 @@
 // instancji daje `<PREFIKS>_MAPOWANIE`. Jawne dane zamrożonych testów; produkcja nie importuje tego pliku.
 export * from '../../src/domena/mapowanie-wysylki.js';
 
-// ⚠️⚠️ INSTANCJA 9 NA SWIETLIK.EXAMPLE.TEST TO PULAPKA, KTORA KOSZTUJE TOWAR — i potwierdzila sie
-// na zywym sklepie 2026-08-01. Nazywa sie „Kurier DPD pobranie", ale jej `method_id` to
-// `local_pickup`, czyli w WooCommerce „odbior osobisty". Panel czytajacy RODZAJ metody
+// ⚠️⚠️ INSTANCJA 9 NA SWIETLIK.EXAMPLE.TEST TO PULAPKA, KTORA KOSZTUJE TOWAR.
+// Nazywa sie „Kurier DPD pobranie", ale jej `method_id` to `local_pickup`, czyli w WooCommerce „odbior osobisty". Panel czytajacy RODZAJ metody
 // zamiast `instance_id` wyslalby te paczke BEZ pobrania: kurier nie zainkasowalby ani
 // zlotowki, a nikt by sie o tym nie dowiedzial.
 //
-// Instancja 12 („InPost Paczkomat", `easypack_parcel_machines`) doszla 2026-08-01 razem
-// z paczkomatami. ⚠️ BEZ POBRANIA: sklep dzis nie sprzedaje paczkomatu za pobraniem
-// (a rozpoznanie ShipX nie potwierdza nawet, czy umowa je obejmuje — wszystkie 44 przesylki
-// na koncie maja `cod` puste). Wlaczenie tego w WooCommerce bedzie pozniej dopisaniem
+// Instancja 12 („InPost Paczkomat", `easypack_parcel_machines`) to paczkomaty.
+// ⚠️ BEZ POBRANIA: sklep nie sprzedaje paczkomatu za pobraniem
+// (a rozpoznanie ShipX nie potwierdza, czy umowa je obejmuje). Wlaczenie tego w WooCommerce bedzie pozniej dopisaniem
 // `pobranie: true` w tym jednym wierszu, a nie zmiana w kodzie.
 // Instancje 6, 10 i 11 sa w sklepie WYLACZONE.
 export const MAPOWANIE_SKLEPOW = {

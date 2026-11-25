@@ -84,7 +84,7 @@ describe('parsujFiltry', () => {
     expect(parsujFiltry({ wysylka: 'dpd_pobranie' }, definicjeKanalowHistoryczne).wysylka).toBe(null);
   });
 
-  // ⚠️ Filtr pobrania usuniety na prosbe wlasciciela — jego miejsce zajal
+  // ⚠️ Filtr pobrania usuniety — jego miejsce zajal
   // filtr kanalu sprzedazy. Stara wartosc w adresie (zakladka, wklejony link) ma zostac
   // ZIGNOROWANA, a nie oddac pusta liste bez slowa wyjasnienia.
   it('stary parametr „pobranie" nie jest już filtrem', () => {

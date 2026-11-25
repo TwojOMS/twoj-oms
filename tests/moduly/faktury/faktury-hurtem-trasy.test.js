@@ -77,7 +77,7 @@ describe('trasy faktur hurtem', () => {
     expect(podglad.statusCode).toBe(200);
     expect(idZPodgladu(podglad.body)).toEqual([a, c]);
     // ⚠️⚠️ PODGLAD NIE DOTYKA inFAKTU — I TO JEST CALY POWOD, DLA KTOREGO TEN EKRAN
-    // ISTNIEJE. Bez tej asercji trasa podgladu moglaby wystawiac PRAWDZIWE faktury,
+    // ISTNIEJE. Bez tej asercji trasa podgladu moglaby wystawiac faktury w inFakcie,
     // a suita swiecilaby na zielono: szpieg ustawiony przy podgladzie i tak zostaje
     // zaraz nadpisany przez wywolanie wykonania. Sprawdzamy go WLASNIE TU, przed nim.
     expect(dostane).toBeNull();

@@ -481,7 +481,7 @@ describe('zarządzanie Woo', () => {
       expect(JSON.stringify(audyt)).not.toContain('bramka_polcien');
     });
     // Usunąć wolno tylko sklep, z którego nic jeszcze nie pobrano
-    // Reguła produktu: blokują tylko prawdziwe dane (zamówienia, import, produkty) i stan „połączony”; sama aktywacja
+    // Blokują tylko dane pobrane ze sklepu (zamówienia, import, produkty) i stan „połączony”; sama aktywacja
     // (generacja_importu, stan pollera bez zamówień) nie — inaczej adres aktywowanego i odłączonego sklepu zostaje zablokowany na zawsze.
     it('PT9: usuwa aktywowany i odłączony sklep bez danych razem z jego granicą historii; odmawia przy imporcie, produktach, połączeniu i dla sklepu z pliku', () => {
       const { db, serwis } = setup([{ klucz: 'z-pliku', adres: 'https://plik.polcien.test' }]);

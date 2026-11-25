@@ -377,7 +377,7 @@ describe('ekran kont', () => {
     expect(kontoPoLoginie(db, 'ewa').uprawnienia).toEqual(new Set());
 
     // JEDEN zaznaczony ptaszek przychodzi z przegladarki jako NAPIS, nie tablica
-    // jednoelementowa — to jest DOKLADNIE mutacja, ktora ginela po cichu na produkcji.
+    // jednoelementowa — to jest DOKLADNIE mutacja, ktora ginela po cichu.
     r = await app.inject({
       method: 'POST',
       url: `/ustawienia/konta/${idEwa}/uprawnienia`,

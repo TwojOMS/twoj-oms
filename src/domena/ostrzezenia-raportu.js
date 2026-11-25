@@ -32,8 +32,8 @@ export function ostrzezenia(wiersze, { od, do: doDnia, granice, kanalGddWHistori
   const bezTagu = historia?.ostrzezenieBezTagu(wiersze);
   if (bezTagu) wynik.push(bezTagu);
 
-  // 3. Zamowienia bez potwierdzonej platnosci — 67 sztuk na 9 425,65 zl netto w I polroczu
-  //    2026 i do dzis nie wiadomo, czy to porzucone koszyki. Raport ma dac material.
+  // 3. Zamowienia bez potwierdzonej platnosci — bywaja to porzucone koszyki.
+  //    Raport ma dac material.
   const bezPlatnosci = wiersze.filter((w) => !w.oplacone);
   if (bezPlatnosci.length) {
     const suma = bezPlatnosci.reduce((s, w) => s + w.nettoGrosze, 0);

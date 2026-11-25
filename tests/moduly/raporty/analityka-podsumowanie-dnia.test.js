@@ -99,7 +99,7 @@ describe('ekran /analityka — podsumowanie dnia', () => {
     expect(kafel(odp.body, 'W realizacji')).toBe('2');
   });
 
-  it('tytuły kafli bez „dziś” (prośba właściciela 15.11), w kolejności Przychód, Nowe zamówienia, W realizacji, Wysłane', async () => {
+  it('tytuły kafli bez „dziś”, w kolejności Przychód, Nowe zamówienia, W realizacji, Wysłane', async () => {
     const odp = await wejdz('/analityka');
     const tytuly = [...odp.body.matchAll(/<div class="kafel-etykieta">([^<]+)<\/div>/g)].map((m) => m[1]);
     expect(tytuly).toEqual(['Przychód', 'Nowe zamówienia', 'W realizacji', 'Wysłane']);

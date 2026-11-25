@@ -70,7 +70,7 @@ describe('/health instalacji klienta', () => {
       fs.rmSync(kopie, { recursive: true, force: true });
     }
   });
-  it('bez OMS_KOPIE_KATALOG (produkcja właściciela, testy) /health bez tego alarmu', async () => {
+  it('bez OMS_KOPIE_KATALOG /health bez tego alarmu', async () => {
     const j = await health(env({}));
     expect(JSON.stringify(j)).not.toContain('nie może zaczynać się od');
   });

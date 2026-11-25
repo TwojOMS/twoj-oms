@@ -1,6 +1,6 @@
 // Przejście instalacji klienta z próby na pracę (aktualizuj.sh produkcja → accept | recover).
 // Całe sekwencje na skutkach: katalogi danych, kopie, konfiguracja, blokada, kontenery (atrapa dockera ze
-// stanem), prawdziwa baza SQLite, prawdziwy kopia.mjs (kopia próby przed zmianą i pierwsza kopia pracy).
+// stanem), baza SQLite (nie atrapa), kopia.mjs (kopia próby przed zmianą i pierwsza kopia pracy).
 // Decyzja: czysta baza produkcyjna OBOK — próba w całości do /opt/oms/proba-archiwum/<op>/, nowe konto.
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';

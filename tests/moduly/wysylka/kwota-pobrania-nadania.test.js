@@ -93,7 +93,7 @@ function dpdKlient({ paczek = 2 } = {}) {
   const fetchImpl = vi.fn();
   for (let i = 0; i < paczek; i += 1) {
     fetchImpl
-      .mockResolvedValueOnce(odp(200, v10.replace(/1000000000001U/g, `104806948802${i}U`)))
+      .mockResolvedValueOnce(odp(200, v10.replace(/1000000000101U/g, `104806948802${i}U`)))
       .mockResolvedValueOnce(odp(200, fixture('v4-ok.xml')))
       .mockResolvedValueOnce(odp(200, fixture('v4-ok-zpl.xml')));
   }

@@ -55,7 +55,7 @@ const hrefy = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) =>
 
 describe('jedno źródło układu', () => {
   // Układ menu stoi w dwóch miejscach: EKRANY.nawigacja (menu bez manifestów, strażnik) i pola `menu` manifestów
-  // (menu HTTP). Rozjazd znaczyłby inne menu w teście i inne na produkcji.
+  // (menu HTTP). Rozjazd znaczyłby inne menu w teście niż w działającej aplikacji.
   it('dzial, grupa i kolejność w manifestach zgadzają się z EKRANY.nawigacja', () => {
     const zEkranow = Object.fromEntries(
       EKRANY.filter((e: any) => e.nawigacja && e.href).map((e: any) => [

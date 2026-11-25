@@ -1,7 +1,7 @@
 // ŚLEDZENIE PRZESYŁEK KANAŁU ALLEGRO — paczki, których panel NIE NADAWAŁ.
 //
 // Bez tego klienta wiersz z `kurier = 'allegro'` nie miałby kogo zapytać o status.
-// Sonda na żywym API pokazała, że `GET /order/carriers/{carrierId}/tracking?waybill=`
+// `GET /order/carriers/{carrierId}/tracking?waybill=`
 // oddaje PEŁNĄ historię także dla przesyłek nadanych POZA panelem — Allegro Punkt
 // i Allegro One włącznie. Bez pytania `status_kuriera` zostawałby NULL, a reguła
 // „bez ruchu” liczyłaby wiek od nadania i alarmowała bez końca przy paczkach już doręczonych.

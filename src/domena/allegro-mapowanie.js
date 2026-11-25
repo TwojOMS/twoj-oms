@@ -4,7 +4,7 @@ import { oczyscNazweDostawy } from './allegro-dostawa.js';
 import { bezEtykietyNip } from './dane-faktury.js';
 
 //
-// Zmierzone na prawdziwych zamówieniach — zgadza się na każdym z próbki:
+// Zależność arytmetyczna zamówienia Allegro:
 //   Σ(price × quantity) + delivery.cost + Σ surcharges == summary.totalToPay
 //
 // ⚠️ `price` to CENA JEDNOSTKOWA BRUTTO, inaczej niż `line_items[].total` w WooCommerce,
@@ -317,7 +317,7 @@ export function mapujZamowienieAllegro(surowe, { metodaZId }) {
     // i tak idzie BRUTTO, a ta wartość służy WYŁĄCZNIE kolumnie „netto" na karcie.
     koszt_dostawy_netto: zGroszy(nettoZBruttaGr(dostawa, stawkaDostawy)),
     // ⚠️ Status ZAMOWIENIA idzie BEZ walidacji wobec listy z dokumentacji: `CANCELLED`
-    // wystepuje na zywym koncie takze jako `fulfillment.status`, choc dokumentacja go tam
+    // wystepuje takze jako `fulfillment.status`, choc dokumentacja go tam
     // nie wymienia. Parser, ktory sie na tym wywala, zatrzymalby caly kanal z powodu
     // wartosci, ktorej Allegro nie musialo z nami uzgadniac.
     status_woo: surowe?.status ?? null,
@@ -327,7 +327,7 @@ export function mapujZamowienieAllegro(surowe, { metodaZId }) {
     // `SENT` ustawionego ręcznie w panelu Allegro z powrotem na `PROCESSING`.
     //
     // Wartość idzie SUROWA i bez walidacji, z tego samego powodu co `status_woo`: `CANCELLED`
-    // występuje na żywym koncie jako `fulfillment.status`, choć dokumentacja go tam nie
+    // występuje także jako `fulfillment.status`, choć dokumentacja go tam nie
     // wymienia. Parser, który się na tym wywala, zatrzymałby cały kanał.
     status_realizacji: surowe?.fulfillment?.status ?? null,
     metoda_platnosci: platnosc ? (PLATNOSCI[platnosc] ?? platnosc) : null,
