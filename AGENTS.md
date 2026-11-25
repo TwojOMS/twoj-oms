@@ -1,8 +1,8 @@
 # Twój OMS — instrukcja dla agenta
 
 Ten plik czyta agent AI (Claude Code, Codex, inne) na początku sesji w tym repozytorium. Jest
-**nawigacyjny**: uczy, jak szukać w kodzie, a nie mówi, co gdzie leży. Repo ma ponad 80 tys. linii
-i jego użytkownik będzie je zmieniać — numer linii albo nazwa pliku z dokumentacji mogą być nieaktualne.
+**nawigacyjny**: uczy, jak szukać w kodzie, a nie mówi, co gdzie leży. Sam `src/` ma ok. 160 tys. linii,
+testy dwa razy tyle, a użytkownik będzie ten kod zmieniać — numer linii albo nazwa pliku z dokumentacji mogą być nieaktualne.
 Gdy dokument i kod się rozmijają, wierz kodowi i testom.
 
 Język: kod, komentarze, interfejs i commity są po polsku. Rozmawiaj z użytkownikiem w jego języku.
