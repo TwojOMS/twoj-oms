@@ -1,0 +1,272 @@
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: title, akcje: otwarty ? '' : '<a class="btn btn--maly btn--glowny" href="/klienci/nowy">Dodaj nowego klienta</a>'}) %>
+<% const wart = (v) => (v ? v : ''); %>
+<%# Dane z GUS-u NADPISUJA pola faktury, ale TYLKO W POLACH — dokladnie jak na karcie
+    zamowienia i na ekranie zakladania: operator ma zobaczyc nazwe urzedowa, zanim stanie sie
+    faktem (REGON potrafi oddac nazwe inna niz uzgodniona z klientem). %>
+<% const f = daneZGus
+     ? { ...formularz, f_firma: daneZGus.firma, f_nip: daneZGus.nip, f_ulica: daneZGus.ulica,
+         f_kod: daneZGus.kod, f_miasto: daneZGus.miasto,
+         nip: daneZGus.nip ?? formularz.nip,
+         // ⚠️ `nazwa` NADPISUJEMY WYLACZNIE WTEDY, GDY JEST PUSTA — i to jedyna asymetria
+         // wobec pol faktury. Tamte MAJA byc urzedowe; `nazwa` jest wlasna etykieta operatora
+         // na liste wyboru („PRZYKŁAD sp. z o.o."), a REGON oddaje „SPÓŁKA Z OGRANICZONĄ
+         // ODPOWIEDZIALNOŚCIĄ" w calej okazalosci. Podmiana skasowalaby krotka nazwe, po
+         // ktorej ten klient jest rozpoznawalny przy telefonie.
+         nazwa: formularz.nazwa || daneZGus.firma }
+     : formularz; %>
+
+<% if (blad) { %>
+  <p class="pasek-blokada">Nie udało się zapisać: <%= blad %></p>
+<% } %>
+<% if (komunikat) { %><p class="pasek-gus"><%= komunikat %></p><% } %>
+
+<%# ——— LISTA ————————————————————————————————————————————————————————————————————————— %>
+<% if (!otwarty) { %>
+<section class="panel">
+  <div class="panel-glowa">
+    <h2>Klienci B2B <span class="dopisek"><%= klienci.length %> w bazie</span></h2>
+    <%# ⚠️ Przycisk „Dodaj nowego klienta” w nagłówku ekranu ma klasę `btn--glowny`, bo to jedyna %>
+    <%# czynność TWORZĄCA na tej liście — reszta przycisków prowadzi do istniejących wpisów. %>
+    <%# Barwa z palety (`--marka` / `--na-marce` w public/oms-uklad.css), nigdy wpisana wprost: %>
+    <%# arkusz ma wariant jasny i ciemny, więc kolor z palca zadziałałby w jednym i zniknął w drugim. %>
+  </div>
+  <div class="panel-cialo">
+    <% if (!klienci.length) { %>
+      <p class="wyjasnienie">Baza jest pusta. Najszybsza droga: otwórz kartę zamówienia stałego
+        klienta i kliknij „Zapamiętaj tego klienta" — komplet danych jest tam już sprawdzony.
+        Ten formularz jest dla klientów, których zamówienia jeszcze nie ma w panelu.</p>
+    <% } else { %>
+      <table class="tab-pozycje">
+        <thead><tr><th>Klient</th><th>NIP</th><th>Ustalenia</th><th class="kol-akcje"></th></tr></thead>
+        <tbody>
+          <% klienci.forEach(function (k) { %>
+            <tr<%= edytowany && edytowany.id === k.id ? ' class="wiersz-razem"' : '' %>>
+              <td>
+                <%# ⚠️ NAZWA JEST ODNOŚNIKIEM DO KARTY KLIENTA, na której są jego dane oraz
+                    historia zamówień. Karta CZYTA — formularz zapisu otwiera osobny
+                    przycisk obok, żeby kliknięcie w nazwę nie otwierało od razu formularza
+                    z wieloma polami. %>
+                <a href="/klienci/<%= k.id %>/karta"><%= k.nazwa %></a>
+                <% if (!k.aktywny) { %> <span class="znacznik">wygaszony</span><% } %>
+                <div class="sku"><%= k.klucz %></div>
+              </td>
+              <%# NIP W OSOBNEJ KOLUMNIE, mimo ze `opisKlienta` go tez wymienia: to po nim panel %>
+              <%# rozpoznaje klienta przy „Zapamietaj tego klienta", wiec jego BRAK jest %>
+              <%# informacja, ktora ma rzucac sie w oczy — a nie ginac w srodku zdania. %>
+              <td><%= k.nip || '—' %></td>
+              <%# Zdanie sklada DOMENA (`opisKlienta`) — to samo, ktore stoi pod paskiem %>
+              <%# wyboru przy zakladaniu zamowienia. Druga kopia rozjechalaby sie z tamta. %>
+              <td><span class="wyjasnienie"><%= k.opis %></span></td>
+              <td class="kol-akcje"><a class="btn btn--maly" href="/klienci/<%= k.id %>">Edytuj</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    <% } %>
+  </div>
+</section>
+
+<% } %>
+<%# ——— FORMULARZ — WYLACZNIE NA ZADANIE ——————————————————————————————————————————————— %>
+<% if (otwarty) { %>
+<section class="panel panel--edycja" id="formularz">
+  <div class="panel-glowa">
+    <h2><%= edytowany ? `Klient: ${edytowany.nazwa}` : 'Nowy klient B2B' %></h2>
+    <a class="link-edytuj" href="/klienci">Zamknij</a>
+  </div>
+  <div class="panel-cialo">
+    <form method="post" action="/klienci">
+      <%# ⚠️ TEN PRZYCISK MUSI STAĆ PIERWSZY I DLATEGO WYGLĄDA NA ZBĘDNY — ta sama pułapka, %>
+      <%# co na ekranie zakładania zamówienia. Enter w dowolnym %>
+      <%# polu wysyła formularz PRZYCISKIEM DOMYŚLNYM, a domyślnym jest PIERWSZY submit %>
+      <%# w kolejności znaczników — czyli „Pobierz z GUS” niżej. Bez tej kopii operator %>
+      <%# wpisywałby nazwę, wciskał Enter i dostawał komunikat GUS-u zamiast zapisanego klienta. %>
+      <button class="poza-okiem" tabindex="-1" aria-hidden="true">Zapisz</button>
+      <input type="hidden" name="id" value="<%= wart(f.id) %>">
+      <div class="metryczka">
+
+        <section class="panel">
+          <div class="panel-glowa"><h2>Kim jest</h2></div>
+          <div class="panel-cialo">
+            <div class="pola">
+              <label>Nazwa klienta
+                <input name="nazwa" value="<%= wart(f.nazwa) %>" placeholder="np. Przykład sp. z o.o." required>
+              </label>
+              <label>NIP <span class="wyjasnienie">po nim panel rozpoznaje klienta</span>
+                <input name="nip" value="<%= wart(f.nip) %>">
+              </label>
+              <label>Notatka wewnętrzna
+                <input name="komentarz" value="<%= wart(f.komentarz) %>" placeholder="np. dzwonić przed dostawą">
+              </label>
+              <label class="pole-przelacznik">
+                <%# Nowy wpis startuje jako aktywny, bo formularz nowego klienta nie ma powodu zaczynac %>
+                <%# od wygaszenia. ⚠️ Odznaczony checkbox NIE trafia do formularza, a %>
+                <%# `znormalizujKlienta` czyta brak pola jako „aktywny" (karta zamowienia zaklada %>
+                <%# klienta bez tego pola). Znacznik mowi, ze pole BYLO na ekranie — wtedy brak = 0. %>
+                <%# Formularz oddany po odmowie (ma znacznik) pokazuje to, co czlowiek zostawil. %>
+                <input type="hidden" name="aktywny_w_formularzu" value="1">
+                <input type="checkbox" name="aktywny" <%= (f.aktywny_w_formularzu ? f.aktywny : (!f.id || f.aktywny)) ? 'checked' : '' %>>
+                Aktywny — podpowiada się przy zakładaniu zamówienia
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-glowa"><h2>Dane do faktury</h2></div>
+          <div class="panel-cialo">
+            <%# Wynik „Pobierz z GUS" stoi NAD polami, bo rozstrzyga, czy to, co w nich, w ogole %>
+            <%# przyszlo z REGON-u — trzy rodzaje jak na karcie: „ok" (sprawdz i zapisz), „brak" %>
+            <%# (popraw NIP), „blad" (sprobuj pozniej). %>
+            <% if (komunikatGus) { %>
+              <p class="<%= komunikatGus.rodzaj === 'ok' ? 'pasek-gus' : 'pasek-uwaga' %>"><%= komunikatGus.tekst %></p>
+            <% } %>
+            <div class="pola">
+              <label>NIP na fakturze
+                <span class="pole-z-przyciskiem">
+                  <input name="f_nip" value="<%= wart(f.f_nip) %>">
+                  <%# Przycisk WYLACZNIE gdy GUS dziala — bez skonfigurowanego klucza nie ma %>
+                  <%# czego pobierac, a martwy przycisk tylko kusi. %>
+                  <%# %>
+                  <%# ⚠️ `formnovalidate` JEST TU WARUNKIEM DZIALANIA, nie ozdobnikiem: pole %>
+                  <%# „Nazwa" wyzej ma `required`, a GUS-a pyta sie WLASNIE PO TO, zeby te %>
+                  <%# nazwe poznac. Bez tego przegladarka blokowalaby zapytanie na pustym polu, %>
+                  <%# ktore ma dopiero z niego wyjsc. %>
+                  <% if (gusDziala) { %>
+                    <button class="btn btn--maly" formaction="/klienci/gus#formularz" formnovalidate
+                      title="Pobierze nazwę i adres z bazy REGON. Nic nie zapisze — wypełni pola do sprawdzenia.">Pobierz z GUS</button>
+                  <% } %>
+                </span>
+              </label>
+              <label>Nazwa firmy<input name="f_firma" value="<%= wart(f.f_firma) %>"></label>
+              <label>Ulica<input name="f_ulica" value="<%= wart(f.f_ulica) %>"></label>
+              <label>Kod pocztowy<input name="f_kod" value="<%= wart(f.f_kod) %>"></label>
+              <label>Miasto<input name="f_miasto" value="<%= wart(f.f_miasto) %>"></label>
+              <label>E-mail do faktury<input name="f_email" type="email" value="<%= wart(f.f_email) %>"></label>
+              <label class="pole-przelacznik">
+                <input type="checkbox" name="chce_fakture" <%= f.chce_fakture ? 'checked' : '' %>>
+                Zawsze chce fakturę
+              </label>
+              <%# ⚠️ NIC NIE ZAPISUJE — przestawia wartosci miedzy polami i oddaje formularz. %>
+              <%# TA SAMA funkcja, co na ekranie zakladania zamowienia %>
+              <%# (domena/nowe-zamowienie.js: skopiujFaktureDoWysylki), wiec i te same decyzje: %>
+              <%# imie, nazwisko i telefon zostaja NIETKNIETE (kurier wymaga osoby do kontaktu, %>
+              <%# a dane faktury jej nie niosa), a pusty e-mail nie kasuje tego z wysylki. %>
+              <p>
+                <button class="btn btn--maly" formaction="/klienci/kopiuj-do-wysylki#formularz" formnovalidate
+                  title="Przepisze firmę, adres i e-mail z faktury do danych wysyłki. Nic nie zapisze — wypełni pola.">Skopiuj dane do wysyłki</button>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-glowa"><h2>Dane do wysyłki</h2></div>
+          <div class="panel-cialo">
+            <div class="pola">
+              <label>Imię i nazwisko odbiorcy<input name="w_nazwa" value="<%= wart(f.w_nazwa) %>"></label>
+              <label>Firma<input name="w_firma" value="<%= wart(f.w_firma) %>"></label>
+              <label>Ulica<input name="w_ulica" value="<%= wart(f.w_ulica) %>"></label>
+              <label>Kod pocztowy<input name="w_kod" value="<%= wart(f.w_kod) %>"></label>
+              <label>Miasto<input name="w_miasto" value="<%= wart(f.w_miasto) %>"></label>
+              <label>Telefon<input name="w_telefon" value="<%= wart(f.w_telefon) %>"></label>
+              <label>E-mail<input name="w_email" type="email" value="<%= wart(f.w_email) %>"></label>
+              <p class="wyjasnienie">Zostaw puste, jeśli paczki jadą za każdym razem gdzie indziej —
+                zapamiętany adres podstawiałby się przy każdym zamówieniu.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-glowa">
+          <h2>Ustalenia handlowe</h2>
+          <span class="wyjasnienie">podstawiają się na nowe zamówienie</span>
+        </div>
+        <div class="panel-cialo">
+          <div class="pola">
+            <%# ⚠️ B2B TO KANAL RAPORTOWY. Zaznaczone tutaj podstawia sie na zamowienie jako %>
+            <%# MIGAWKA — zmiana tego pola NIE przenosi zamowien juz zalozonych miedzy %>
+            <%# kanalami i nie ma tego robic (domena/kanaly-raportowe.js). %>
+            <label class="pole-przelacznik">
+              <input type="checkbox" name="b2b" <%= f.b2b ? 'checked' : '' %>>
+              Liczony w raportach jako kanał B2B (hurt)
+            </label>
+            <label class="pole-przelacznik">
+              <input type="checkbox" name="rozliczenie_zbiorcze" <%= f.rozliczenie_zbiorcze ? 'checked' : '' %>>
+              Rozliczany zbiorczo — zamówienia wpadają do miesięcznego okresu zamiast dostawać własną fakturę
+            </label>
+            <label>Rabat (%)
+              <input name="rabat_procent" value="<%= wart(f.rabat_procent) %>" inputmode="numeric" placeholder="0">
+            </label>
+            <label>Sposób dostawy
+              <select name="metoda_wysylki">
+                <%# ⚠️ PUSTA OPCJA JEST ZAPISEM „NIE USTALONO”. Bez niej przegladarka %>
+                <%# wysylala pierwsza opcje (DPD) i poprawka samego adresu ustalala klientowi dostawe. %>
+                <option value=""<%= f.metoda_wysylki ? '' : ' selected' %>>nie ustalono</option>
+                <% Object.keys(dostawy).forEach(function (k) { %>
+                  <option value="<%= k %>"<%= f.metoda_wysylki === k ? ' selected' : '' %>><%= dostawy[k] %></option>
+                <% }); %>
+              </select>
+            </label>
+            <%# ⚠️ TU MIESZKA „WYSYLKA GRATIS": 0,00. To jedyne ustalenie, ktorego po wstawieniu %>
+            <%# NIE WIDAC w wypelnionym polu — zero wyglada jak pole niewypelnione — wiec %>
+            <%# `opisKlienta` wymienia je wprost pod paskiem wyboru na ekranie zakladania. %>
+            <label>Koszt dostawy (brutto)
+              <span class="wyjasnienie" id="opis-kosztu">puste = kwota domyślna z Ustawień, 0 = wysyłka gratis</span>
+              <input name="koszt_dostawy_brutto" value="<%= wart(f.koszt_dostawy_brutto) %>" inputmode="decimal" placeholder="0,00">
+            </label>
+            <div>
+              <label class="pole-przelacznik"><input type="checkbox" name="prog_darmowej_dostawy_wlaczony" aria-controls="prog-dostawy" <%= f.prog_darmowej_dostawy_wlaczony ? 'checked' : '' %>> Darmowa dostawa od kwoty</label>
+              <label>Próg darmowej dostawy (zł)
+                <input id="prog-dostawy" name="prog_darmowej_dostawy" value="<%= wart(f.prog_darmowej_dostawy) %>" inputmode="decimal">
+              </label>
+            </div>
+            <div>
+              <label class="pole-przelacznik"><input type="checkbox" name="oplata_obslugi_wlaczony" aria-controls="oplata-obslugi" <%= f.oplata_obslugi_wlaczony ? 'checked' : '' %>> Opłata za obsługę zamówienia</label>
+              <p class="wyjasnienie" id="opis-obslugi">doliczana jako osobna pozycja „Obsługa zamówienia”, gdy paczkę nadaje klient na swojej etykiecie, np. zamówienia dropshipping</p>
+              <label>Opłata za obsługę (zł)
+                <input id="oplata-obslugi" aria-describedby="opis-obslugi" name="oplata_obslugi" value="<%= wart(f.oplata_obslugi) %>" inputmode="decimal">
+              </label>
+            </div>
+            <label>Rodzaj płatności
+              <select name="platnosc">
+                <% Object.keys(platnosci).forEach(function (k) { %>
+                  <option value="<%= k %>"<%= f.platnosc === k ? ' selected' : '' %>><%= platnosci[k] %></option>
+                <% }); %>
+              </select>
+            </label>
+            <label>Termin płatności
+              <select name="termin_platnosci">
+                <option value="">— nie uzgodniono —</option>
+                <option value="<%= terminy.przyOdbiorze %>"<%= f.termin_platnosci === terminy.przyOdbiorze ? ' selected' : '' %>>przy odbiorze</option>
+                <% terminy.dni.forEach(function (d) { %>
+                  <option value="<%= d %>"<%= String(f.termin_platnosci) === String(d) ? ' selected' : '' %>><%= d %> dni</option>
+                <% }); %>
+                <option value="<%= terminy.bezTerminu %>"<%= f.termin_platnosci === terminy.bezTerminu ? ' selected' : '' %>>płatne od razu</option>
+              </select>
+            </label>
+          </div>
+          <p class="wyjasnienie">
+            Rabat (0–<%= rabatMax %>%) wchodzi w ceny pozycji dodawanych z magazynu. Klient go nie
+            widzi — ani na potwierdzeniu przyjęcia zamówienia, ani na fakturze.
+          </p>
+        </div>
+      </section>
+
+      <div class="stopka-edycji">
+        <button class="btn btn--glowny"><%= edytowany ? 'Zapisz zmiany' : 'Dopisz klienta' %></button>
+        <a class="btn" href="/klienci">Anuluj</a>
+      </div>
+    </form>
+  </div>
+</section>
+<script id="przelaczniki-kwot-klienta">
+  document.querySelectorAll('#formularz input[type="checkbox"][aria-controls]').forEach((przelacznik) => {
+    const pole = document.getElementById(przelacznik.getAttribute('aria-controls'));
+    const aktualizuj = () => { pole.disabled = !przelacznik.checked; };
+    przelacznik.addEventListener('change', aktualizuj);
+    aktualizuj();
+  });
+</script>
+<% } %>

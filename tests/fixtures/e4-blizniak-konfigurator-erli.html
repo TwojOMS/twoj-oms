@@ -1,0 +1,39 @@
+<form method="post" action="/ustawienia/integracje/erli/KLUCZ/oferty" aria-labelledby="erli-oferty">
+<input type="hidden" name="wersja" value="1">
+<fieldset><legend>Domyślne dane ofert konta</legend>
+
+<p><label for="erli-oferty-narzutProcent">Narzut %</label><br>
+
+<input id="erli-oferty-narzutProcent" type="text" name="narzutProcent" inputmode="decimal" value="0">
+</p>
+
+<p><label for="erli-oferty-progPotwierdzeniaProcent">Próg potwierdzenia zmiany ceny %</label><br>
+
+<input id="erli-oferty-progPotwierdzeniaProcent" type="text" name="progPotwierdzeniaProcent" inputmode="decimal" value="20">
+</p>
+
+<p><label for="erli-oferty-stalaIlosc">Stała liczba sztuk</label><br>
+
+<input id="erli-oferty-stalaIlosc" type="number" name="stalaIlosc" inputmode="numeric" value="" min="1" max="1000000" step="1" aria-describedby="erli-oferty-stalaIlosc-pomoc"><br><span id="erli-oferty-stalaIlosc-pomoc" class="ust-pomoc">Tyle sztuk OMS wpisze w każdej ofercie ERLI. Po sprzedaży przywraca tę liczbę, więc oferta się nie wyprzedaje. Przy towarze robionym na zamówienie wpisz zapas, np. 50 — to też najwięcej, ile klient kupi w jednym zamówieniu. Możesz zostawić puste i uzupełnić przy wystawianiu oferty.</span>
+</p>
+
+<p><label for="erli-oferty-czasWysylkiDni">Czas wysyłki w dniach roboczych</label><br>
+
+<input id="erli-oferty-czasWysylkiDni" type="number" name="czasWysylkiDni" inputmode="numeric" value="" min="0" max="365" step="1" aria-describedby="erli-oferty-czasWysylkiDni-pomoc"><br><span id="erli-oferty-czasWysylkiDni-pomoc" class="ust-pomoc">Obietnica dla kupującego: w ciągu tylu dni roboczych od zakupu wyślesz paczkę. OMS wpisuje ją w każdą ofertę ERLI i od niej liczy termin wysyłki zamówienia. Przy towarze robionym na zamówienie wpisz realny czas produkcji z zapasem. Możesz zostawić puste i uzupełnić przy wystawianiu oferty.</span>
+</p>
+
+<p><label for="erli-oferty-stawkaVat">Stawka VAT</label><br>
+
+<select id="erli-oferty-stawkaVat" name="stawkaVat">
+<option value="" selected>Wybierz stawkę</option><option value="23">23%</option><option value="8">8%</option><option value="5">5%</option><option value="0">0%</option><option value="zw">zw</option>
+</select>
+</p>
+
+
+<p id="erli-oferty-cenniki">Konto nie ma powiązanego cennika dostaw. <a href="/magazyn/cenniki">Ustaw w Magazyn → Cenniki</a></p>
+<fieldset><legend>Oferty: wstrzymane / czynne</legend>
+<p id="erli-oferty-tryb-pomoc">Przy wstrzymanych ofertach działa podgląd i odczyt, ale OMS nie wysyła zmian ofert do ERLI.</p>
+<p><input id="erli-oferty-wstrzymane" type="radio" name="czynne" value="wstrzymane" checked aria-describedby="erli-oferty-tryb-pomoc"><label for="erli-oferty-wstrzymane">wstrzymane</label></p><p><input id="erli-oferty-czynne" type="radio" name="czynne" value="czynne" aria-describedby="erli-oferty-tryb-pomoc"><label for="erli-oferty-czynne">czynne</label></p>
+</fieldset>
+<button type="submit" class="btn btn--glowny">Zapisz ustawienia ofert</button>
+</fieldset></form>

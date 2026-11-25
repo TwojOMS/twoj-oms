@@ -1,0 +1,882 @@
+<%# MAGAZYN — lista kart produktów (zakładka „Produkty”) i cen w kanałach (`?widok=katalog`).
+
+    ⚠️ WIDOK NICZEGO NIE LICZY I NICZEGO NIE ROZSTRZYGA. Adres miniatury, ceny po polsku,
+    stany i nazwy kanalow przychodza POLICZONE (domena/miniatury.js, domena/kwoty.js,
+    domena/kanaly.js, moduly/magazyn/lista.js) — ta sama zasada, co przy faktury.ejs i liscie
+    zamowien. Druga kopia reguly tutaj rozjechalaby sie z pierwsza przy pierwszej zmianie.
+
+    ⚠️ ANI JEDNEGO KOLORU WPISANEGO WPROST — wszystko z palety w public/oms-uklad.css. Paleta ma
+    wariant jasny i ciemny, wiec wartosc wpisana tutaj zadzialalaby w jasnym i po cichu
+    zniknela w ciemnym (nikt nie oglada obu naraz).
+
+    ⚠️ SKU i dostępny EAN stoją w jednej linii pod nazwą, mniejszym drukiem.
+    Karta bez SKU pokazuje w tym miejscu przygaszone „bez SKU", a nie pustke: brak numeru
+    jest informacja, nie brakiem danych. Sortowanie po SKU zyje w naglowku „Karta". %>
+
+<%# „Dodaj produkt" i „Importuj" w nagłówku. Każdy odnośnik pyta o SWÓJ adres
+    (`mozeAdres` = ta sama mapa praw co strażnik), więc konto bez edycji Magazynu ich nie widzi. %>
+<%_ const akcjeMagazynu = [
+  stany && adminStanowKanalow && mozeAdres('/magazyn/stany/kanaly') ? '<a class="btn btn--maly" href="/magazyn/stany/kanaly">Stany w kanałach</a>' : '',
+  mozeAdres('/magazyn/nowa-karta') ? '<a class="btn btn--maly btn--glowny" href="/magazyn/nowa-karta">Dodaj produkt</a>' : '',
+  mozeAdres('/magazyn/import') ? '<a class="btn btn--maly" href="/magazyn/import">Importuj</a>' : '',
+  mozeAdres(powiazania.adres) ? `<a class="btn btn--maly" href="${powiazania.adres}">${powiazania.etykieta}</a>` : '',
+  liczbaProblemowOfert > 0 ? `<a class="btn btn--maly" href="/magazyn/problemy-ofert">Problemy ofert (${liczbaProblemowOfert})</a>` : '',
+].join(''); _%>
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: "Magazyn", opisHtml: '<span class="menu-ustawien-beta">BETA</span>', akcje: akcjeMagazynu, zakladki: null}) %>
+
+<%# ——— PASEK ODCZYTU ————————————————————————————————————————————————————————
+    ⚠️ Wynik odczytu MUSI byc widoczny na ekranie. Cichy blad kanalu i cichy pusty odczyt
+    daja bowiem dokladnie ten sam obraz, co sklep, w ktorym nic sie nie zmienilo — a hamulec
+    pustego odczytu (moduly/magazyn/services/magazyn-sync.js) zamienia cicha katastrofe w blad TYLKO wtedy, gdy ktos ten blad pokaze.
+
+    ⚠️⚠️ Przyciski odczytu, treści ofert i tworzenia kart są na ekranie importu
+    (`/magazyn/import`). Na liście pasek zostaje WYŁĄCZNIE przy trwaniu albo błędzie — o tym
+    rozstrzyga `otworz` z trasy (`opisPrzebiegu`, `opisPrzebieguTresci`: trwanie i KAŻDY błąd
+    przebiegu albo kanału). Spokój = brak paska. Błąd idzie CAŁYM komunikatem, nie skrótem —
+    napis jest pisany dla człowieka i mówi, co zrobić. %>
+<% if (przebieg.otworz || (trescAllegro && trescAllegro.otworz)) { %>
+<div class="pasek-odczytu"<% if (przebieg.trwa || (trescAllegro && trescAllegro.trwa)) { %> role="status"<% } %>>
+  <% if (przebieg.otworz) { %>
+    <p><b>Odczyt katalogów:</b>
+      <% if (przebieg.trwa) { %>
+        <%= przebieg.streszczenie %><% if (przebieg.postep) { %> · <%= przebieg.postep.etykieta %>: <%= przebieg.postep.zrobione %> z <%= przebieg.postep.zTego %><% } %>
+      <% } else { %>
+        <span class="znacznik znacznik--blad">błąd odczytu</span>
+        <% if (przebieg.blad) { %><%= przebieg.blad %><% } %>
+        <% przebieg.kanaly.filter(function (k) { return k.blad; }).forEach(function (k) { %>
+          <span class="pasek-odczytu__kanal"><%= k.etykieta %>: <%= k.blad %></span>
+        <% }); %>
+      <% } %>
+    </p>
+  <% } %>
+  <% if (trescAllegro && trescAllegro.otworz) { %>
+    <p><b>Treść ofert:</b>
+      <% if (trescAllegro.trwa) { %>
+        <%= trescAllegro.streszczenie %><% if (trescAllegro.postep) { %> · <%= trescAllegro.postep.zrobione %> z <%= trescAllegro.postep.zTego %><% } %>
+      <% } else { %>
+        <span class="znacznik znacznik--blad">błędy pobierania</span>
+        <%= trescAllegro.streszczenie %>
+        <% if (trescAllegro.blad) { %>· <%= trescAllegro.blad %><% } %>
+        <% if (trescAllegro.bledy.length) { %>· ofert z błędem: <%= trescAllegro.bledy.length + trescAllegro.bledyPoza %><% } %>
+        <% trescAllegro.bledy.forEach(function (b) { %>
+          <span class="pasek-odczytu__kanal"><%= b.etykieta %> · <%= b.oferta_id %>: <%= b.blad %></span>
+        <% }); %>
+        <% if (trescAllegro.bledyPoza) { %><span class="pasek-odczytu__kanal">…i jeszcze <%= trescAllegro.bledyPoza %></span><% } %>
+      <% } %>
+    </p>
+  <% } %>
+  <% if (mozeAdres('/magazyn/import')) { %><a href="/magazyn/import">Importuj →</a><% } %>
+</div>
+<% } %>
+
+<%# ——— WYSZUKIWARKA I FILTRY ——————————————————————————————————————————————————
+    ⚠️ FILTRY LACZA SIE Z FRAZA, A NIE KASUJA JEJ. Formularz
+    GET wysyla WYLACZNIE wlasne pola, wiec kazdy z dwoch formularzy nizej niesie wartosci
+    drugiego UKRYTYMI POLAMI — inaczej klikniecie „Filtruj" gubiloby to, czego ktos
+    szukal, a wpisanie frazy kasowaloby zawezenie. Zlamany raz, objawial sie jako
+    „przefiltrowana, ale ZUPELNIE INNA lista".
+
+    ⚠️ Ukryte pola przychodza POLICZONE z trasy (`ukryteWFiltrach`, `ukryteWSzukajce`) i sa
+    ROZNE dla obu formularzy: formularz, ktory ma wlasne pole `kanal`, nie moze wyslac
+    `kanal` drugi raz — Fastify oddaje wtedy tablice, parser odrzuca ja do `null` i filtr
+    znika dokladnie w formularzu, ktory sluzy do jego ustawiania.
+
+    ⚠️ `sort` i `kier` jada TA SAMA droga: sortowanie nie jest filtrem, ale bez tych dwoch
+    pol „Filtruj" na liscie ulozonej po wymiarze wracaloby do kolejnosci domyslnej. %>
+<%# ⚠️ `.pasek-zawezania` JEST CZYSTO WIZUALNY: jeden wspolny pasek zamiast dwoch osobnych
+    ramek jeden pod drugim. Formularze ZOSTAJA OSOBNE (GET nie da sie zagniezdzac ani sklejac
+    — kazdy ma wlasna akcje i wlasny zestaw ukrytych pol), wiec div tylko je opakowuje. %>
+<div class="pasek-zawezania">
+<form class="filtry" method="get" action="/magazyn">
+  <% ukryteWFiltrach.forEach(function (p) { %>
+    <input type="hidden" name="<%= p.name %>" value="<%= p.value %>">
+  <% }); %>
+  <div class="filtry-rzad">
+    <label class="pole-filtra" for="filtr-oferty"><span>Oferty</span>
+      <select id="filtr-oferty" name="oferty">
+        <option value="">Wszystkie</option>
+        <% for (const [v, tekst] of [['bez', 'Bez oferty'], ['z', 'Z ofertą'], ['problem', 'Z problemem lub błędem']]) { %>
+          <option value="<%= v %>"<%= filtry.oferty === v ? ' selected' : '' %>><%= tekst %></option>
+        <% } %>
+      </select>
+    </label>
+    <label class="pole-filtra">
+      <span>Kanał sprzedaży</span>
+      <%# Lista ZAMKNIETA i TA SAMA, ktora rysuje kolumny cen (sklepy, konta Allegro i ERLI). Kanal
+          w filtrze bez kolumny na ekranie — albo odwrotnie — to rozjazd, ktorego nikt nie
+          zauwazy poza kims, kto policzy kolumny. %>
+      <select name="kanal">
+        <option value="">Wszystkie</option>
+        <% kanalyDoFiltra.forEach(function (k) { %>
+          <option value="<%= k.klucz %>"<%- filtry.kanal === k.klucz ? ' selected' : '' %>><%= k.etykieta %></option>
+        <% }); %>
+      </select>
+    </label>
+    <label class="pole-filtra">
+      <span>Kategoria</span>
+      <%# ⚠️ POLE WYBORU, NIE POLE TEKSTOWE, i lista idzie Z BAZY (oms/db/magazyn.js). Filtr
+          dopasowuje CALA nazwe, a nazw sa setki — wpisana z pamieci literowka oddaje pusty
+          ekran, czyli obraz nieodrozialny od „nie ma takich kart".
+
+          ⚠️ Szuka we WSZYSTKICH kategoriach produktu ORAZ w kategorii glownej karty
+          (nadzbior — patrz warunkiKart). Kolumna pokazuje glowna, bo w kolumnie miesci
+          sie jedna; filtrowanie wylacznie po niej gubiloby produkt, ktory jest
+          w „Aplikacjach" jako czwartej z siedmiu. %>
+      <select name="kategoria">
+        <option value="">Wszystkie</option>
+        <% kategorieDoFiltra.forEach(function (k) { %>
+          <option value="<%= k %>"<%- filtry.kategoria === k ? ' selected' : '' %>><%= k %></option>
+        <% }); %>
+      </select>
+    </label>
+    <label class="pole-filtra" for="filtr-marka">
+      <span>Marka</span>
+      <select name="marka" id="filtr-marka">
+        <option value="">Wszystkie</option>
+        <% markiDoFiltra.forEach(function (m) { %>
+          <option value="<%= m %>"<%- filtry.marka === m ? ' selected' : '' %>><%= m %></option>
+        <% }); %>
+      </select>
+    </label>
+    <% if (parametryDoFiltra.length) { %>
+    <label class="pole-filtra" for="filtr-parametr">
+      <span>Parametr</span>
+      <%# Pole wartosci zalezy od typu parametru, a ekran nie ma skryptu: po zmianie parametru
+          „Filtruj” przerysowuje formularz z wlasciwym polem. Ukryte `pz` mowi serwerowi, dla
+          ktorego parametru byly pola ponizej — stara wartosc nie przechodzi na nowy parametr. %>
+      <select id="filtr-parametr" name="parametr">
+        <option value="">—</option>
+        <% parametryDoFiltra.forEach(function (p) { %>
+          <option value="<%= p.id %>"<%- filtry.parametr === p.id ? ' selected' : '' %>><%= p.nazwa %></option>
+        <% }); %>
+      </select>
+    </label>
+    <% } %>
+    <% if (parametrFiltra) { const pf = parametrFiltra; %>
+    <input type="hidden" name="pz" value="<%= pf.id %>">
+    <% if (pf.typ === 'lista') { %>
+    <label class="pole-filtra" for="filtr-pw">
+      <span>Wartość</span>
+      <select name="pw" id="filtr-pw">
+        <option value="">dowolna</option>
+        <% (pf.wartosci ?? []).forEach(function (v) { %>
+          <option value="<%= v %>"<%- filtry.pw === v ? ' selected' : '' %>><%= v %></option>
+        <% }); %>
+      </select>
+    </label>
+    <% } else if (pf.typ === 'liczba') { %>
+    <label class="pole-filtra">
+      <span>Wartość<%= pf.jednostka ? ` (${pf.jednostka})` : '' %></span>
+      <span class="zakres">
+        <input type="text" name="pod" value="<%= wartosci.pod %>" inputmode="decimal" size="5" aria-label="<%= pf.nazwa %> od">
+        <span class="myslnik">–</span>
+        <input type="text" name="pdo" value="<%= wartosci.pdo %>" inputmode="decimal" size="5" aria-label="<%= pf.nazwa %> do">
+      </span>
+    </label>
+    <% } else { %>
+    <label class="pole-filtra" for="filtr-pw">
+      <span>Zawiera</span>
+      <input type="text" name="pw" id="filtr-pw" value="<%= wartosci.pw %>" size="12" autocomplete="off">
+    </label>
+    <% } %>
+    <label class="pole-filtra" for="filtr-pbez">
+      <span>Bez wartości</span>
+      <input type="checkbox" name="pbez" id="filtr-pbez" value="1"<%- filtry.pbez ? ' checked' : '' %>>
+    </label>
+    <% } %>
+    <label class="pole-filtra" for="filtr-brak">
+      <span>Braki danych</span>
+      <select id="filtr-brak" name="brak">
+        <option value="">wszystkie</option>
+        <% brakiDoFiltra.forEach(function (p) { %>
+          <option value="<%= p.klucz %>"<%- filtry.brak === p.klucz ? ' selected' : '' %>><%= p.etykieta %></option>
+        <% }); %>
+      </select>
+    </label>
+    <% if (stany) { %>
+    <label class="pole-filtra" for="filtr-stan">
+      <span>Stan magazynowy</span>
+      <select id="filtr-stan" name="stan">
+        <option value="">wszystkie</option>
+        <option value="jest"<%- filtry.stan === 'jest' ? ' selected' : '' %>>Na stanie (więcej niż 0)</option>
+        <option value="niski"<%- filtry.stan === 'niski' ? ' selected' : '' %>>Niski stan</option>
+        <option value="brak"<%- filtry.stan === 'brak' ? ' selected' : '' %>>Brak (0 i mniej)</option>
+        <option value="minus"<%- filtry.stan === 'minus' ? ' selected' : '' %>>Na minusie</option>
+      </select>
+    </label>
+    <% } %>
+    <label class="pole-filtra">
+      <span>Cena w kanale</span>
+      <%# ⚠️ ZAKRES OPISUJE JEDEN PRODUKT razem z kanalem (jeden EXISTS w zapytaniu): „sklep B od
+          100 zl" nie ma pokazywac karty, ktora w sklepie B kosztuje 20 zl, a setke przekracza
+          dopiero na Allegro. Wartosci wracaja tu ZLOTOWKAMI (filtr zyje w groszach) —
+          przelicza je domena, nie ten widok. %>
+      <span class="zakres">
+        <input type="text" name="cenaOd" value="<%= wartosci.cenaOd %>" inputmode="decimal" size="6" aria-label="Cena od">
+        <span class="myslnik">–</span>
+        <input type="text" name="cenaDo" value="<%= wartosci.cenaDo %>" inputmode="decimal" size="6" aria-label="Cena do">
+      </span>
+    </label>
+    <button class="btn btn--glowny" type="submit">Filtruj</button>
+  </div>
+  <% if (filtrowane) { %>
+    <div class="chipy">
+      <a class="chipy-wyczysc" href="<%= adresBezFiltrow %>">Wyczyść zawężenie</a>
+      <%# Liczba wynikow stoi PRZY zawezeniu, a nie pod tabela: to ona mowi, czy pusty ekran
+          jest pusty magazynem, czy filtrem. %>
+      <span class="wynik-filtra"><%= napisWynikuFiltra %></span>
+    </div>
+  <% } %>
+</form>
+
+<%# Wyszukiwarka: zwykly formularz GET, bez JavaScriptu — ten ekran nie ma wlasnego skryptu.
+    Dzieki temu wynik ma WLASNY ADRES, ktory da sie odswiezyc i wkleic. Szuka po nazwie
+    i po SKU (oms/db/magazyn.js). %>
+<form class="szukajka" method="get" action="/magazyn" role="search">
+  <% ukryteWSzukajce.forEach(function (p) { %>
+    <input type="hidden" name="<%= p.name %>" value="<%= p.value %>">
+  <% }); %>
+  <label class="szukajka-pole">
+    <span class="szukajka-etykieta">Szukaj karty</span>
+    <input type="search" name="fraza" value="<%= wartosci.fraza %>" autocomplete="off"
+      placeholder="nazwa karty albo SKU">
+  </label>
+  <button type="submit">Szukaj</button>
+  <% if (filtry.fraza) { %><a class="szukajka-wyczysc" href="<%= adresBezFiltrow %>">Wyczyść</a><% } %>
+</form>
+</div>
+
+<%# ——— BELKA AKCJI I TABELA W JEDNYM FORMULARZU ————————————————————————————————
+    Pola wyboru stoja W WIERSZACH tabeli, a belka nad nia — wiec oba musza siedziec w TYM
+    SAMYM formularzu. Formularzy nie wolno zagniezdzac, dlatego formularze filtrow (GET)
+    stoja wyzej i osobno.
+
+    ⚠️⚠️ CZTERY AKCJE W JEDNEJ BELCE. Osobny panel dla kazdej, jeden pod drugim, to cztery
+    pelne sekcje z naglowkami i polami czytane naraz, zanim pokaze sie pierwszy wiersz
+    tabeli. Dlatego kazda jest chipem `<details name="akcja">`
+    w jednej przyklejonej belce, a wspolne `name` sprawia, ze otwarcie jednej ZAMYKA
+    pozostale — akordeon robi przegladarka, bez ani jednej linijki JavaScriptu (ten ekran nie ma
+    wlasnego skryptu). Przegladarka, ktora `name` na `<details>` nie zna, zostawi
+    otwarte dwa naraz; to jedyny skutek braku obslugi i jest nieszkodliwy.
+
+    ⚠️ ZAZNACZENIA W TABELI PRZEZYWAJA OTWIERANIE AKCJI, bo `<details>` niczego nie
+    przeladowuje. Gdyby akcje przelaczalo sie odnosnikiem (nowy adres), kazde przelaczenie
+    kasowaloby odhaczone wiersze — czyli dokladnie to, czego belka ma nie robic.
+
+    ⚠️ CHIPY STOJA ZAWSZE W JEDNYM WIERSZU, a cialo otwartej akcji lezy POD nimi na cala
+    szerokosc belki. Dlatego `<details>` niesie sam `<summary>`, a ciala stoja w znacznikach
+    za wszystkimi chipami: cialo wewnatrz `<details>` lamaloby wiersz pod SWOIM chipem
+    i spychalo dalsze chipy w dol. Ktore cialo widac, rozstrzyga `:has` w oms-uklad.css
+    (`#akcja-…[open]`), bez JavaScriptu; `aria-controls` laczy chip z jego cialem.
+
+    ⚠️ W `<summary>` NIE WOLNO STAWIAC PRZYCISKU SUBMIT. Klikniecie w podsumowanie przelacza
+    `<details>` i przegladarki roznie rozstrzygaja, co ma sie stac z przyciskiem w srodku:
+    albo formularz wysyla sie przy samym rozwijaniu akcji, albo przycisk nie robi nic.
+    Przyciski stoja WYLACZNIE w ciele akcji, nigdy w jej naglowku.
+
+    ⚠️⚠️ FORMULARZ PROWADZI NA PODGLAD (`/magazyn/hurt`), NIGDY WPROST NA ZAPIS. Podglad jest
+    obowiazkowy i jest OSOBNA trasa: jedno klikniecie dotyka setek kart, a z wymiaru, ktory
+    tak powstanie, liczy sie paczka, gabaryt i wymiar w sklepie.
+
+    ⚠️⚠️ PUSTE POLE ZNACZY „NIE RUSZAJ", ODWROTNIE NIZ NA KARCIE PRODUKTU. Tam puste pole KASUJE
+    wartosc i jest to bezpieczne, bo czlowiek patrzy na jedna karte. Tutaj pol jest kilka
+    naraz: gdyby puste kasowalo, ustawienie samej wagi wyczyscilo by wymiary
+    i kategorie setkom kart jednym kliknieciem. Regula stoi w domena/magazyn-hurt.js.
+
+    Formularz wysyła checkboxy `zaznaczone` z tabeli i wartość `zakres` klikniętego przycisku.
+    Wspólne pole `zakres` zdublowałoby tę wartość i Fastify zwróciłby tablicę. %>
+<form method="post" action="/magazyn/hurt">
+  <div class="belka-akcji">
+    <span class="belka-akcji-etykieta">Zaznaczone karty:</span>
+    <% if (kontaOfert.length) { %>
+      <details class="akcja" name="akcja" id="akcja-oferty">
+        <summary aria-controls="oferty-pasek">Wystaw oferty</summary>
+      </details>
+    <% } %>
+
+<%# ——— EDYTUJ (edycja hurtem) — lista zmian ———————————————————————————————————————— %>
+    <details class="akcja" name="akcja" id="akcja-edytuj">
+      <summary aria-controls="hurt-pasek">Edytuj</summary>
+    </details>
+
+<%# ——— NADAJ SKU ————————————————————————————————————————————————————————————————
+    ⚠️⚠️ TEN SAM FORMULARZ, CO AKCJA HURTU, I MUSI TAK BYC: pola wyboru kart stoja
+    w WIERSZACH tabeli nizej, a formularzy nie wolno zagniezdzac. Osobny przycisk prowadzi
+    gdzie indziej przez `formaction` — bez jednej linijki JavaScriptu (ten ekran nie ma wlasnego skryptu).
+    Skutek uboczny jest nazwany i pilnowany testem: zadanie generatora niesie pola hurtu
+    (i odwrotnie), a zadna z tych tras nie ma prawa ich uzyc — obie czytaja WYLACZNIE
+    po wlasnej bialej liscie. Zwiniecie akcji NICZEGO tu nie zmienia: `display: none` chowa
+    cialo przed OKIEM, a nie przed formularzem — zamknieta akcja dalej wysyla swoje pola.
+
+    ⚠️⚠️ PRZYCISK PROWADZI NA PODGLAD (`/magazyn/sku-podglad`), NIGDY WPROST NA NADANIE.
+    Podglad jest obowiazkowy i jest OSOBNA trasa: numer nadany tutaj pojedzie pozniej
+    do sklepow i stanie sie tozsamoscia produktu. %>
+    <details class="akcja" name="akcja" id="akcja-sku">
+      <summary aria-controls="sku-pasek">Nadaj SKU</summary>
+    </details>
+
+    <details class="akcja" name="akcja" id="akcja-aktualizuj-oferty">
+      <summary aria-controls="aktualizuj-oferty-pasek">Aktualizuj oferty</summary>
+    </details>
+
+<%# ——— CIAŁA AKCJI ————————————————————————————————————————————————————————————————
+    Stoją ZA wszystkimi chipami, żeby otwarta akcja nie spychała dalszych chipów pod siebie.
+    Widać tylko ciało otwartego chipa — reguła `:has` w oms-uklad.css. %>
+    <% if (kontaOfert.length) { %>
+      <section class="akcja-cialo" id="oferty-pasek">
+          <%# Konta ERLI i Allegro; konto Allegro bez zgody na oferty wyszarzone z powodem. %>
+          <% const pierwszeZeZgoda = kontaOfert.find((x) => x.zgoda); %>
+          <fieldset class="konta-ofert">
+            <legend>Konto</legend>
+            <% kontaOfert.forEach(k => { %>
+              <label class="konto-kafel">
+                <input type="radio" name="konto" value="<%= k.klucz %>"<% if (k === pierwszeZeZgoda) { %> checked<% } %><% if (!k.zgoda) { %> disabled<% } %>>
+                <img src="/public<%= k.logo %>" alt="" width="40" height="40">
+                <span class="konto-kafel-nazwa"><%= k.nazwa %></span>
+                <span class="konto-kafel-kanal"><%= k.kanal %><% if (k.sandbox) { %> · sandbox<% } %></span>
+                <% if (!k.zgoda) { %><small>Brak zgody na zapis ofert — połącz ponownie w Ustawieniach → Integracje</small><% } %>
+              </label>
+            <% }); %>
+          </fieldset>
+          <button class="btn btn--drugi" type="submit" formaction="/magazyn/oferty/podglad" name="zakres" value="zaznaczone">Pokaż podgląd — dla zaznaczonych</button>
+          <% if (kontaOfert.some(k => k.allegro && k.zgoda)) { %><button class="btn btn--drugi" type="submit" formaction="/magazyn/oferty/aktywuj">Aktywuj w Allegro — szkice zaznaczonych</button><% } %>
+      </section>
+    <% } %>
+    <section class="akcja-cialo hz" id="hurt-pasek">
+        <%# ⚠️ ZAWEZENIE JEDNYM POLEM, nie siedmioma osobnymi. Filtr ma własne pola o nazwach,
+            które mogłyby się powtórzyć w akcjach — te same nazwy w jednym formularzu wracają
+            z Fastify jako TABLICA i kasują się nawzajem. Składane przez `adresMagazynu`.
+
+            ⚠️ POLE ZOSTAJE W CIELE TEJ AKCJI i jest JEDNO NA CAŁY FORMULARZ. Wyniesione do
+            belki albo powtórzone przy każdej akcji wracałoby z Fastify jako TABLICA. %>
+        <input type="hidden" name="zawezenie" value="<%= zawezenieHurtu %>">
+        <%# Wiersze zmian powstają w przeglądarce z szablonów niżej. Bez skryptu lista nie ma jak
+            ożyć, więc mówimy to wprost zamiast pokazywać martwe przyciski. %>
+        <noscript><p class="akcja-zasada">Edycja hurtowa wymaga włączonego JavaScriptu.</p></noscript>
+        <ol class="hz-lista" id="hz-lista" aria-label="Zmiany do wprowadzenia"></ol>
+        <button type="button" class="btn hz-kolejna" id="hz-kolejna" hidden>+ Dodaj kolejną zmianę</button>
+        <div class="hz-menu" id="hz-menu" role="group" aria-labelledby="hz-menu-tytul" hidden>
+          <div class="hz-menu-glowa">
+            <p class="hz-tytul" id="hz-menu-tytul">Co zmieniasz w zaznaczonych kartach?</p>
+            <button type="button" class="btn hz-menu-zamknij" id="hz-menu-zamknij" hidden>Anuluj</button>
+          </div>
+          <div class="hz-grupy">
+            <div class="hz-grupa">
+              <p>Ceny</p>
+              <button type="button" class="btn hz-opcja" data-z="cena">Cena katalogowa</button>
+              <button type="button" class="btn hz-opcja" data-z="stawka">Stawka VAT</button>
+              <button type="button" class="btn hz-opcja" data-z="zakup">Cena zakupu netto</button>
+            </div>
+            <div class="hz-grupa">
+              <p>Dane karty</p>
+              <button type="button" class="btn hz-opcja" data-z="marka">Marka</button>
+              <button type="button" class="btn hz-opcja" data-z="kategoria">Kategoria główna</button>
+            </div>
+            <div class="hz-grupa">
+              <p>Parametry</p>
+              <button type="button" class="btn hz-opcja" data-z="szerokosc">Szerokość (cm)</button>
+              <button type="button" class="btn hz-opcja" data-z="wysokosc">Wysokość (cm)</button>
+              <button type="button" class="btn hz-opcja" data-z="glebokosc">Głębokość (cm)</button>
+              <button type="button" class="btn hz-opcja" data-z="waga">Waga (kg)</button>
+            </div>
+            <% const parametryHurtu = locals.parametryKart || []; %>
+            <% const nazwaParametru = (p) => p.typ === 'liczba' && p.jednostka ? `${p.nazwa} (${p.jednostka})` : p.nazwa; %>
+            <% if (parametryHurtu.length) { %>
+            <div class="hz-grupa">
+              <p>Parametry własne</p>
+              <% parametryHurtu.forEach(function (p) { %>
+              <button type="button" class="btn hz-opcja" data-z="parametr-<%= p.id %>"><%= nazwaParametru(p) %></button>
+              <% }); %>
+              <% if (locals.mozeUstawieniaMagazynu) { %><a class="hz-ustawienia" href="/magazyn/ustawienia/parametry">Magazyn → Ustawienia → Parametry kart</a><% } %>
+            </div>
+            <% } %>
+            <% const cennikiHurtu = locals.cennikiHurtu || { oms: [], konta: [] }; %>
+            <% if (cennikiHurtu.oms.length || cennikiHurtu.konta.length) { %>
+            <div class="hz-grupa">
+              <p>Wysyłka</p>
+              <button type="button" class="btn hz-opcja" data-z="cennik">Cennik dostaw</button>
+            </div>
+            <% } %>
+            <div class="hz-grupa">
+              <p>Inne</p>
+              <button type="button" class="btn hz-opcja" data-z="bezpieczenstwo">Informacja o bezpieczeństwie</button>
+              <% if (stany) { %><button type="button" class="btn hz-opcja" data-z="prog">Próg niskiego stanu</button><% } %>
+            </div>
+          </div>
+        </div>
+
+        <%# ⚠️⚠️ ZAKRES JEDZIE Z KLIKNIĘTYM PRZYCISKIEM — patrz uwaga nad formularzem. Ten panel
+            działa wyłącznie na zaznaczonych: zmiana „wszystkich pasujących” byłaby zbyt łatwa
+            do kliknięcia przy liście zmian zbudowanej z kilku wierszy. %>
+        <div class="hz-stopka" id="hz-stopka" hidden>
+          <div class="akcja-przyciski">
+            <button class="btn btn--glowny" type="submit" name="zakres" value="zaznaczone">Pokaż, co się zmieni — <span data-hz-ile>zaznaczone</span></button>
+          </div>
+        </div>
+
+        <%# Szablony wierszy. Zawartość <template> nie jedzie z formularzem — pole istnieje
+            dopiero po wybraniu pozycji z listy, więc niewybrane zmiany nie mogą się wysłać.
+            Puste pole w dodanym wierszu dalej znaczy „bez zmian” (tak czyta je serwer). %>
+        <template id="hz-szablony">
+          <%# Cena: „o %” i „o kwotę” liczą od ceny każdej karty (karty bez ceny pominą); „ustaw
+              kwotę” zapisuje jedną cenę dokładnie, więc zaokrąglenie znika (skrypt i CSS :has). %>
+          <li data-zmiana="cena">
+            <span class="hz-nazwa">Cena katalogowa</span>
+            <div class="hz-pola">
+              <label class="pole-filtra"><span>Jak</span>
+                <select name="cena_tryb">
+                  <option value="o_procent">zmień o %</option>
+                  <option value="o_kwote">zmień o kwotę (zł)</option>
+                  <option value="na_kwote">ustaw kwotę (zł)</option>
+                </select>
+              </label>
+              <%# Bez inputmode: klawiatura „decimal” na iOS nie ma minusa, a pole przyjmuje obniżkę. %>
+              <label class="pole-filtra"><span>Wartość</span>
+                <input type="text" name="cena_wartosc" size="14" autocomplete="off" placeholder="np. +10 albo -5,50"
+                       aria-describedby="hz-cena-podpowiedz">
+              </label>
+              <label class="pole-filtra hurt-zaokraglenie"><span>Zaokrąglenie</span>
+                <select name="cena_zaokraglenie">
+                  <option value="grosz" selected>do grosza</option>
+                  <option value="99">końcówka ,99</option>
+                  <option value="zloty">do pełnej złotówki</option>
+                </select>
+              </label>
+              <small class="hz-podpowiedz" id="hz-cena-podpowiedz">Bez znaku = w górę, „-” = w dół.</small>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: Cena katalogowa">✕</button>
+          </li>
+          <%# Pusta pozycja selectów znaczy „nie zmieniaj”, a NIE „skasuj” — wiersz dodany przez
+              pomyłkę nie ustawi pierwszej wartości z listy wszystkim zaznaczonym kartom. %>
+          <li data-zmiana="stawka">
+            <span class="hz-nazwa">Stawka VAT</span>
+            <div class="hz-pola">
+              <label class="pole-filtra"><span>Nowa stawka</span>
+                <select name="stawka_vat">
+                  <option value="">— nie zmieniaj —</option>
+                  <% stawkiDoHurtu.forEach(function (s) { %>
+                  <option value="<%= s.klucz %>"><%= s.etykieta %></option>
+                  <% }); %>
+                </select>
+              </label>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: Stawka VAT">✕</button>
+          </li>
+          <%# Cena zakupu ma własną tabelę z historią: hurt DOPISUJE cenę od dnia „od”, starych nie
+              nadpisuje. Kwota netto w złotych, ten sam zapis co na karcie („13,10”). %>
+          <li data-zmiana="zakup">
+            <span class="hz-nazwa">Cena zakupu netto</span>
+            <div class="hz-pola">
+              <label class="pole-filtra"><span>Kwota (zł)</span>
+                <input type="text" name="cena_zakupu_netto" inputmode="decimal" size="8" autocomplete="off" placeholder="np. 13,10"
+                       aria-describedby="hz-zakup-podpowiedz">
+              </label>
+              <label class="pole-filtra"><span>Obowiązuje od</span>
+                <input type="date" name="cena_zakupu_od" aria-describedby="hz-zakup-podpowiedz">
+              </label>
+              <small class="hz-podpowiedz" id="hz-zakup-podpowiedz">Puste „od” = dziś. Nowa cena dochodzi do historii; wcześniejsze zostają.</small>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: Cena zakupu netto">✕</button>
+          </li>
+          <%# Słownik albo nowa marka — nie obie naraz (serwer odmawia), stąd pusta pozycja słownika. %>
+          <li data-zmiana="marka">
+            <span class="hz-nazwa">Marka</span>
+            <div class="hz-pola">
+              <label class="pole-filtra"><span>Ze słownika</span>
+                <select name="marka">
+                  <option value="">— nie zmieniaj —</option>
+                  <% markiDoHurtu.forEach(function (m) { %>
+                  <option value="<%= m %>"><%= m %></option>
+                  <% }); %>
+                </select>
+              </label>
+              <label class="pole-filtra"><span>albo nowa</span>
+                <input type="text" name="marka_nowa" maxlength="200" size="16" autocomplete="off" placeholder="nazwa nowej marki">
+              </label>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: Marka">✕</button>
+          </li>
+          <li data-zmiana="kategoria">
+            <span class="hz-nazwa">Kategoria główna</span>
+            <div class="hz-pola">
+              <label class="pole-filtra"><span>Nowa kategoria</span>
+                <select name="kategoria_glowna">
+                  <option value="">— nie zmieniaj —</option>
+                  <% kategorieDoFiltra.forEach(function (k) { %>
+                  <option value="<%= k %>"><%= k %></option>
+                  <% }); %>
+                </select>
+              </label>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: Kategoria główna">✕</button>
+          </li>
+          <%# Wymiary w centymetrach, waga w kilogramach — przelicza domena, ta sama funkcja co na
+              karcie. Napis niezrozumiały ODMAWIA CAŁEGO zapisu. Puste pole nie kasuje, dlatego
+              kasowanie to osobne pole wyboru „wyczyść wartość”. %>
+          <% [['szerokosc', 'szerokosc_cm', 'Szerokość (cm)', 'cm'], ['wysokosc', 'wysokosc_cm', 'Wysokość (cm)', 'cm'],
+              ['glebokosc', 'glebokosc_cm', 'Głębokość (cm)', 'cm'], ['waga', 'waga_kg', 'Waga (kg)', 'kg']].forEach(function ([klucz, pole, nazwa, jednostka]) { %>
+          <li data-zmiana="<%= klucz %>">
+            <span class="hz-nazwa"><%= nazwa %></span>
+            <div class="hz-pola">
+              <label class="pole-filtra"><span>Nowa wartość (<%= jednostka %>)</span>
+                <input type="text" inputmode="decimal" name="<%= pole %>" size="6" autocomplete="off">
+              </label>
+              <label class="hz-wyczysc"><input type="checkbox" name="<%= pole %>_wyczysc" value="tak"> wyczyść wartość</label>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: <%= nazwa %>">✕</button>
+          </li>
+          <% }); %>
+          <% parametryHurtu.forEach(function (p) { %>
+          <li data-zmiana="parametr-<%= p.id %>">
+            <span class="hz-nazwa"><%= nazwaParametru(p) %> <small class="hz-wlasny">parametr własny</small></span>
+            <div class="hz-pola">
+              <% if (p.typ === 'lista') { %>
+              <label class="pole-filtra"><span>Nowa wartość</span>
+                <select name="parametr_<%= p.id %>">
+                  <option value="">— nie zmieniaj —</option>
+                  <% (p.wartosci || []).forEach(function (w) { %>
+                  <option value="<%= w %>"><%= w %></option>
+                  <% }); %>
+                </select>
+              </label>
+              <% } else if (p.typ === 'liczba') { %>
+              <label class="pole-filtra"><span><%= p.jednostka ? `Nowa wartość (${p.jednostka})` : 'Nowa wartość' %></span>
+                <input type="text" inputmode="decimal" name="parametr_<%= p.id %>" size="8" autocomplete="off">
+              </label>
+              <% } else { %>
+              <label class="pole-filtra"><span>Nowa wartość</span>
+                <input type="text" name="parametr_<%= p.id %>" size="16" autocomplete="off">
+              </label>
+              <% } %>
+              <label class="hz-wyczysc"><input type="checkbox" name="parametr_<%= p.id %>_wyczysc" value="tak"> wyczyść wartość</label>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: <%= nazwaParametru(p) %>">✕</button>
+          </li>
+          <% }); %>
+          <%# Informacja o bezpieczeństwie (GPSR). Powrót do tekstu domyślnego konta to osobne
+              pole wyboru, bo puste pole niczego nie kasuje. Oba naraz = odmowa serwera. %>
+          <li data-zmiana="bezpieczenstwo">
+            <span class="hz-nazwa">Informacja o bezpieczeństwie</span>
+            <div class="hz-pola hz-pola--szerokie">
+              <label class="pole-filtra hz-tekst"><span>Tekst (do <%= limitInformacjiBezpieczenstwa %> znaków)</span>
+                <textarea name="informacja_bezpieczenstwa" rows="6" maxlength="<%= limitInformacjiBezpieczenstwa %>" aria-describedby="hz-informacja-podpowiedz"></textarea>
+              </label>
+              <label class="hz-wyczysc"><input type="checkbox" name="informacja_bezpieczenstwa_domyslna" value="tak"> wróć do tekstu domyślnego konta</label>
+              <small class="hz-podpowiedz" id="hz-informacja-podpowiedz">Zastępuje też załączniki z Allegro.</small>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: Informacja o bezpieczeństwie">✕</button>
+          </li>
+          <%# Cennik dostaw: cennik OMS karty i wybór z listy każdego konta. Pusta pozycja = bez zmian,
+              usunięcie to osobna pozycja — wiersz dodany przez pomyłkę nie skasuje wyborów kart.
+              Konto bez pobranej listy nie ma z czego wybrać, więc pole jest wyłączone z wyjaśnieniem. %>
+          <% if (cennikiHurtu.oms.length || cennikiHurtu.konta.length) { %>
+          <li data-zmiana="cennik">
+            <span class="hz-nazwa">Cennik dostaw</span>
+            <div class="hz-pola">
+              <% if (cennikiHurtu.oms.length) { %>
+              <label class="pole-filtra"><span>Cennik OMS</span>
+                <select name="cennik_oms_hurt">
+                  <option value="">— bez zmian —</option>
+                  <option value="__usun__">— usuń (według rozmiaru) —</option>
+                  <% cennikiHurtu.oms.forEach(function (c) { %>
+                  <option value="<%= c.id %>"><%= c.etykieta %></option>
+                  <% }); %>
+                </select>
+              </label>
+              <% } %>
+              <% cennikiHurtu.konta.forEach(function (k) { %>
+              <label class="pole-filtra"><span><%= k.etykieta %></span>
+                <% if (k.cenniki) { %>
+                <select name="cennik_konta_hurt_<%= k.klucz %>">
+                  <option value="">— bez zmian —</option>
+                  <option value="__usun__">— usuń wybór konta —</option>
+                  <% k.cenniki.forEach(function (c) { %>
+                  <option value="<%= c.wartosc %>"><%= c.nazwa %></option>
+                  <% }); %>
+                </select>
+                <% } else { %>
+                <select name="cennik_konta_hurt_<%= k.klucz %>" disabled aria-describedby="hz-cennik-podpowiedz">
+                  <option value="">— bez zmian —</option>
+                </select>
+                <% } %>
+              </label>
+              <% }); %>
+              <%# Jedno wyjaśnienie dla wszystkich kont bez listy — powtórzone przy każdym czytałoby się jak osobne błędy. %>
+              <% if (cennikiHurtu.konta.some(function (k) { return !k.cenniki; })) { %>
+              <small class="hz-podpowiedz" id="hz-cennik-podpowiedz"><%= cennikiHurtu.listaNiepobrana %></small>
+              <% } %>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: Cennik dostaw">✕</button>
+          </li>
+          <% } %>
+          <% if (stany) { %>
+          <li data-zmiana="prog">
+            <span class="hz-nazwa">Próg niskiego stanu</span>
+            <div class="hz-pola">
+              <label class="pole-filtra"><span>Sztuk</span>
+                <input type="text" inputmode="numeric" name="prog_niskiego_stanu" size="6" autocomplete="off">
+              </label>
+              <label class="hz-wyczysc"><input type="checkbox" name="prog_niskiego_stanu_bez" value="tak"> bez progu</label>
+            </div>
+            <button type="button" class="btn hz-usun" aria-label="Usuń zmianę: Próg niskiego stanu">✕</button>
+          </li>
+          <% } %>
+        </template>
+        <script type="module" src="<%= zasob('edycja-hurtowa.js') %>"></script>
+    </section>
+    <section class="akcja-cialo" id="sku-pasek">
+        <label class="pole-filtra">
+          <span>Wzorzec numeru</span>
+          <%# ⚠️ POLE TEKSTOWE, BO WZORZEC JEST DECYZJA, a nie wyborem z listy — ale kazdy
+              napis, ktorego generator nie rozumie, ODMAWIA calosci (domena/sku-generator.js).
+              Nierozpoznane pole w klamrach nie ma prawa wyladowac w numerze doslownie. %>
+          <input type="text" name="wzorzec" size="26" placeholder="np. LMP-{kategoria}-{nnn}">
+        </label>
+        <span class="wynik-filtra">
+          {kategoria} = kategoria główna karty, {kat} = 3 pierwsze litery kategorii, {nazwa} = 5 pierwszych liter nazwy,
+          {nnn} = kolejny wolny numer.
+        </span>
+
+        <div class="akcja-przyciski">
+          <button class="btn btn--glowny" type="submit" formaction="/magazyn/sku-podglad"
+            name="zakres" value="zaznaczone">
+            Pokaż proponowane numery — dla zaznaczonych
+          </button>
+        </div>
+        <p class="akcja-zasada">Karta, która ma już numer, nigdy nie dostaje nowego.</p>
+    </section>
+    <section class="akcja-cialo" id="aktualizuj-oferty-pasek">
+      <p class="aktualizuj-oferty-podtytul">Przenieś wybrane dane z karty do istniejących ofert i produktów w kanałach.</p>
+      <ol class="aktualizuj-oferty-kroki">
+        <li><strong>Porównaj oferty</strong> — odczyt aktualnych danych z kanałów</li>
+        <li><strong>Wybierz zmiany</strong> — sprawdzisz je przed wysłaniem</li>
+        <li><strong>Wyślij aktualizację</strong> — tylko wybrane dane</li>
+      </ol>
+      <div class="akcja-przyciski">
+        <button class="btn btn--glowny" type="submit" formaction="/magazyn/aktualizuj-oferty"
+          name="zakres" value="zaznaczone">
+          Pobierz i porównaj oferty — dla zaznaczonych
+        </button>
+      </div>
+      <p class="akcja-zasada">Porównanie niczego nie wysyła. Nowe oferty wystawisz na karcie produktu.</p>
+    </section>
+  </div>
+
+<%# Zakładki są poza przewijakiem, żeby zawsze mieściły się w oknie. %>
+<div class="tabela-glowa">
+  <nav class="magazyn-zakladki" aria-label="Widoki magazynu">
+    <% for (const zakladka of zakladki) { %>
+      <a href="<%= zakladka.adres %>"<% if (zakladka.aktywna) { %> aria-current="page"<% } %>><%= zakladka.etykieta %></a>
+    <% } %>
+  </nav>
+  <span class="wynik-filtra"><%= opisZawezenia %></span>
+</div>
+
+<%# ——— TABELA KART —————————————————————————————————————————————————————————
+    Tabela przewija sie SAMA, zamiast rozpychac strone: kolumny i miniatury zjechaly
+    juz raz w bok razem z akcjami, czyli z rzeczami, ktore maja stac w miejscu.
+
+    ⚠️⚠️ BELKA AKCJI STOI PONAD TYM PRZEWIJAKIEM I MA TAK ZOSTAC. `position: sticky` przestaje
+    dzialac w KAZDYM przodku majacym `overflow` inny niz `visible`, a `.przewijak-tabeli` ma
+    `overflow-x: auto` — wciagniecie belki do srodka (albo owiniecie jej nowym przewijakiem)
+    odklei ja po cichu: znacznik i klasy wygladaja wtedy poprawnie, a belka zjezdza z ekranu
+    przy pierwszym przewinieciu. %>
+<% if (stany) { %>
+  <%# Pasek stanow magazynowych; bez wlaczonych stanow (Ustawienia → Magazyn) go nie ma. %>
+  <p class="magazyn-stany">
+    <b>Stany magazynowe</b> liczone od <%= stany.od %>:
+    <% if (stany.naMinusie) { %><a class="stan-minus" href="<%= stany.adresMinusa %>"><%= stany.naMinusie %> na minusie</a><% } else { %>nic na minusie<% } %>
+    · <a href="<%= stany.adresNiskiegoStanu %>"><%= stany.zNiskimStanem %> z niskim stanem</a>
+    · <a href="<%= stany.adresBezKarty %>">pozycje zamówień bez karty: <%= stany.bezKarty %></a>
+    · <a href="<%= stany.adresImportu %>">Import stanu otwarcia</a>
+  </p>
+<% } %>
+<div class="przewijak-tabeli" tabindex="0" role="region" aria-label="Lista kart magazynu">
+  <table class="tresc-lista magazyn-tabela">
+    <thead>
+      <%# Naglowek sortujacy: odnosnik, stan „po tej kolumnie sortujemy" i strzalka przychodza
+          POLICZONE z trasy (`sortowanie`). ⚠️ `aria-sort` nie jest ozdoba — nazwa sortowania
+          spoza bialej listy WRACA DO DOMYSLNEJ, wiec bez tego znacznika ekran pokazywalby
+          jedna kolejnosc, a adres twierdzil drugie. %>
+      <tr>
+        <%# Odnośnik zachowuje filtry i kolejność. Serwer zaznacza pola wierszy,
+            a użytkownik może potem odznaczyć poszczególne karty. %>
+        <th class="kol-zazn">
+          <% if (zaznaczWszystkie) { %>
+            <a class="zaznacz-wszystkie" href="<%= adresOdznaczWszystkie %>" aria-label="Odznacz wszystkie karty na liście">odznacz</a>
+          <% } else { %>
+            <%# Napis krotki („zaznacz", nie „zaznacz wszystkie"), bo to on wyznacza szerokosc
+                calej kolumny — a ta ma byc waska. Pelne zdanie zostaje w `aria-label`. %>
+            <a class="zaznacz-wszystkie" href="<%= adresZaznaczWszystkie %>" aria-label="Zaznacz wszystkie karty na liście">zaznacz</a>
+          <% } %>
+        </th>
+        <th class="kol-mini"></th>
+        <th class="komorka-karta" <% if (sortowanie.nazwa.aria) { %>aria-sort="<%= sortowanie.nazwa.aria %>"<% } %>>
+          <a class="zaznacz-wszystkie" href="<%= sortowanie.nazwa.adres %>">Karta <%= sortowanie.nazwa.strzalka %></a>
+          <%# Sortowanie po SKU nie ma wlasnej kolumny (SKU stoi pod nazwa), wiec ma wlasny
+              odnosnik TUTAJ — drugi wariant kolejnosci tej samej kolumny. %>
+          <span class="magazyn-brak">/</span>
+          <a class="zaznacz-wszystkie" href="<%= sortowanie.sku.adres %>">SKU <%= sortowanie.sku.strzalka %></a>
+        </th>
+        <th scope="col" <% if (sortowanie.marka.aria) { %>aria-sort="<%= sortowanie.marka.aria %>"<% } %>>
+          <a class="zaznacz-wszystkie" href="<%= sortowanie.marka.adres %>">Marka <span aria-hidden="true"><%= sortowanie.marka.strzalka %></span></a>
+        </th>
+        <% if (widok === 'katalog') { %>
+          <th class="liczba" scope="col">Cena zakupu netto</th>
+          <th class="liczba" scope="col">VAT</th>
+        <% } else { %>
+          <th scope="col" <% if (sortowanie.kategoria.aria) { %>aria-sort="<%= sortowanie.kategoria.aria %>"<% } %>>
+            <a class="zaznacz-wszystkie" href="<%= sortowanie.kategoria.adres %>">Kategoria <%= sortowanie.kategoria.strzalka %></a>
+          </th>
+        <% } %>
+        <% if (stany) { %><th class="liczba">Na stanie (szt.)</th><% } %>
+        <% if (widok === 'katalog') { %>
+          <% naglowkiKanalow.forEach(function (k) { %>
+            <th class="magazyn-kanal"><%= k.etykieta %></th>
+          <% }); %>
+        <% } else { %>
+          <th class="liczba" scope="col" <% if (sortowanie.cena.aria) { %>aria-sort="<%= sortowanie.cena.aria %>"<% } %>>
+            <a class="zaznacz-wszystkie" href="<%= sortowanie.cena.adres %>">Cena <span aria-hidden="true"><%= sortowanie.cena.strzalka %></span></a>
+          </th>
+          <% if (kolumnaKanalow) { %><th>Kanały</th><% } %>
+        <% } %>
+      </tr>
+    </thead>
+    <tbody>
+      <% let szybkaCena = false; %>
+      <% wiersze.forEach(function (w) { %>
+        <tr>
+          <%# ⚠️ ZAZNACZENIE JEST JAWNE i niesie NUMER KARTY, nie numer wiersza: kolejnosc
+              listy zmienia sie z kazdym sortowaniem, a zapis ma trafic w te karte, ktora
+              czlowiek klikal. Nieobecne pole = karta niezaznaczona, i to jedyna droga:
+              puste zaznaczenie nie ma prawa znaczyc „wszystkie". %>
+          <%# `checked` odzwierciedla WYLACZNIE adres w chwili renderu (`zaznaczWszystkie`);
+              po zaladowaniu strony to przegladarka, nie adres, pamieta co jest odhaczone. %>
+          <td class="kol-zazn">
+            <label class="kol-zazn-etykieta">
+              <input type="checkbox" name="zaznaczone" value="<%= w.id %>"<%- zaznaczWszystkie ? ' checked' : '' %> aria-label="Zaznacz kartę <%= w.nazwa %>">
+            </label>
+          </td>
+          <td class="kol-mini">
+            <% if (w.miniatura) { %>
+              <%# ⚠️ `loading="lazy"` — render to setki wierszy po jednym zdjeciu.
+                  Zdjecia wczytuja sie dopiero przy przewijaniu, zeby obrazki nie byly waskim gardlem
+                  tego ekranu. Wymiary w atrybutach, zeby wiersz mial
+                  swoja wysokosc, zanim zdjecie sie wczyta, i tabela nie skakala. %>
+              <img class="mini" src="<%= w.miniatura %>" alt="" width="38" height="38" loading="lazy">
+            <% } %>
+          </td>
+          <td class="komorka-karta">
+            <%# Nazwa prowadzi na ekran KARTY — jedyne miejsce, w ktorym da sie te karte
+                poprawic, zobaczyc jej zdjecia i dopisac jej oferte. Bez tego odnosnika
+                karta istnieje wylacznie dla kogos, kto zna adres.
+                ⚠️ `w.adresKarty` niesie DALEJ adres tej listy jako „?wroc=…",
+                zeby „Wróć do magazynu" na karcie trafil TU, a nie na goly „/magazyn" —
+                juz gotowy i zakodowany z trasy (`wierszKarty`), widok niczego tu nie liczy. %>
+            <div><a href="<%= w.adresKarty %>"><%= w.nazwa %></a></div>
+            <%# Brak numeru katalogowego jest INFORMACJA (na starcie jest ich wiele),
+                a nie brakiem danych — pusta linijka wygladalaby jak coś, co sie nie doczytalo. %>
+            <div class="sku"><%= w.sku ? w.sku : 'bez SKU' %><% if (w.ean) { %> · EAN <%= w.ean %><% } %></div>
+          </td>
+          <td><% if (w.marka) { %><%= w.marka %><% } else { %><span class="magazyn-brak">—</span><% } %></td>
+          <% if (widok === 'katalog') { %>
+            <td class="liczba"><% if (w.cenaZakupuNetto !== null) { %><%= w.cenaZakupuNetto %><% } else { %><span class="magazyn-brak">—</span><% } %></td>
+            <td class="liczba"><% if (w.stawkaVat) { %><%= w.stawkaVat %>%<% } else { %><span class="magazyn-brak">—</span><% } %></td>
+          <% } else { %>
+            <td><% if (w.kategoria) { %><%= w.kategoria %><% } else { %><span class="magazyn-brak">—</span><% } %></td>
+          <% } %>
+          <% if (stany) { %>
+            <td class="liczba kol-na-stanie<%= w.klasaStanu %>"><% if (w.opisNiskiegoStanu) { %><span title="<%= w.opisNiskiegoStanu %>" aria-hidden="true">⚠&#xfe0e;</span> <span class="poza-okiem"><%= w.opisNiskiegoStanu %></span><% } %><%= w.naStanie %></td>
+          <% } %>
+          <% if (widok === 'katalog') { %>
+            <% w.kanaly.forEach(function (k) { %>
+              <td class="magazyn-kanal">
+                <% if (!k) { %>
+                  <%# Kanal bez produktu pokazuje KRESKE, a nie pusta komorke: pusta wyglada
+                      jak komorka, ktorej cos nie doliczylo. %>
+                  <span class="magazyn-brak">—</span>
+                <% } else if (k.stan) { %>
+                  <%# Oferta ERLI poza sprzedaza: stan zamiast kwoty, bo cena oferty, ktorej nikt
+                      nie moze kupic, wygladalaby jak cena w kanale. %>
+                  <span class="magazyn-brak"><%= k.stan %></span>
+                <% } else if (k.nieznana) { %>
+                  <span class="magazyn-brak" title="cena nieznana">—</span>
+                <% } else if (k.adres) { %>
+                  <a href="<%= k.adres %>" rel="noopener noreferrer" target="_blank"><%= k.cena === null ? 'bez ceny' : k.cena %></a>
+                <% } else { %>
+                  <%= k.cena === null ? 'bez ceny' : k.cena %>
+                <% } %>
+              </td>
+            <% }); %>
+          <% } else { %>
+            <%# Szybka zmiana ceny: ołówek tylko dla konta z prawem do adresu zapisu (ta sama mapa praw co
+                strażnik). Bez skryptu ołówek jest zwykłym odnośnikiem do edycji danych karty. %>
+            <% const adresCeny = '/magazyn/' + w.id + '/cena'; %>
+            <% if (mozeAdres(adresCeny)) { szybkaCena = true; %>
+            <td class="liczba" data-szybka-cena data-adres="<%= adresCeny %>" data-wartosc="<%= w.cenaDoPola %>"><span data-szybka-cena-kwota><% if (w.cena !== null) { %><%= w.cena %><% } else { %><span class="magazyn-brak">—</span><% } %></span> <a href="<%= w.adresEdycjiCeny %>" data-szybka-cena-olowek aria-label="Zmień cenę: <%= w.nazwa %>">✎</a></td>
+            <% } else { %>
+            <td class="liczba"><% if (w.cena !== null) { %><%= w.cena %><% } else { %><span class="magazyn-brak">—</span><% } %></td>
+            <% } %>
+            <%# Plakietki kanałów jak na liście zamówień. %>
+            <% if (kolumnaKanalow) { %><td><% if (!w.plakietkiKanalow.length) { %>—<% } %><% for (const k of w.plakietkiKanalow) { %><span class="plakietka plakietka--kanal plakietka--<%= k.klucz %><%= k.aktywna ? '' : ' plakietka--nieaktywna' %>" role="img" aria-label="<%= k.opis %>" title="<%= k.opis %>"><%= k.znak %></span><% } %></td><% } %>
+          <% } %>
+        </tr>
+      <% }); %>
+      <% if (!wiersze.length) { %>
+        <%# Pusta tabela ma POWIEDZIEC, ze jest pusta — inaczej wyglada jak ekran, ktory sie
+            nie wczytal, a wtedy pierwszym odruchem jest szukanie awarii.
+
+            ⚠️⚠️ PUSTY WYNIK ZAWEZENIA TO INNY KOMUNIKAT NIZ PUSTY MAGAZYN. „Nie ma tu jeszcze
+            ani jednej karty produktu" przy aktywnym filtrze jest po prostu NIEPRAWDA: katalog bywa
+            duzy. Czlowiek czyta to jako utrate danych i idzie szukac awarii odczytu
+            — zamiast poszerzyc zawezenie, ktore sam przed chwila ustawil. Informacja o zawezeniu
+            (`filtrowane`) przychodzi z trasy; widok niczego tu nie liczy. %>
+        <%# ⚠️ SZEROKOSC LICZY TRASA (`kolumnPustej`), bo zalezy od TRYBU kolumn i wlaczonych kanalow oraz stanow. Wyrazenie w widoku rozjechaloby sie po cichu
+            przy pierwszej zmianie zestawu kolumn i komunikat przestalby siegac konca tabeli. %>
+        <tr><td colspan="<%= kolumnPustej %>" class="pusto">
+          <% if (filtrowane) { %>
+            Żadna karta nie pasuje do tego zawężenia — katalog nie jest pusty, tylko zapytanie nic nie trafiło.
+            <a href="<%= adresBezFiltrow %>">Wyczyść zawężenie</a>.
+          <% } else { %>
+            Nie ma tu jeszcze ani jednej karty produktu.
+            <% if (mozeAdres('/magazyn/import')) { %>Dodaj produkt ręcznie albo pobierz katalog sklepu: <a href="/magazyn/import">Importuj</a>.<% } %>
+          <% } %>
+        </td></tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>
+</form>
+<%# Jeden skrypt na stronę (słuchacz kliknięć na dokumencie), i tylko gdy jest choć jeden ołówek. %>
+<% if (szybkaCena) { %><script type="module" src="<%= zasob('szybka-cena.js') %>"></script><% } %>
+<%# Strony listy — adresy i napisy liczy trasa (`stronicowanie`); przy jednej stronie nic. %>
+<% if (stronicowanie) { %>
+  <nav class="hist-strony magazyn-strony" aria-label="Strony listy kart">
+    <% if (stronicowanie.wszystkie) { %>
+      <span class="magazyn-strony-licznik"><%= stronicowanie.napis %></span>
+      <a class="btn btn--maly" href="<%= stronicowanie.adresStron %>">Po 100 na stronie</a>
+    <% } else { %>
+      <% if (stronicowanie.poprzednia) { %>
+        <a class="btn btn--maly" href="<%= stronicowanie.poprzednia %>" rel="prev">← Poprzednie</a>
+      <% } else { %>
+        <span class="btn btn--maly" aria-disabled="true">← Poprzednie</span>
+      <% } %>
+      <% for (const pozycja of stronicowanie.numery) { %>
+        <% if (pozycja.luka) { %>
+          <span aria-hidden="true">…</span>
+        <% } else if (pozycja.biezaca) { %>
+          <span class="btn btn--maly btn--glowny" aria-current="page"><%= pozycja.numer %></span>
+        <% } else { %>
+          <a class="btn btn--maly" href="<%= pozycja.adres %>" aria-label="Strona <%= pozycja.numer %>"><%= pozycja.numer %></a>
+        <% } %>
+      <% } %>
+      <% if (stronicowanie.nastepna) { %>
+        <a class="btn btn--maly" href="<%= stronicowanie.nastepna %>" rel="next">Następne →</a>
+      <% } else { %>
+        <span class="btn btn--maly" aria-disabled="true">Następne →</span>
+      <% } %>
+      <span class="magazyn-strony-licznik"><%= stronicowanie.napis %></span>
+      <a class="btn btn--maly" href="<%= stronicowanie.adresWszystkich %>">Pokaż wszystkie</a>
+    <% } %>
+  </nav>
+<% } %>

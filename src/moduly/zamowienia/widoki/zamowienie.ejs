@@ -1,0 +1,2036 @@
+<%#
+  KARTA ZAMOWIENIA.
+
+  Karta jest STANOWISKIEM PRACY przy zamowieniu: wydruk faktury, przygotowanie etykiety,
+  zebranie produktow do pakowania, a przy zamowieniu wyslanym — sprawdzenie statusu. Stad
+  kolejnosc sekcji, ktora NIE ZMIENIA SIE nigdy i nie zalezy od etapu:
+
+    belka faktow → pasek spraw → dane klienta (3 kolumny) → uwagi klienta
+    → Pozycje → Przesylka → Proforma → Faktura → Platnosci
+
+  Trzy zasady karty:
+   1. KARTA JEST DOMYSLNIE TYLKO DO ODCZYTU. Kazdy formularz siedzi za „Edytuj" (parametr
+      `?edytuj=`, bez JavaScriptu). Bez tego byloby tu pietnascie rozwinietych formularzy naraz.
+   2. WYKLAD ZSZEDL Z DROGI. Akapity tlumaczace reguly skrocone do jednego zdania; pelne
+      uzasadnienia siedza w komentarzach kodu.
+   3. SPRAWY W JEDNYM MIEJSCU. Osiem identycznie wygladajacych `.uwaga` rozsypanych po karcie
+      zebral pasek „Do zalatwienia" (domena/sprawy-karty.js). Pasek mowi „cos jest", a sekcja
+      przy przycisku mowi „co z tym zrobic" — pelne ostrzezenia o KSeF i o DPD ZOSTAJA tam,
+      gdzie stoi przycisk, ktorego dotycza.
+%>
+<% const wart = (v) => (v ? v : '—'); %>
+<% const oznaczenie = (pola, pole) => (pola.includes(pole) ? ' <span class="znacznik znacznik-reczny">zmienione ręcznie</span>' : ''); %>
+<%_ /* Żaden komputer z drukarką faktur nie zgłosił się w 5 min → bez „Drukuj”, jedna linia pod tabelą dokumentów; `null` (brak usługi) = jak dziś. */ -%>
+<%_ const bezDrukarki = typeof drukarkaFaktur !== 'undefined' && Boolean(drukarkaFaktur) && !drukarkaFaktur.podlaczone; -%>
+<%# ⚠️ ROZLICZENIE ZBIORCZE — jeden fakt, ktory zmienia znaczenie DWOCH sekcji karty
+    (Faktura i Platnosci). Bez niego operator widzialby
+    zwykle zamowienie firmowe z NIP-em i przycisk „Wystaw fakturę", a to zamowienie
+    rozlicza sie JEDNA faktura zbiorcza za caly miesiac. Stad bralaby sie druga droga do
+    dokumentu w inFakcie.
+
+    Nazwa miesiaca idzie z `MIESIACE` PRZEKAZANYCH Z TRASY (domena/okres-rozliczeniowy.js) —
+    tej samej tablicy, z ktorej komunikat odmowy sklada „Okres lipiec 2026 jest już
+    rozliczony". Wlasna kopia w szablonie znaczylaby, ze karta, ekran okresu i odmowa moga
+    kiedys nazwac ten sam miesiac inaczej. %>
+<% const wOkresie = Boolean(okresZamowienia); %>
+<% const nazwaOkresu = wOkresie
+     ? `${MIESIACE[okresZamowienia.miesiac - 1] ?? `miesiąc ${okresZamowienia.miesiac}`} ${okresZamowienia.rok}`
+     : null; %>
+
+<p class="wroc"><a href="<%= adresPowrotu %>">← Zamówienia</a></p>
+
+<%# ——— 1. BELKA FAKTOW ——————————————————————————————————————————————————————————— %>
+<%# Jedna linia zamiast dawnego tytułu h1 i dziesieciowierszowej tabeli „Szczegoly zamowienia": %>
+<%# numer, status, klient, ile klient jest nam winien, czym jedzie i skad przyszlo. %>
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: "Zamówienie " + (z.numer), idNaglowka: 'status', klasaNaglowka: 'naglowek-ekranu--pasek', akcje: include('_naglowek-akcje-zamowienie-0.ejs', {wOkresie, nazwaOkresu})}) %>
+
+<%# ——— BRAK NA STANIE ———————————————————————————————————————————————————— %>
+<%# WYLACZNIE gdy stany magazynowe sa wlaczone i to zamowienie zdejmuje karte na minusie. %>
+<%# Brak nie blokuje zamowienia — pasek tylko mowi, czego nie ma. %>
+<% if (brakiNaStanie.length) { %>
+  <div class="pasek-uwaga" id="brak-na-stanie">
+    <strong>Brak na stanie:</strong>
+    <% brakiNaStanie.forEach(function (b, i) { %><%= i ? ', ' : ' ' %><a href="/magazyn/<%= b.karta_id %>"><%= b.nazwa %></a> (stan <%= String(b.stan).replace('-', '−') %>)<% }); %>.
+    Zamówienie jest przyjęte — uzupełnij towar albo popraw stan na karcie produktu.
+  </div>
+<% } %>
+
+<%# ——— 2. PASEK SPRAW ————————————————————————————————————————————————————————————— %>
+<%# WYLACZNIE gdy cos wisi. Pusty pasek „Do zalatwienia — 0" bylby dokladnie tym szumem, %>
+<%# ktorego karta ma sie wystrzegac. %>
+<% if (sprawy.length) { %>
+  <div class="sprawy">
+    <div class="sprawy-glowa">Do załatwienia — <%= sprawy.length %></div>
+    <ul>
+      <% sprawy.forEach(function (s) { %>
+        <li>
+          <span class="waga waga--<%= s.waga %>"><%= s.waga %></span>
+          <span><%= s.tekst %> <a href="<%= s.kotwica %>">→ przejdź</a></span>
+        </li>
+      <% }); %>
+    </ul>
+  </div>
+<% } %>
+
+<%# ——— 3. DANE KLIENTA — TRZY KOLUMNY NAD POZYCJAMI ———————————————————————————————— %>
+<%# DWA osobne komplety, bo paczka moze jechac pod adres montazu, a faktura na siedzibe — %>
+<%# i klient prosi zwykle o zmiane JEDNEJ z nich. Poprawki NIE ida z powrotem do %>
+<%# WooCommerce i NIE nadpisuja danych ze sklepu w bazie: leza obok i wygrywaja przy %>
+<%# odczycie, wiec poller dalej odswieza wszystko, czego operator nie tknal. %>
+<div class="metryczka">
+
+  <section class="panel<%= edytujWysylka ? ' panel--edycja' : '' %>" id="wysylka">
+    <div class="panel-glowa">
+      <h2>Dane do wysyłki</h2>
+      <% if (!edytujWysylka) { %><a class="link-edytuj" href="<%= adresKarty('wysylka') %>">Edytuj</a><% } %>
+    </div>
+    <div class="panel-cialo">
+      <% if (edytujWysylka) { %>
+        <%# Panel ma mowic PRAWDE o tym, czego edycja NIE naprawia: paczka juz jedzie po adresie %>
+        <%# z chwili nadania (kolumna przesylki.adres_uzyty) i zadna poprawka jej nie zawroci. %>
+        <%# %>
+        <%# ⚠️ WYLACZNIE W TRYBIE EDYCJI. Ostrzezenie mowi o SKUTKU POPRAWKI, %>
+        <%# wiec ma sens dokladnie wtedy, gdy ktos te poprawke robi. %>
+        <%# Na karcie do odczytu bylby to czerwony pasek przy kazdym nadanym %>
+        <%# zamowieniu, czyli przy wiekszosci — dlatego stoi tu, a nie tam. %>
+        <%# Tresc ostrzezenia jest pelna: to nie jest zmiekczenie, tylko %>
+        <%# umieszczenie go tam, gdzie cos znaczy. %>
+        <% if (dane.jestNadanaPaczka) { %>
+          <p class="pasek-uwaga">Paczka została już nadana. Poprawka danych dotyczy kolejnych przesyłek.</p>
+        <% } %>
+        <%# Odmowa zapisu wraca tu z komunikatem i wpisanymi wartościami. %>
+        <% const bladWysylki = bladDanych?.sekcja === 'wysylka' ? bladDanych : null; %>
+        <% const w = { ...dane.wysylka, ...(bladWysylki ? wartosciDanych ?? {} : {}) }; %>
+        <% if (bladWysylki) { %><p class="pasek-blokada" id="blad-dane-wysylki"><%= bladWysylki.tekst %></p><% } %>
+        <form method="post" action="/zamowienia/<%= z.id %>/dane/wysylka" class="pola">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <label>Imię i nazwisko<input name="nazwa" value="<%= w.nazwa %>"><%- oznaczenie(dane.wysylkaReczne, 'nazwa') %></label>
+          <label>Firma<input name="company" value="<%= w.company %>"><%- oznaczenie(dane.wysylkaReczne, 'company') %></label>
+          <label>Ulica<input name="ulica" value="<%= w.ulica ?? '' %>"><%- oznaczenie(dane.wysylkaReczne, 'ulica') %></label>
+          <label>Kod pocztowy<input name="kod" value="<%= w.kod ?? '' %>"><%- oznaczenie(dane.wysylkaReczne, 'kod') %></label>
+          <label>Miasto<input name="miasto" value="<%= w.miasto ?? '' %>"><%- oznaczenie(dane.wysylkaReczne, 'miasto') %></label>
+          <label>Telefon<input name="phone" value="<%= w.phone ?? '' %>"><%- oznaczenie(dane.wysylkaReczne, 'phone') %></label>
+          <label>E-mail<input name="email" value="<%= w.email ?? '' %>"><%- oznaczenie(dane.wysylkaReczne, 'email') %></label>
+          <%# Kraj CELOWO poza formularzem: panel obsluguje wylacznie przesylki krajowe. %>
+          <p class="wyjasnienie">Kraj: <%= dane.wysylka.kraj %> — panel nadaje wyłącznie przesyłki krajowe.</p>
+          <div class="stopka-edycji">
+            <button class="btn btn--glowny">Zapisz</button>
+            <a class="btn" href="<%= adresKarty() %>">Anuluj</a>
+          </div>
+        </form>
+      <% } else { %>
+        <dl class="dane">
+          <dt>Odbiorca</dt><dd>
+            <strong><%= wart(dane.wysylka.nazwa) %></strong><%- oznaczenie(dane.wysylkaReczne, 'nazwa') %>
+            <% if (dane.wysylka.company && dane.wysylka.company !== dane.wysylka.nazwa) { %>
+              <br><%= dane.wysylka.company %><%- oznaczenie(dane.wysylkaReczne, 'company') %>
+            <% } %>
+          </dd>
+          <% if (z.punkt_odbioru) { %>
+            <dt>Punkt odbioru</dt><dd><strong><%= z.punkt_odbioru %></strong><% if (z.punkt_odbioru_opis) { %><br><%= z.punkt_odbioru_opis %><% } %></dd>
+          <% } else { %>
+            <dt>Adres</dt><dd><%= wart(dane.wysylka.ulica) %><%- oznaczenie(dane.wysylkaReczne, 'ulica') %>
+            <br><%= wart(dane.wysylka.kod) %> <%= wart(dane.wysylka.miasto) %><%- oznaczenie(dane.wysylkaReczne, 'kod') %><%- oznaczenie(dane.wysylkaReczne, 'miasto') %>
+            <% if (dane.wysylka.kraj && dane.wysylka.kraj.toUpperCase() !== 'PL') { %>
+              <br><%= new Intl.DisplayNames(['pl'], { type: 'region' }).of(dane.wysylka.kraj.toUpperCase()) %>
+            <% } %></dd>
+          <% } %>
+          <dt>Telefon</dt><dd><%= wart(dane.wysylka.phone) %><%- oznaczenie(dane.wysylkaReczne, 'phone') %></dd>
+          <dt>E-mail</dt><dd><%= wart(dane.wysylka.email) %><%- oznaczenie(dane.wysylkaReczne, 'email') %></dd>
+        </dl>
+        <% if (z.punkt_odbioru) { %>
+          <details class="drobne"><summary>Adres klienta (nie trafia na paczkę)</summary>
+            <p class="adres"><%= wart(dane.wysylka.ulica) %><%- oznaczenie(dane.wysylkaReczne, 'ulica') %>
+            <br><%= wart(dane.wysylka.kod) %> <%= wart(dane.wysylka.miasto) %><%- oznaczenie(dane.wysylkaReczne, 'kod') %><%- oznaczenie(dane.wysylkaReczne, 'miasto') %>
+            <% if (dane.wysylka.kraj && dane.wysylka.kraj.toUpperCase() !== 'PL') { %>
+              <br><%= new Intl.DisplayNames(['pl'], { type: 'region' }).of(dane.wysylka.kraj.toUpperCase()) %>
+            <% } %></p>
+          </details>
+        <% } %>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="panel<%= edytujFaktura ? ' panel--edycja' : '' %>" id="dane-faktury">
+    <div class="panel-glowa">
+      <h2>Dane do faktury</h2>
+      <% if (!edytujFaktura && mozeAdres(`/zamowienia/${z.id}/dane/faktura`)) { %><a class="link-edytuj" href="<%= adresKarty('faktura') %>">Edytuj</a><% } %>
+    </div>
+    <div class="panel-cialo">
+      <%# Grozniejsze od paczki: dokumentu w inFakcie nie da sie „poprawic w drodze". %>
+      <% if (edytujFaktura && stanFaktury === 'wystawiona') { %>
+        <p class="pasek-uwaga">Faktura została już wystawiona. Dane popraw korektą.</p>
+      <% } %>
+      <%# Wynik „Pobierz z GUS" — komunikat stoi NAD formularzem, bo rozstrzyga, czy to, co %>
+      <%# w polach, w ogole przyszlo z REGON-u. Trzy rodzaje, bo trzy rozne rzeczy trzeba %>
+      <%# potem zrobic: „ok" (sprawdz i zapisz), „brak" (popraw NIP), „blad" (sprobuj pozniej). %>
+      <% if (komunikatGus) { %>
+        <p class="<%= komunikatGus.rodzaj === 'ok' ? 'pasek-gus' : 'pasek-uwaga' %>"><%= komunikatGus.tekst %></p>
+      <% } %>
+      <% if ((edytujFaktura || daneZGus) && mozeAdres(`/zamowienia/${z.id}/dane/faktura`)) { %>
+        <%# ⚠️ Dane z GUS-u NADPISUJA to, co w bazie, ale TYLKO W POLACH — zapisuje dopiero %>
+        <%# „Zapisz". Nazwa nabywcy idzie na fakture, wiec czlowiek ma ja zobaczyc, zanim %>
+        <%# stanie sie faktem (REGON potrafi oddac nazwe urzedowa inna niz uzgodniona). %>
+        <% const wpisaneFaktury = bladDanych?.sekcja === 'faktura' ? wartosciDanych : null; %>
+        <% const f = { ...dane.faktura, ...(daneZGus ?? {}), ...(wpisaneFaktury ?? {}) }; %>
+        <%# Błąd przy polu — z odmowy wystawienia (pole domeny: nip/nazwa/kraj) albo zapisu. %>
+        <%# Pole „nazwa” domeny to na karcie „firma”; „kraj” nie ma pola, więc stoi nad formularzem. %>
+        <% const bladSekcji = bladFakturyWDanych ? bladFaktury : (bladDanych?.sekcja === 'faktura' ? bladDanych : null); %>
+        <% const poleBledu = { nip: 'nip', nazwa: 'firma', firma: 'firma' }[bladSekcji?.pole] ?? null; %>
+        <% const atrybutyBledu = (p) => poleBledu === p ? ` aria-invalid="true" aria-describedby="blad-${p}"` : ''; %>
+        <% if (bladFakturyWDanych) { %><p class="pasek-uwaga">Popraw dane i wystaw ponownie.</p><% } %>
+        <% if (bladSekcji && !poleBledu) { %><p class="pasek-blokada" id="blad-dane-faktury"><%= bladSekcji.tekst %></p><% } %>
+        <form method="post" action="/zamowienia/<%= z.id %>/dane/faktura" class="pola">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <%# „Chce fakture" PIERWSZE: to pytanie rozstrzyga, czy reszta pol ma w ogole %>
+          <%# znaczenie. Sklep PRO nie ma takiego pola — panel wnioskuje je z NIP-u, a to %>
+          <%# z natury bywa nietrafione (klient dzwoni po fakture po zlozeniu zamowienia). %>
+          <label class="pole-przelacznik">
+            <input type="checkbox" name="chce_fakture" <%= (wpisaneFaktury ? bladDanych.wartosci.chce_fakture !== undefined : dane.chceFakture) ? 'checked' : '' %>>
+            Klient chce fakturę
+          </label>
+          <label>Nazwa firmy<input name="firma" value="<%= f.firma ?? '' %>"<%- atrybutyBledu('firma') %>><%- oznaczenie(dane.fakturaReczne, 'firma') %>
+            <% if (poleBledu === 'firma') { %><p class="blad-pola pasek-blokada" id="blad-firma"><%= bladSekcji.tekst %></p><% } %></label>
+          <%# NIP i „Pobierz z GUS" w jednym rzedzie: przycisk wysyla TEN SAM formularz pod %>
+          <%# inny adres (formaction), wiec pyta o numer WLASNIE WPISANY, a nie o ten z bazy. %>
+          <%# Zagniezdzenie drugiego formularza byloby niepoprawnym HTML-em. %>
+          <label>NIP
+            <span class="pole-z-przyciskiem">
+              <input name="nip" value="<%= f.nip ?? '' %>"<%- atrybutyBledu('nip') %>>
+              <% if (mozliwyGus) { %>
+                <button class="btn btn--maly" formaction="/zamowienia/<%= z.id %>/dane/gus"
+                  title="Pobierze nazwę i adres z bazy REGON. Nic nie zapisze — wypełni pola do sprawdzenia.">Pobierz z GUS</button>
+              <% } %>
+            </span>
+            <%- oznaczenie(dane.fakturaReczne, 'nip') %>
+            <% if (poleBledu === 'nip') { %><p class="blad-pola pasek-blokada" id="blad-nip"><%= bladSekcji.tekst %></p><% } %>
+          </label>
+          <label>Ulica<input name="ulica" value="<%= f.ulica ?? '' %>"><%- oznaczenie(dane.fakturaReczne, 'ulica') %></label>
+          <label>Kod pocztowy<input name="kod" value="<%= f.kod ?? '' %>"><%- oznaczenie(dane.fakturaReczne, 'kod') %></label>
+          <label>Miasto<input name="miasto" value="<%= f.miasto ?? '' %>"><%- oznaczenie(dane.fakturaReczne, 'miasto') %></label>
+          <%# E-mail NIEOBOWIAZKOWY: faktura czesto idzie na inny adres %>
+          <%# niz zamowienie — „faktury@", „ksiegowosc@" albo biuro rachunkowe spoza zamowienia. %>
+          <label>E-mail do faktury <span class="wyjasnienie">nieobowiązkowe</span>
+            <input name="email" type="email" value="<%= f.email ?? '' %>" placeholder="np. faktury@firma.pl">
+            <%- oznaczenie(dane.fakturaReczne, 'email') %>
+          </label>
+          <div class="stopka-edycji">
+            <button class="btn btn--glowny">Zapisz</button>
+            <%# ⚠️ „ZAPISZ I…", A NIE SAMO „SKOPIUJ" — i to jest cala roznica wobec przycisku %>
+            <%# w widoku do odczytu nizej. Tamten kopiuje dane Z BAZY; tutaj prawdziwe dane %>
+            <%# sa W POLACH, wiec przycisk kopiujacy bez zapisu przepisalby na paczke stan %>
+            <%# sprzed edycji i po cichu wyrzucil to, co operator wlasnie wpisal. %>
+            <%# `zatwierdzenie` niesie wlasna tozsamosc, wzorcem „Nadaj i drukuj" z nadaj.ejs %>
+            <%# — dzieki temu nie trzeba ani drugiej trasy, ani drugiego formularza (a HTML %>
+            <%# formularza w formularzu nie ma). %>
+            <button class="btn" name="zatwierdzenie" value="zapisz_i_kopiuj"
+              title="Zapisze dane do faktury, a potem wstawi firmę, adres i e-mail w dane wysyłki. Imię i nazwisko odbiorcy zostaje bez zmian.">
+              Zapisz i skopiuj do wysyłki
+            </button>
+            <a class="btn" href="<%= adresKarty() %>">Anuluj</a>
+          </div>
+        </form>
+      <% } else { %>
+        <%# ⚠️ ZWIJANIE — WYLACZNIE gdy klient NIE chce faktury: %>
+        <%# reszta pol (Nazwa, NIP, Adres, E-mail, „Skopiuj do wysylki") jest wtedy szumem, %>
+        <%# ktorego operator i tak nigdy nie potrzebuje. Gdy klient CHCE fakture, sekcja %>
+        <%# wyglada DOKLADNIE jak zwykla sekcja — dlatego dwie osobne galezie, nie jeden <dl> %>
+        <%# z warunkowym <details> w srodku. %>
+        <% const wierszPrzelacznika = `<dt>Klient chce fakturę</dt>`
+             + `<dd>${dane.chceFakture ? 'Tak' : 'Nie'}${dane.przelacznikReczny ? ' <span class="znacznik znacznik-reczny">zmienione ręcznie</span>' : ''}</dd>`; %>
+        <% if (dane.chceFakture) { %>
+          <dl class="dane">
+            <%- wierszPrzelacznika %>
+            <dt>Nazwa</dt><dd><%= wart(dane.faktura.firma) %><%- oznaczenie(dane.fakturaReczne, 'firma') %></dd>
+            <dt>NIP</dt><dd><%= wart(dane.faktura.nip) %><%- oznaczenie(dane.fakturaReczne, 'nip') %></dd>
+            <dt>Adres</dt>
+            <dd>
+              <%= wart(dane.faktura.ulica) %><%- oznaczenie(dane.fakturaReczne, 'ulica') %>
+              <br><%= wart(dane.faktura.kod) %> <%= wart(dane.faktura.miasto) %><%- oznaczenie(dane.fakturaReczne, 'miasto') %>
+            </dd>
+            <dt>E-mail do faktury</dt>
+            <dd><%= wart(dane.faktura.email) %><%- oznaczenie(dane.fakturaReczne, 'email') %></dd>
+          </dl>
+          <%# Typowy przypadek B2B: paczka ma jechac pod ten sam adres, co faktura. Zapisuje sie %>
+          <%# tak samo jak reczna poprawka adresu (wylacznie pola rozne od sklepu), wiec %>
+          <%# „Przywroc dane ze sklepu" cofa to jednym kliknieciem. Imie i nazwisko odbiorcy %>
+          <%# ZOSTAJE — kurier potrzebuje osoby do kontaktu, a dane faktury jej nie niosa. %>
+          <form method="post" action="/zamowienia/<%= z.id %>/dane/kopiuj-do-wysylki">
+            <input type="hidden" name="powrot" value="<%= powrot %>">
+            <button class="btn btn--maly" title="Wstawi firmę, adres i e-mail z faktury do danych wysyłki. Imię i nazwisko odbiorcy zostaje bez zmian.">
+              Skopiuj do wysyłki
+            </button>
+          </form>
+        <% } else { %>
+          <dl class="dane">
+            <%- wierszPrzelacznika %>
+          </dl>
+          <%# <details>/<summary> — BEZ JavaScriptu, tak jak adres przy paczkomacie na ekranie %>
+          <%# nadania (.adres-zwiniety w nadaj.ejs). Uzywamy .drobne — ten sam wzorzec „rzeczy %>
+          <%# rzadkie, schowane, ale NIE skasowane" co przy literowce w numerze listu i przy %>
+          <%# „Skasowalem te fakture w inFakcie" nizej na tej samej karcie. %>
+          <details class="drobne">
+            <summary>Pokaż dane faktury</summary>
+            <dl class="dane">
+              <dt>Nazwa</dt><dd><%= wart(dane.faktura.firma) %><%- oznaczenie(dane.fakturaReczne, 'firma') %></dd>
+              <dt>NIP</dt><dd><%= wart(dane.faktura.nip) %><%- oznaczenie(dane.fakturaReczne, 'nip') %></dd>
+              <dt>Adres</dt>
+              <dd>
+                <%= wart(dane.faktura.ulica) %><%- oznaczenie(dane.fakturaReczne, 'ulica') %>
+                <br><%= wart(dane.faktura.kod) %> <%= wart(dane.faktura.miasto) %><%- oznaczenie(dane.fakturaReczne, 'miasto') %>
+              </dd>
+              <dt>E-mail do faktury</dt>
+              <dd><%= wart(dane.faktura.email) %><%- oznaczenie(dane.fakturaReczne, 'email') %></dd>
+            </dl>
+            <form method="post" action="/zamowienia/<%= z.id %>/dane/kopiuj-do-wysylki">
+              <input type="hidden" name="powrot" value="<%= powrot %>">
+              <button class="btn btn--maly" title="Wstawi firmę, adres i e-mail z faktury do danych wysyłki. Imię i nazwisko odbiorcy zostaje bez zmian.">
+                Skopiuj do wysyłki
+              </button>
+            </form>
+          </details>
+        <% } %>
+
+        <%# ——— ZAPAMIETAJ TEGO KLIENTA ————————————————————————————— %>
+        <%# ⚠️ BAZA KLIENTOW ROSNIE Z PRACY. Osobny formularz „dodaj klienta" istnieje %>
+        <%# (/klienci), ale nikt nie wypelnia formularza dla kogos, kogo wlasnie obsluzyl — %>
+        <%# a wlasnie wtedy komplet danych jest na ekranie i jest sprawdzony. %>
+        <%# %>
+        <%# ⚠️ PRZYCISK ROZPOZNAJE PO NIP-IE, czy to nowy wpis, czy poprawka istniejacego %>
+        <%# (moduly/zamowienia/karta.js: klientPoNip). Bez tego drugi klik odbilby sie od indeksu %>
+        <%# unikalnego komunikatem o duplikacie, ktorego operator nie zamawial. %>
+        <form method="post" action="/zamowienia/<%= z.id %>/klient/zapamietaj" class="stopka-edycji">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <button class="btn btn--maly"
+            title="<%= klientZBazy ? 'Nadpisze dane teleadresowe zapamiętanego klienta danymi z tego zamówienia; pola puste w zamówieniu zostają takie, jak na karcie klienta, a nazwa klienta z listy się nie zmienia. Ustaleń handlowych (B2B, rabat, termin, umowa zbiorcza, koszt dostawy) nie zmienia.' : 'Zapamięta dane tego klienta, żeby przy następnym zamówieniu wstawić je jednym kliknięciem.' %>">
+            <%= klientZBazy ? 'Uaktualnij dane klienta B2B' : 'Zapamiętaj tego klienta' %>
+          </button>
+          <% if (klientZBazy) { %>
+            <span class="wyjasnienie">w bazie jako <% if (modulWlaczony('klienci')) { %><a href="/klienci/<%= klientZBazy.id %>/karta"><% } %><%= klientZBazy.nazwa %><% if (modulWlaczony('klienci')) { %></a><% } %>
+              — ustalenia handlowe (B2B, rabat, termin, umowa zbiorcza) zostają takie, jak tam</span>
+          <% } %>
+        </form>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="panel<%= edytujSzczegoly ? ' panel--edycja' : '' %>" id="szczegoly">
+    <div class="panel-glowa">
+      <h2>Szczegóły zamówienia</h2>
+      <% if (!edytujSzczegoly) { %><a class="link-edytuj" href="<%= adresKarty('szczegoly') %>">Edytuj</a><% } %>
+    </div>
+    <div class="panel-cialo">
+      <div class="metadane">
+        <div><span>Numer w sklepie</span><span><%= z.zrodlo_id %></span></div>
+        <div><span>Kanał</span><span><%= z.sklep %></span></div>
+        <div><span>Złożone</span><span><%= fmtDataCzas(z.utworzone_at) %></span></div>
+        <div>
+          <span>Metoda wysyłki</span>
+          <%# Nazwa Z SLOWNIKA (domena/wysylka.js), nie surowa wartosc kolumny: to jest %>
+          <%# pole, w ktorym operator SPRAWDZA metode, wiec ma nazywac rzeczy po imieniu. %>
+          <%# „nieznana" dostaje ostrzezenie, bo znaczy „panel nie rozpoznal metody sklepu". %>
+          <%# Dopisek „(pobranie)" sklada etykietaWysylki, a NIE ten szablon: to samo zdanie %>
+          <%# musi brzmiec identycznie na liscie, na karcie i na ekranie nadania. %>
+          <span>
+            <% if (nadanieKanalu && z.metoda_wysylki === 'nieznana') { %><%= nazwaDostawy(z) %>
+            <% } else if (z.metoda_wysylki === 'nieznana') { %><span class="stan-zle"><%= etykietaWysylki('nieznana', z.pobranie) %></span>
+            <% } else { %>
+              <%# Plakietka w kolorze przewoźnika jak w kolumnie „Dostawa” listy; klucz liczy kontekst %>
+              <%# tą samą funkcją (przewoznikWiersza). Nieznany przewoźnik i odbiór osobisty — bez plakietki. %>
+              <% if (przewoznikKarty) { %><span class="plakietka plakietka--<%= przewoznikKarty.klucz %>"><% } %>
+              <span title="<%= nazwaDostawy(z) %>"><%= nazwaDostawy(z) %></span>
+              <% if (przewoznikKarty) { %></span><% } %>
+            <% } %>
+            <% if (dane.metodaZmienionaRecznie) { %> <span class="znacznik znacznik-reczny">zmienione ręcznie</span><% } %>
+          </span>
+        </div>
+        <% if (!dane.metodaZmienionaRecznie && nadanieKanalu?.linia) { %><div><span>Nadanie</span><span><%= nadanieKanalu.linia %></span></div><% } %>
+        <% if (!dane.metodaZmienionaRecznie && nadanieKanalu?.sprawa) { %><div class="pasek-blokada"><span>Nadanie</span><span><%= nadanieKanalu.sprawa %></span></div><% } %>
+        <% for (const zwrot of zgloszeniaZwrotowKanalu) { %>
+          <p><b>Zgłoszenie zwrotu z ERLI</b><% if (zwrot.data) { %> · <%= fmtDataCzas(zwrot.data) %><% } %><br>
+            <%= zwrot.powod %><% if (zwrot.komentarz) { %> · <%= zwrot.komentarz %><% } %><br>
+            <% for (const pozycja of zwrot.pozycje) { %><%= pozycja.nazwa %> — <%= pozycja.ilosc %> szt.<br><% } %>
+            <% if (mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %><a href="<%= adresPodwidoku('zwrot') %>">Przejdź do ZWROTÓW</a><% } %>
+          </p>
+        <% } %>
+        <%# Do kiedy paczka ma wyjechać. Napisy i ocena z domeny (terminNaKarcie) — ta sama %>
+        <%# miara, co zegar listy, „Po terminie” i statystyki; widok niczego nie liczy. %>
+        <% const tw = terminWysylkiKarty; %>
+        <div class="termin-wysylki"><span>Termin wysyłki</span><span><%= tw.napis %><%
+          %><% if (tw.reczny) { %> <span class="znacznik znacznik-reczny">ustawiony ręcznie</span><% } %><%
+          %><% if (tw.objasnienie) { %><br><span class="wyjasnienie"><%= tw.objasnienie %></span><% } %><%
+          %><% if (tw.ocena) { %><br><span class="<%= tw.ocenaZla ? 'stan-zle' : 'wyjasnienie' %>"><%= tw.ocena %></span><% } %></span></div>
+        <%# Status zamówienia jest w nagłówku karty — tu stoi status PŁATNOŚCI, bez daty, %>
+        <%# w kolorze (zielony / czerwony / pomarańczowy przy pobraniu). Stan liczy domena (stanPlatnosciKarty). %>
+        <% const spk = stanPlatnosciKarty; %>
+        <div><span>Status płatności</span><span><span class="znacznik <%= spk.klasa %>"<% if (spk.opis) { %> title="<%= spk.opis %>"<% } %>><%= spk.etykieta %></span><% if (z.oplacone_recznie) { %> <span class="znacznik">potwierdzone ręcznie</span><% } %></span></div>
+        <%# Platnosc — metoda WPROST ze sklepu („Za pobraniem", „Przelew tradycyjny"). %>
+        <%# Stoi tu, a nie na belce, razem z reszta faktow opisowych. %>
+        <div><span>Płatność</span><span><%= wart(z.metoda_platnosci) %></span></div>
+        <%# Kwota pobrania WYLACZNIE przy pobraniu — przy zwyklej wysylce nie ma czego %>
+        <%# inkasowac, a pusty wiersz w metryczce tylko myli. %>
+        <% if (z.pobranie) { %>
+          <div><span>Kwota pobrania</span><span><%= wart(z.kwota_pobrania) %> zł</span></div>
+        <% } %>
+        <%# ——— SKAD PRZYSZLO ZAMOWIENIE ——————————————— %>
+        <%# ⚠️ WIERSZ POKAZUJE SIE WYLACZNIE PRZY ZAMOWIENIU, KTOREMU SKLEP TO ZAPISAL. %>
+        <%# Allegro i zamowienia reczne nie maja tego pojecia, a czesc zamowien sklepowych %>
+        <%# powstala przed wlaczeniem atrybucji — „Nie wiadomo" przy kazdym z nich byloby %>
+        <%# szumem, a nie informacja. Widok NIC nie sklada: etykieta, szczegol i wskazowka %>
+        <%# przychodza gotowe z domeny (domena/atrybucja.js). %>
+        <% if (dane.atrybucja) { %>
+          <%# ⚠️ WIERSZ NA CALA SZEROKOSC (`.skad`), a nie etykieta-obok-wartosci jak reszta %>
+          <%# metryczki: wartosc ma tu kilka linii, a w kolumnie ~300 px dzielonej z etykieta %>
+          <%# lamala sie na szesc. Zmierzone na renderze: 205 px wysokosci przy 26 px kazdego %>
+          <%# innego wiersza. Reszta metryczki zostaje NIETKNIETA. %>
+          <div class="skad">
+            <span>Skąd przyszło</span>
+            <span>
+              <strong><%= dane.opisAtrybucji.etykieta %></strong><%
+                %><% if (dane.atrybucja.urzadzenie) { %> · <%= dane.atrybucja.urzadzenie === 'Mobile' ? 'telefon' : (dane.atrybucja.urzadzenie === 'Tablet' ? 'tablet' : 'komputer') %><% } %><%
+                %><% if (dane.atrybucja.stron) { %> · <%= dane.atrybucja.stron %> stron<%= dane.atrybucja.stron === 1 ? 'a' : (dane.atrybucja.stron % 10 >= 2 && dane.atrybucja.stron % 10 <= 4 && (dane.atrybucja.stron % 100 < 12 || dane.atrybucja.stron % 100 > 14) ? 'y' : '') %><% } %><%
+                %><% if (dane.atrybucja.sesja === 1) { %> · pierwsza wizyta<% } %>
+              <% if (dane.opisAtrybucji.szczegol) { %><div class="wiersz-szczegoly"><%= dane.opisAtrybucji.szczegol %></div><% } %>
+              <%# Strona wejscia jest ODNOSNIKIEM do naszego sklepu — po niej poznaje sie, %>
+              <%# czym klientka sie skusila. Nowa karta, bo operator jest w srodku pracy. %>
+              <% if (dane.atrybucja.wejscie) { %>
+                <%# Poczatek sesji siedzi w PODPOWIEDZI, nie na ekranie: pelna data dublowala %>
+                <%# wiersz „Złożone" dwie linie wyzej, a wiersz i tak jest tu najwyzszy. %>
+                <div class="wiersz-szczegoly"<%- dane.atrybucja.start ? ` title="sesja od ${fmtDataCzasKrotko(dane.atrybucja.start)}"` : '' %>>
+                  weszła na <a href="<%= dane.atrybucja.wejscie %>" target="_blank" rel="noopener noreferrer"><%= dane.atrybucja.wejscie.replace(/^https?:\/\/[^/]+/, '') || '/' %></a>
+                </div>
+              <% } %>
+              <%# Krotkie zdanie na ekranie, pelne w podpowiedzi — patrz domena/atrybucja.js. %>
+              <% if (dane.opisAtrybucji.wskazowka) { %>
+                <div class="wiersz-szczegoly wskazowka-zrodla" title="<%= dane.opisAtrybucji.wskazowkaPelna %>"><%= dane.opisAtrybucji.wskazowka %></div>
+              <% } %>
+            </span>
+          </div>
+        <% } %>
+        <%# ——— USTALENIA HANDLOWE ————————————————————————————————— %>
+        <%# ⚠️ KAZDY Z TYCH TRZECH WIERSZY POKAZUJE SIE WYLACZNIE WTEDY, GDY COS ZNACZY. %>
+        <%# „B2B: nie", „rabat: 0%" i „termin: nieuzgodniony" przy kazdym z tysiaca zamowien %>
+        <%# to trzy wiersze szumu przyslaniajace te kilka, w ktorych ustalenia naprawde sa. %>
+        <% if (z.b2b) { %>
+          <div><span>Kanał raportowy</span><span><span class="znacznik znacznik--b2b">B2B</span> sprzedaż hurtowa</span></div>
+        <% } %>
+        <% if (z.termin_platnosci) { %>
+          <div><span>Termin płatności</span><span><%= etykietyTerminu[z.termin_platnosci] || z.termin_platnosci %> <span class="wyjasnienie">uzgodniony</span></span></div>
+        <% } %>
+        <% if (z.rabat_procent) { %>
+          <div><span>Rabat klienta B2B</span><span><%= z.rabat_procent %>% <span class="wyjasnienie">w cenach pozycji; klient go nie widzi</span></span></div>
+        <% } %>
+        <%# ⚠️ PAS ROZJAZDU STAWEK — widoczny TYLKO wtedy, gdy jest co pokazac. %>
+        <%# Ostrzezenie wyjace przy dobrych danych przestaje znaczyc cokolwiek, wiec decyzje %>
+        <%# 'nic' i 'ustaw' nie rysuja tu niczego (ta druga zdazyla juz przeliczyc ceny). %>
+        <%# %>
+        <%# ⚠️ STOI W CZESCI ZAWSZE WIDOCZNEJ, a nie przy formularzu ustalen — tamten pokazuje %>
+        <%# sie dopiero po kliknieciu „Edytuj szczegoly", wiec ostrzezenie o pieniadzach %>
+        <%# widzialby wylacznie ten, kto juz i tak wszedl w edycje. %>
+        <% if (rabatUmowy && rabatUmowy.decyzja === 'ostrzez') { %>
+          <div class="rabat-kontraktowy"><span>⚠️ Rabat</span><span>
+            Ten klient ma w bazie <b><%= rabatUmowy.stawka.procent %>%</b>,
+            a to zamówienie ma <b><%= z.rabat_procent || 0 %>%</b>. Panel niczego nie zmienił —
+            uzgodnienie człowieka wygrywa z automatem. Żeby wyrównać, wejdź w „Edytuj szczegóły"
+            i wpisz <%= rabatUmowy.stawka.procent %> w polu rabatu.
+          </span></div>
+        <% } %>
+        <%# ⚠️ DRUGI PAS — „rozjazd bazy z konfiguracja" — USUNIETY celowo i nie ma %>
+        <%# go przywracac. Mowil o roznicy miedzy tabela `klienci` a `OMS_KLIENCI_ZBIORCZY`, %>
+        <%# czyli o dwoch zrodlach jednej stawki, i nie mial przycisku, bo naprawa lezala %>
+        <%# w pliku `.env` na NAS-ie. Warunki umowy stoja dzis WYLACZNIE na karcie klienta, %>
+        <%# wiec nie ma dwoch liczb do uzgadniania. Pas wyzej ZOSTAJE — tamten porownuje %>
+        <%# umowe z ZAMOWIENIEM i mowi o czym innym. %>
+        <%# Powiazanie dosylki — zeszlo z belki, ale zniknac nie moze: bez niego nikt %>
+        <%# patrzacy na zamowienie pierwotne nie dowie sie, ze cos do niego dojechalo, %>
+        <%# a reklamacja policzy sie drugi raz jako sprzedaz (domena/dosylka.js). %>
+        <% if (dosylka.pierwotne) { %>
+          <div><span>Dosyłka do</span><span><a class="link-numer" title="<%= dosylka.pierwotne.numer %>" href="/zamowienia/<%= dosylka.pierwotne.id %>"><%= dosylka.pierwotne.numer %></a></span></div>
+        <% } %>
+        <% if (dosylka.dosylki.length) { %>
+          <div>
+            <span>Ma dosyłki</span>
+            <span><% dosylka.dosylki.forEach(function (d, i) { %><%= i ? ', ' : '' %><a class="link-numer" title="<%= d.numer %>" href="/zamowienia/<%= d.id %>"><%= d.numer %></a><% }); %></span>
+          </div>
+        <% } %>
+      </div>
+
+      <% if (edytujSzczegoly) { %>
+        <%# Status zmienia sie NA WIERZCHU, w belce na gorze karty — tutaj go nie ma %>
+        <%# celowo, zeby nie istnialy dwie drogi do tej samej zmiany. %>
+
+        <%# ⚠️ TO SA PIENIADZE: pobranie bez kwoty to paczka, za ktora kurier nic nie %>
+        <%# zainkasuje, a przelaczenie z pobrania na zwykla wysylke musi kwote przestac %>
+        <%# uwzgledniac (inaczej kurier zainkasowalby ja drugi raz mimo przedplaty). %>
+        <%# DWA POLA, NIE JEDNO: dostawa i pobranie sa od siebie niezalezne, %>
+        <%# wiec formularz musi umiec ustawic OBIE. Zlozone w jedna pozycje listy wracaloby %>
+        <%# do stanu, w ktorym kazdy nowy kurier podwaja liczbe opcji. %>
+        <form method="post" action="/zamowienia/<%= z.id %>/wysylka/metoda" class="pola">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <label>Metoda wysyłki
+            <select name="metoda" aria-label="Metoda wysyłki">
+              <% if (!dane.metodyWysylki.includes(z.metoda_wysylki)) { %>
+                <option value="" disabled selected><%= z.metoda_wysylki %> — wybierz metodę panelu</option>
+              <% } %>
+              <% dane.metodyWysylki.forEach(function (m) { %>
+                <option value="<%= m %>"<%= m === z.metoda_wysylki ? ' selected' : '' %>><%= m %></option>
+              <% }); %>
+            </select>
+          </label>
+          <label class="pole-przelacznik">
+            <input type="checkbox" name="pobranie" value="1" <%= z.pobranie ? 'checked' : '' %>>
+            Za pobraniem — kurier inkasuje przy doręczeniu
+          </label>
+          <label>Kwota pobrania (zł)<input name="kwota_pobrania" value="<%= z.kwota_pobrania || '' %>"></label>
+          <%# Kod paczkomatu to ADRES przesylki — bez niego panel odmawia nadania, wiec %>
+          <%# to pole jest jedynym wyjsciem z tamtej odmowy. Zapisuje sie WYLACZNIE przy %>
+          <%# metodzie, ktora punkt odbioru w ogole ma (domena/wysylka.js). %>
+          <label>Kod paczkomatu (tylko InPost Paczkomat)
+            <input name="punkt_odbioru" value="<%= z.punkt_odbioru || '' %>" placeholder="np. WRO10B">
+          </label>
+          <% if (dane.jestNadanaPaczka) { %>
+            <p class="pasek-uwaga">Zmiana metody nie zmienia paczki JUŻ NADANEJ — pobranie (albo jego brak) pojechało z nią do kuriera w chwili nadania. Odkręcaj w <%= dane.panelNadanych %>.</p>
+          <% } %>
+          <div class="stopka-edycji">
+            <button class="btn btn--glowny">Zmień metodę</button>
+            <a class="btn" href="<%= adresKarty() %>">Anuluj</a>
+          </div>
+        </form>
+
+        <%# ——— USTALENIA HANDLOWE ——————————————————————————————————————————————— %>
+        <%# ⚠️ TRZY POLA JEDNYM ZAPISEM, bo to jedna decyzja: „jak sie umowilismy z tym %>
+        <%# klientem". Trzy osobne formularze dawalyby trzy wpisy w dzienniku za jedno %>
+        <%# ustalenie i stan posredni po awarii w polowie. %>
+        <%# %>
+        <%# ⚠️⚠️ ZMIANA RABATU PRZELICZA CENY POZYCJI — i dlatego przycisk mowi o tym wprost. %>
+        <%# Przeliczenie dotyka WYLACZNIE pozycji dodanych z magazynu, ktorych ceny sa dalej %>
+        <%# takie, jakie wpisal panel; cena wystukana recznie zostaje nietknieta, a dziennik %>
+        <%# wymienia takie pozycje z nazwy (moduly/zamowienia/karta.js). %>
+        <form method="post" action="/zamowienia/<%= z.id %>/ustalenia" class="pola">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <label class="pole-przelacznik">
+            <input type="checkbox" name="b2b" <%= z.b2b ? 'checked' : '' %>>
+            Liczony w raportach jako kanał B2B (hurt)
+          </label>
+          <label>Termin płatności uzgodniony z klientem
+            <select name="termin_platnosci">
+              <option value="">— nie uzgodniono —</option>
+              <option value="<%= terminy.przyOdbiorze %>"<%= z.termin_platnosci === terminy.przyOdbiorze ? ' selected' : '' %>>przy odbiorze</option>
+              <% terminy.dni.forEach(function (d) { %>
+                <option value="<%= d %>"<%= String(z.termin_platnosci) === String(d) ? ' selected' : '' %>><%= d %> dni</option>
+              <% }); %>
+              <option value="<%= terminy.bezTerminu %>"<%= z.termin_platnosci === terminy.bezTerminu ? ' selected' : '' %>>płatne od razu</option>
+            </select>
+          </label>
+          <label>Rabat klienta B2B (%)
+            <input name="rabat_procent" value="<%= z.rabat_procent || 0 %>" inputmode="numeric">
+          </label>
+          <p class="wyjasnienie">Zapis <b>przeliczy ceny</b> pozycji dodanych z magazynu (0–<%= rabatMax %>%).
+            Pozycje z ceną wpisaną ręcznie zostaną nietknięte — panel powie, które.
+            Rabat 0% przywraca ceny katalogowe.</p>
+          <div class="stopka-edycji">
+            <button class="btn btn--glowny">Zapisz ustalenia</button>
+            <a class="btn" href="<%= adresKarty() %>">Anuluj</a>
+          </div>
+        </form>
+
+        <%# ——— DATA WYSYLKI ————————————————————————————————————————————— %>
+        <%# „Najpozniej do” — zastepuje standardowy termin w zegarze listy, „Po terminie” i statystykach. %>
+        <%# Po wysylce formularza NIE MA (trasa i zapis i tak odmawiaja): spozniona wysylka nie da sie %>
+        <%# „poprawic” po fakcie. Powrot do standardu to drugi przycisk tego samego formularza. %>
+        <% if (terminWysylkiKarty.moznaZmienic) { %>
+          <form method="post" action="/zamowienia/<%= z.id %>/termin-wysylki" class="pola">
+            <input type="hidden" name="powrot" value="<%= powrot %>">
+            <label>Data wysyłki <span class="wyjasnienie">najpóźniej do; puste = standardowy czas</span>
+              <input type="date" name="data_wysylki" value="<%= terminWysylkiKarty.wartoscPola %>" min="<%= terminWysylkiKarty.poleOd %>" max="<%= terminWysylkiKarty.poleDo %>">
+            </label>
+            <div class="stopka-edycji">
+              <button class="btn btn--glowny">Zapisz datę wysyłki</button>
+              <% if (terminWysylkiKarty.reczny) { %><button class="btn" name="przywroc" value="1" formnovalidate>Przywróć standardowy termin</button><% } %>
+            </div>
+          </form>
+        <% } %>
+
+        <%# Wyjscia ze stanow, z ktorych panel sam by nie wyszedl — widoczne WYLACZNIE gdy %>
+        <%# jest co przywracac (ta sama zasada, co przy „zalatwione recznie" przy przesylce). %>
+        <% if (dane.saNadpisanieWysylki) { %>
+          <form method="post" action="/zamowienia/<%= z.id %>/wysylka/przywroc">
+            <input type="hidden" name="powrot" value="<%= powrot %>">
+            <button class="btn btn--maly">Przywróć metodę ze sklepu (<%= dane.metodaZeSklepu %>)</button>
+          </form>
+        <% } %>
+
+        <%# Powiazanie dosylki. Stoi TUTAJ, a nie na ekranie zakladania, bo ekran zakladania %>
+        <%# nie ma tego pola (formularz ma byc krotki) — a numeru zamowienia %>
+        <%# pierwotnego i tak zwykle szuka sie dopiero po rozmowie. Pole niesie numer %>
+        <%# WIDOCZNY (R/2026/003 albo sklepowy), nie wewnetrzny id; puste KASUJE powiazanie. %>
+        <form method="post" action="/zamowienia/<%= z.id %>/dosylka" class="pola">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <label>Numer zamówienia pierwotnego <span class="wyjasnienie">gdy to dosyłka lub poprawka</span>
+            <input name="numer_zrodlowy" value="<%= dosylka.pierwotne ? dosylka.pierwotne.numer : '' %>"
+              placeholder="np. R/2026/003 albo 1278">
+          </label>
+          <div><button class="btn btn--maly">Zapisz powiązanie</button></div>
+        </form>
+      <% } %>
+
+      <%# Wyjscie ze stanu, z ktorego panel sam by nie wyszedl: bez tego literowka zapisana %>
+      <%# raz zostawalaby na karcie na zawsze, bo dane ze sklepu juz nigdy by jej nie przebily. %>
+      <%# WIDOCZNE TAKZE W ODCZYCIE — to jest awaryjne wyjscie, a te nie moga wymagac %>
+      <%# wchodzenia w tryb edycji, zeby je znalezc. %>
+      <%_ /* Odmowa „przywroc” (i kazdej innej trasy danych poza wysylka/faktura) tez wraca z komunikatem. */ -%>
+      <%_ if (bladDanych && !['wysylka', 'faktura', 'pozycje'].includes(bladDanych.sekcja)) { %><p class="pasek-blokada" id="blad-dane-<%= bladDanych.sekcja %>"><%= bladDanych.tekst %></p><% } -%>
+      <% if (dane.saNadpisania && mozeAdres(`/zamowienia/${z.id}/dane/przywroc`)) { %>
+        <form method="post" action="/zamowienia/<%= z.id %>/dane/przywroc">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <button class="btn btn--maly">Przywróć dane ze sklepu (skasuj ręczne poprawki)</button>
+        </form>
+      <% } %>
+
+      <%# Anulowanie: DWA zrodla, dwa rozne wyjscia — karta nie ma prawa ich mylic. %>
+      <% if (z.anulowane) { %>
+        <% if (dane.anulowaneWSklepie) { %>
+          <p class="pasek-blokada">Zamówienie ANULOWANE w sklepie — nadanie i faktura zablokowane. Jeśli ma dojść do skutku, najpierw wycofaj anulowanie w sklepie.</p>
+        <% } else { %>
+          <p class="pasek-blokada">Zamówienie ANULOWANE ręcznie w panelu — nadanie i faktura zablokowane. Jeśli to pomyłka, cofnij ją tutaj, w „Edytuj".</p>
+        <% } %>
+      <% } %>
+    </div>
+  </section>
+</div>
+
+<%# ——— 4. UWAGI KLIENTA ——————————————————————————————————————————————————————————— %>
+<%# Woo `customer_note`, TYLKO DO ODCZYTU: to zapis tego, co napisal KLIENT, a nie notatka %>
+<%# operatora. Przy pakowaniu bywa instrukcja („sztywny karton"), wiec stoi nad pozycjami. %>
+<% if (z.uwagi) { %>
+  <p class="pasek-uwagi-klienta"><b>Uwagi klienta</b><%= z.uwagi %></p>
+<% } %>
+<%- include('_komentarz-wewnetrzny.ejs') %>
+
+<%# ——— PASEK POTWIERDZENIA I WIADOMOŚCI: NA DOLE KARTY ——————————————————————————————— %>
+<%# Pasek potwierdzenia i wiadomości do klienta stoją w jednej sekcji na dole %>
+<%# (`_wiadomosci.ejs`), bo na karcie jest kilka rzeczy wychodzących do klienta. %>
+<%# Komentarz wewnętrzny to notatka, nie wiadomość: stoi wyżej, nad Pozycjami %>
+<%# (`_komentarz-wewnetrzny.ejs`), widoczny także bez poczty. %>
+
+<%# ——— 4a. ZAMÓWIENIE SCALONE ———————————————————————————————————————— %>
+<%# Tylko na karcie GŁÓWNEGO, krótko: numery dołączonych, decyzja wysyłki, „Rozdziel”. %>
+<%# Pozycje całej grupy stoją w panelu „Pozycje” niżej (zamowienieGrupy — to samo, co faktura). %>
+<% if (scalenie) { %>
+<section class="panel" id="scalenie">
+  <div class="panel-glowa">
+    <h2>Zamówienie scalone</h2>
+    <% if (scalenie.mozeRozdzielic) { %>
+      <form method="post" action="/zamowienia/<%= z.id %>/rozdziel" class="link-edytuj">
+        <button class="btn btn--maly btn--drugi" type="submit">Rozdziel</button>
+      </form>
+    <% } %>
+  </div>
+  <div class="panel-cialo">
+    <p>Dołączone: <% scalenie.dolaczone.forEach(function (d, i) { %><%= i ? ', ' : '' %><strong><%= d.numer %></strong> (<%= d.sklep %><%= d.anulowane ? ' — anulowane w sklepie' : '' %>)<% }); %>.
+      Adres, paczka i faktura — z tego zamówienia. Koszt wysyłki: <strong><%= scalenie.wysylka === 'suma' ? 'suma wysyłek' : 'z zamówienia głównego' %></strong>.</p>
+    <%# N1: „wstrzymane” jest prawdą tylko bez faktury i paczki (wtedy działa też „Rozdziel”). Gdy grupa %>
+    <%# ma już fakturę albo paczkę, jedynym wyjściem jest „Odłącz anulowane” — i to mówimy wprost. %>
+    <% if (scalenie.uwagaDolaczonych) { %>
+      <% if (scalenie.mozeRozdzielic) { %>
+        <p class="blad">Uwaga: <%= scalenie.uwagaDolaczonych %>. Faktura grupy i nadanie paczki są wstrzymane — rozdziel zamówienia albo odłącz anulowane.</p>
+      <% } else { %>
+        <p class="blad">Uwaga: <%= scalenie.uwagaDolaczonych %>. Grupa ma już <%= scalenie.maFakture ? 'fakturę' : 'paczkę' %>, więc „Rozdziel” nie zadziała — użyj „Odłącz anulowane”: anulowane wróci na listę jako osobne zamówienie, reszta grupy zostanie<%= scalenie.maFakture ? ', a fakturę grupy trzeba będzie skorygować' : '' %>.</p>
+      <% } %>
+      <form method="post" action="/zamowienia/<%= z.id %>/odlacz-anulowane">
+        <button class="btn btn--maly btn--drugi" type="submit">Odłącz anulowane</button>
+      </form>
+    <% } %>
+    <% if (scalenie.razem === null) { %>
+      <p class="blad">Sumy grupy nie da się policzyć — któreś z zamówień ma uszkodzoną kwotę. Faktura grupy zostanie odrzucona do wyjaśnienia.</p>
+    <% } %>
+  </div>
+</section>
+<% } %>
+<%# N1: wynik „Odłącz anulowane” przy wystawionej fakturze grupy — poza sekcją, bo po odłączeniu ostatniego %>
+<%# dołączonego grupy (i sekcji) już nie ma. Ten sam napis trafia do logu zamówienia. %>
+<% if (komunikatScalenia) { %>
+<section class="panel" id="scalenie-komunikat">
+  <div class="panel-cialo"><p class="blad"><%= komunikatScalenia %></p></div>
+</section>
+<% } %>
+
+<%# ——— 5. POZYCJE ————————————————————————————————————————————————————————————————— %>
+<%# JEDNO „Edytuj" przelacza CALY panel (?edytuj=pozycje): kazda nazwa, ilosc i cena staje %>
+<%# sie polem. Wysylka zostaje wierszem tylko do odczytu — jej kosztu nikt nie prosil %>
+<%# edytowac, a „Razem" jest wynikiem, nie dana. %>
+<section class="panel<%= edytujWszystkiePozycje ? ' panel--edycja' : '' %>" id="pozycje">
+  <div class="panel-glowa">
+    <%# Naglowek jest sam „Pozycje”, bez dopisku „— co spakować”. Tak samo na karcie
+        i na ekranie zakladania, bo ten sam naglowek stoi w obu miejscach —
+        jedno przemianowane, drugie nie, wygladaloby na przeoczenie. %>
+    <h2>Pozycje</h2>
+    <%# Dopisku „zmiany nie idą do sklepu" w trybie edycji nie ma:
+        to samo mówi zdanie pod tabelą, przy „Zapisz pozycje". %>
+    <% if (!edytujWszystkiePozycje) { %>
+      <a class="link-edytuj" href="<%= adresKarty('pozycje', 'pozycje') %>">Edytuj</a>
+    <% } %>
+  </div>
+  <div class="panel-cialo">
+    <%_ if (bladDanych?.sekcja === 'pozycje') { %><p class="pasek-blokada" id="blad-dane-pozycje"><%= bladDanych.tekst %></p><% } -%>
+    <% if (edytujWszystkiePozycje) { %>
+      <form method="post" action="/zamowienia/<%= z.id %>/pozycje/zapisz" class="formularz-pozycji" data-vat="<%= stawkaVat %>" data-wdt="<%= wdt ? '1' : '0' %>"<%- zwolniona ? ' data-zwolniona="1"' : '' %>>
+        <input type="hidden" name="powrot" value="<%= powrot %>">
+        <button type="submit" hidden>Zapisz pozycje</button>
+        <%# W 390 px tabela edycji (i odmowy) jedzie w bok we własnym przewijaku — bez tego
+            nazwa ściskała się do jednej litery w wierszu. %>
+        <style>@media (max-width: 40rem) { .tab-pozycje[data-wiersze-pozycji] { min-width: 48rem; } }</style>
+        <%# Każdy wiersz wysyła siedem równoległych pól, także wysyłka i pusty wzór. %>
+        <div class="przewijak-tabeli">
+        <table class="tab-pozycje tab-stala" data-wiersze-pozycji>
+          <colgroup><col class="kol-ilosc"><col><col class="kol-sku"><col class="kol-cena"><col class="kol-vat"><col class="kol-cena"><col class="kol-suma"><col class="kol-usun"></colgroup>
+          <thead><tr><th class="kol-ilosc">Ilość</th><th>Nazwa</th><th>SKU</th><th class="liczba">Cena netto</th><th class="liczba">Stawka VAT</th><th class="liczba">Cena brutto</th><th class="liczba">Suma</th><th class="kol-usun">×</th></tr></thead>
+          <tbody>
+            <%# Po odmowie zapisu pola niosą to, co człowiek wpisał (bladDanych.wpisane z reczne.js),
+                nie wartości z bazy — odmowa nie kasuje pracy. Bez odmowy `wpis` oddaje wartość z bazy. %>
+            <% const wpisane = bladDanych?.sekcja === 'pozycje' ? bladDanych.wpisane : null; %>
+            <% pozycjeKarty.forEach(function (w) { %>
+              <% if (!w.klucz) { return; } %>
+              <% const wp = wpisane?.istniejace?.[w.klucz]; const wpis = (pole, zBazy) => (wp && wp[pole] !== undefined ? wp[pole] : zBazy); %>
+              <% const stawkaWybrana = wpis('vat', w.stawkaWlasna ?? ''); %>
+              <tr data-pozycja data-stawka="<%= w.stawka %>">
+                <td><input class="pole-ilosc" type="number" min="1" step="1" inputmode="numeric" name="ilosc" value="<%= wpis('ilosc', w.ilosc) %>" required></td>
+                <td>
+                  <input type="hidden" name="klucz" value="<%= w.klucz %>">
+                  <% if (w.wysylka) { %>
+                    <input type="hidden" name="nazwa" value="<%= w.nazwa %>"><strong><%= w.nazwa %></strong>
+                  <% } else { %>
+                    <input name="nazwa" value="<%= wpis('nazwa', w.nazwa) %>" required>
+                  <% } %>
+                  <% if (w.oznaczReczna) { %><span class="znacznik znacznik-reczny">dopisana ręcznie</span><% } %>
+                  <% if (!w.reczna && w.polaZmienione.length) { %>
+                    <span class="znacznik znacznik-reczny">zmienione: <%= w.polaZmienione.join(', ') %></span>
+                    <button class="btn btn--maly" formaction="/zamowienia/<%= z.id %>/<%= w.wysylka ? 'wysylka/kwota' : `pozycje/${w.klucz}` %>/przywroc">Przywróć ze sklepu</button>
+                  <% } %>
+                </td>
+                <td class="kol-sku"><input type="hidden" name="sku" value=""><%= w.skuDoPokazania || '' %></td>
+                <td>
+                  <% if (w.wysylka) { %>
+                    <input type="hidden" name="cena_netto" value=""><span class="liczba"><%= w.wartoscNetto ?? '—' %></span>
+                  <% } else { %>
+                    <input class="pole-cena cena-netto" name="cena_netto" value="<%= wpis('cena_netto', w.wartoscNetto ?? '') %>" inputmode="decimal">
+                  <% } %>
+                </td>
+                <td class="liczba kol-vat">
+                  <% if (w.reczna && !wdt) { %>
+                    <select name="vat" aria-label="Stawka VAT"><% if (!w.stawkaWlasna) { %><option value=""<%= stawkaWybrana === '' ? ' selected' : '' %>>domyślna (<%= stawkaVat === 'zw' ? 'zw' : `${stawkaVat}%` %>)</option><% } %><% stawkiVat.forEach(function (s) { %><option value="<%= s %>"<%= String(s) === String(stawkaWybrana) ? ' selected' : '' %>><%= s === 'zw' ? 'zw' : `${s}%` %></option><% }); %></select>
+                  <% } else { %>
+                    <input type="hidden" name="vat" value=""><%= w.stawkaOpis %>
+                  <% } %>
+                </td>
+                <td><input class="pole-cena" name="cena_brutto" value="<%= wpis('cena_brutto', w.cenaBrutto) %>" required></td>
+                <td class="liczba"><%= w.suma ?? '—' %> zł</td>
+                <td class="kol-usun"><% if (!w.wysylka) { %><button class="btn btn--maly" name="usun" value="<%= w.klucz %>" formaction="/zamowienia/<%= z.id %>/pozycje/zapisz" title="Usuń pozycję (zapisze też zmiany w tabeli)" aria-label="Usuń pozycję (zapisze też zmiany w tabeli)">×</button><% } %></td>
+              </tr>
+            <% }); %>
+            <%# Nowe wiersze: po odmowie te wpisane (bez skreślonego „×”), inaczej jeden pusty wzór. %>
+            <% (wpisane?.nowe?.length ? wpisane.nowe : [{}]).forEach(function (n, i) { %>
+            <% const stawkaNowego = n.vat !== undefined ? n.vat : stawkaVat; %>
+            <tr data-wiersz-pozycji>
+              <td><input class="pole-ilosc" type="number" min="1" step="1" inputmode="numeric" name="ilosc" value="<%= n.ilosc ?? '1' %>" required></td>
+              <td><input type="hidden" name="klucz" value=""><input name="nazwa" value="<%= n.nazwa ?? '' %>" placeholder="np. Dodatkowy szablon"></td>
+              <td class="kol-sku"><input name="sku" value="<%= n.sku ?? '' %>" placeholder="opcjonalne"></td>
+              <td><input name="cena_netto" class="pole-cena cena-netto" value="<%= n.cena_netto ?? '' %>" placeholder="netto" inputmode="decimal"></td>
+              <td class="liczba kol-vat">
+                <% if (wdt) { %><input type="hidden" name="vat" value="">0% — WDT<% } else { %>
+                  <select name="vat" aria-label="Stawka VAT"><% stawkiVat.filter(s => s !== 'zw' || opcjeZw.zw).forEach(function (s) { %><option value="<%= s %>"<%= String(s) === String(stawkaNowego) ? ' selected' : '' %>><%= s === 'zw' ? 'zw' : `${s}%` %></option><% }); %></select>
+                <% } %>
+              </td>
+              <td><input class="pole-cena" name="cena_brutto" value="<%= n.cena_brutto ?? '' %>" placeholder="np. 80,00"></td>
+              <td class="liczba"></td>
+              <td class="kol-usun"><button class="btn btn--maly" name="usun_nowy" value="<%= i %>" data-usun-wiersz formaction="/zamowienia/<%= z.id %>/pozycje/zapisz" aria-label="Usuń wiersz <%= i + 1 %>">×</button></td>
+            </tr>
+            <% }); %>
+          </tbody>
+          <tfoot>
+            <tr class="wiersz-dodaj"><td colspan="8"><button class="btn" name="dodaj_wiersz" value="1" data-dodaj-wiersz formaction="/zamowienia/<%= z.id %>/pozycje/zapisz">+ Dodaj wiersz</button><span class="wyjasnienie">Sumy przeliczą się po zapisie</span></td></tr>
+            <% pozycjeKarty.filter(w => !w.klucz).forEach(function (w) { %>
+              <tr<%- w.podsumowanie ? ' class="wiersz-razem"' : '' %>><td class="kol-ilosc"><%= w.podsumowanie ? '' : `${wart(w.ilosc)}×` %></td><td><%= w.nazwa %></td><td></td><td></td><td class="liczba kol-vat"><%= w.stawkaOpis ?? '' %></td><td class="liczba"><%= w.podsumowanie ? '' : `${wart(w.cenaBrutto)} zł` %></td><td class="liczba"><%= w.suma ?? '—' %> zł</td><td></td></tr>
+            <% }); %>
+          </tfoot>
+        </table>
+        </div>
+        <%- include('_podsumowanie-vat.ejs', { p: podsumowanieVat }) %>
+        <div class="stopka-edycji">
+          <button class="btn btn--glowny">Zapisz pozycje</button>
+          <a class="btn" href="<%= adresKarty(null, 'pozycje') %>">Anuluj</a>
+          <span class="wyjasnienie">Zapis zapamiętuje wyłącznie pola wpisane inaczej niż w sklepie — reszta dalej się synchronizuje.</span>
+        </div>
+      </form>
+      <% pozycjeUsunieteKarty.forEach(function (w) { %>
+        <form method="post" action="/zamowienia/<%= z.id %>/pozycje/<%= w.klucz %>/przywroc" class="wyjasnienie">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          Usunięte ręcznie: <%= w.nazwa %> · <button class="btn btn--maly">Przywróć ze sklepu</button>
+        </form>
+      <% }); %>
+      <script type="module" src="<%= zasob('pozycje-wiersze.js') %>"></script>
+
+      <%# ——— DODAJ Z MAGAZYNU ———————————————————————————————————————————— %>
+      <%# Szukanie idzie ZWYKLYM GET-em na te sama karte, bez JavaScriptu: pole `edytuj` %>
+      <%# jedzie ukryte, zeby wyniki wrocily do OTWARTEJ sekcji pozycji, a nie zamknely jej %>
+      <%# operatorowi w polowie roboty. %>
+      <section class="magazyn-szukaj">
+        <form method="get" action="/zamowienia/<%= z.id %>" class="magazyn-pasek" id="magazyn-pasek">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <input type="hidden" name="edytuj" value="pozycje">
+          <%# ⚠️ ZYWE SZUKANIE (htmx): po 300 ms od ostatniego klawisza panel pobiera SAME %>
+          <%# WYNIKI i podmienia `#magazyn-wyniki`. Karta — razem z tabela pozycji, sumą %>
+          <%# i paskiem spraw — nie jest renderowana od nowa. %>
+          <%# ⚠️ TO JEST ODCZYT, wiec GET: ochrona CSRF dotyczy metod zmieniajacych stan. %>
+          <label class="magazyn-pole">Dodaj z magazynu
+            <input name="magazyn" value="<%= magazyn.fraza %>" placeholder="nazwa albo SKU, np. „lampa”"
+                   hx-get="/zamowienia/<%= z.id %>/magazyn/wyniki"
+                   hx-trigger="keyup changed delay:300ms, search"
+                   hx-include="#magazyn-pasek [name='cennik'], #magazyn-pasek [name='powrot']"
+                   hx-target="#magazyn-wyniki"
+                   hx-swap="innerHTML"
+                   hx-indicator="#magazyn-pasek">
+          </label>
+          <%# ⚠️ CENNIK, NIE „KANAL". Ceny biora sie WYLACZNIE ze sklepow — Allegro ma %>
+          <%# w cenie prowizje, wiec jako cennik nie wystepuje i wystapic nie moze %>
+          <%# (domena/magazyn-do-zamowienia.js). %>
+          <label class="magazyn-pole">Cennik
+            <select name="cennik"
+                    hx-get="/zamowienia/<%= z.id %>/magazyn/wyniki"
+                    hx-trigger="change"
+                    hx-include="#magazyn-pasek [name='magazyn'], #magazyn-pasek [name='powrot']"
+                    hx-target="#magazyn-wyniki"
+                    hx-swap="innerHTML"
+                    hx-indicator="#magazyn-pasek">
+              <% magazyn.kanaly.forEach(function (k) { %>
+                <option value="<%= k %>" <%= magazyn.cennik === k ? 'selected' : '' %>><%= magazyn.nazwy[k] %></option>
+              <% }); %>
+            </select>
+          </label>
+          <%# ⚠️ PRZYCISK ZOSTAJE — bez htmx (wylaczony JavaScript) karta ma dzialac jak %>
+          <%# dotad. Zywe szukanie jest ULATWIENIEM, nie warunkiem dzialania. %>
+          <button class="btn">Szukaj</button>
+          <span class="magazyn-praca" aria-hidden="true">szukam…</span>
+        </form>
+
+        <%# ⚠️ WYNIKI SIEDZA WE WLASNYM KAWALKU — to on, i tylko on, podmienia sie %>
+        <%# w trakcie pisania. Pasek szukania ZOSTAJE nietkniety: gdyby wjezdzal razem %>
+        <%# z wynikami, kazde nacisniecie klawisza przerysowywaloby pole, w ktorym %>
+        <%# wlasnie piszesz — kursor skakalby na koniec. %>
+        <div id="magazyn-wyniki">
+          <%- include('_magazyn-wyniki-karta.ejs', { magazyn, z, powrot }) %>
+        </div>
+        <p class="wyjasnienie">Ceny z <%= magazyn.nazwy[magazyn.cennik] %><% if (magazyn.odczyt) { %>,
+          katalog czytany <%= magazyn.odczyt.slice(0, 16).replace('T', ' ') %><% } else { %> — katalog tego sklepu nie był
+          jeszcze czytany, <a href="/magazyn">odczytaj go</a><% } %>.</p>
+      </section>
+    <% } else { %>
+      <% if (pozycjeUsunieteKarty.length) { %><p class="wyjasnienie"><%= pozycjeUsunieteKarty.length === 1 ? "1 pozycja ze sklepu usunięta ręcznie" : ((n) => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `${n} pozycje ze sklepu usunięte ręcznie` : `${n} pozycji ze sklepu usuniętych ręcznie`)(pozycjeUsunieteKarty.length) %></p><% } %>
+      <%# Szerokości jak w tabeli edycji (oms-uklad.css, `.tab-pozycje[data-wiersze-pozycji]`) — tu %>
+      <%# powtórzone w `<style>` dla tabeli odczytu (`[data-tabela-odczytu]`). Na telefonie osiem kolumn %>
+      <%# nie mieści się w 390 px — tabela jedzie w bok we własnym przewijaku, nazwa nie łamie się po literze. %>
+      <style>
+        .tab-pozycje[data-tabela-odczytu] col.kol-sku { width: 6rem; }
+        .tab-pozycje[data-tabela-odczytu] col.kol-cena { width: 6.5rem; }
+        .tab-pozycje[data-tabela-odczytu] col.kol-suma { width: 6.5rem; }
+        .tab-pozycje[data-tabela-odczytu] col.kol-vat { width: 6rem; }
+        .tab-pozycje[data-tabela-odczytu] td.kol-sku { color: var(--tekst-przygaszony); font-size: .85rem; }
+        .tab-pozycje[data-tabela-odczytu] .liczba { white-space: nowrap; }
+        @media (max-width: 40rem) { .tab-pozycje[data-tabela-odczytu] { min-width: 38rem; } }
+      </style>
+      <div class="przewijak-tabeli">
+      <table class="tab-pozycje tab-stala" data-tabela-odczytu>
+        <colgroup>
+          <col class="kol-mini"><col class="kol-ilosc"><col><col class="kol-sku"><col class="kol-cena"><col class="kol-vat"><col class="kol-cena"><col class="kol-suma">
+        </colgroup>
+        <thead>
+          <%# Kolumna miniatury nie ma naglowka — obrazek opisuje sam siebie, a slowo %>
+          <%# „Zdjecie" nad nim byloby jedyna rzecza w tym wierszu, ktorej nikt nie czyta. %>
+          <%# NETTO MA WLASNA KOLUMNE — odczyt ma te same kolumny %>
+          <%# i w tej samej kolejnosci co edycja (przelaczenie „Edytuj” nie moze przestawiac %>
+          <%# tabeli), a netto nie stoi drobnym drukiem pod cena brutto. Na fakture %>
+          <%# i do bariery arytmetycznej dalej idzie BRUTTO; kwoty z przecinkiem przez zlotowki(). %>
+          <tr><th class="kol-mini"></th><th class="kol-ilosc">Ilość</th><th>Nazwa</th><th class="kol-sku">SKU</th><th class="liczba">Cena netto</th><th class="liczba kol-vat">Stawka VAT</th><th class="liczba">Cena brutto</th><th class="liczba">Suma</th></tr>
+        </thead>
+        <tbody>
+          <% pozycjeKarty.forEach(function (w) { %>
+            <%# Miniatura liczona RAZ na wiersz, bo czytaja ja DWIE komorki: obrazkowa %>
+            <%# (nizej) i nazwa, ktora przejmuje odnosnik, gdy miniatury nie ma. %>
+            <%# ⚠️ KANAL I NUMER PRODUKTU IDA RAZEM ZE ZDJECIEM — to po tej parze odnajduje %>
+            <%# sie PRAWDZIWY adres miniatury w lustrze sklepow (domena/miniatura-pozycji.js). %>
+            <% var mini = miniatura(z.sklep, w.produktId, w.zdjecie, w.sku); %>
+            <tr<%- w.podsumowanie ? ' class="wiersz-razem"' : '' %>>
+              <%# Miniatura: adres wariantu 150x150 liczy DOMENA (domena/miniatury.js) — ta %>
+              <%# sama funkcja, co na liscie zamowien. Pozycja bez zdjecia (dopisana recznie, %>
+              <%# produkt bez obrazka, oferta Allegro, o ktora jeszcze nie pytalismy albo %>
+              <%# ktora zdjecia nie ma, wiersz wysylki i „Razem") NIE dostaje ani pustej %>
+              <%# ramki, ani zepsutego obrazka — komorka zostaje pusta. %>
+              <td class="kol-mini">
+                <% if (mini) { %>
+                  <%# Odnosnik z pozycji do jej zrodla — adres i podpis liczy DOMENA %>
+                  <%# (link-pozycji.js), widok ich nie sklada. Brak adresu (pozycja reczna, %>
+                  <%# wysylka, „Razem", zaslepka panelu indywidualnego, sklep bez %>
+                  <%# konfiguracji) zostawia sama miniature, a nie martwy <a href="">. %>
+                  <%# %>
+                  <%# NOWA KARTA z rel="noopener noreferrer" — to samo, co robi sledzenie %>
+                  <%# przesylki na liscie i z tego samego powodu: operator jest w srodku %>
+                  <%# pakowania i karta zamowienia nie ma mu zniknac spod reki. Bez `rel` %>
+                  <%# obca strona dostaje uchwyt `window.opener` do naszej karty. %>
+                  <% if (w.linkProduktu) { %>
+                    <a href="<%= w.linkProduktu %>" target="_blank" rel="noopener noreferrer"
+                       title="<%= w.linkProduktuTytul %>">
+                      <img class="mini" src="<%= mini %>" alt="<%= w.nazwa %>" width="38" height="38" loading="lazy">
+                    </a>
+                  <% } else { %>
+                    <img class="mini" src="<%= mini %>" alt="<%= w.nazwa %>" width="38" height="38" loading="lazy">
+                  <% } %>
+                <% } %>
+              </td>
+              <td class="kol-ilosc ilosc"><%= w.podsumowanie ? '' : `${wart(w.ilosc)}×` %></td>
+              <td>
+                <%# ⚠️ ODNOSNIK WISI NA MINIATURZE, A GDY MINIATURY NIE MA — NA NAZWIE. %>
+                <%# To nie jest ozdoba, tylko warunek dzialania kanalu Allegro: formularz %>
+                <%# zakupowy zdjecia NIE NIESIE (allegro-mapowanie.js: `zdjecie_url: null`), %>
+                <%# a adres z pamieci ofert bywa go pozbawiony (oferta bez zdjecia, oferta %>
+                <%# jeszcze niesprawdzona, nieudana proba) — odnosnik przypiety WYLACZNIE do %>
+                <%# obrazka znikalby wtedy z ekranu razem z nim, choc byl policzony %>
+                <%# i przetestowany. %>
+                <%# %>
+                <%# Pozycja SKLEPOWA ze zdjeciem zostaje BEZ ZMIAN (odnosnik dalej na %>
+                <%# miniaturze) — jedna regula, dwa nosniki, nigdy dwa naraz w jednym wierszu. %>
+                <% if (w.linkProduktu && !mini) { %>
+                  <a href="<%= w.linkProduktu %>" target="_blank" rel="noopener noreferrer"
+                     title="<%= w.linkProduktuTytul %>"><%= w.nazwa %></a>
+                <% } else { %>
+                  <%= w.nazwa %>
+                <% } %>
+                <%# Przy zamówieniu scalonym — z którego zamówienia pozycja przyszła. %>
+                <% if (w.zZamowienia) { %><div class="sku z-zamowienia">z zamówienia <%= w.zZamowienia %></div><% } %>
+                <%# Jak w trybie edycji wyzej: `oznaczReczna` gasnie przy zamowieniu recznym. %>
+                <% if (w.oznaczReczna) { %><span class="znacznik znacznik-reczny">dopisana ręcznie</span><% } %>
+                <% if (!w.podsumowanie && !w.reczna && w.polaZmienione.length) { %>
+                  <span class="znacznik znacznik-reczny">zmienione ręcznie: <%= w.polaZmienione.join(', ') %></span>
+                <% } %>
+              </td>
+              <%# `skuDoPokazania`, nie `sku` — patrz komentarz wyzej. Osobna kolumna jak w edycji. %>
+              <td class="kol-sku"><%= w.skuDoPokazania || '' %></td>
+              <%# Netto: zlotowki() oddaje „—" przy braku danych (pozycja sprzed kolumny netto). %>
+              <td class="liczba"><%= w.podsumowanie ? '' : zlotowki(w.cenaNetto ?? '') %></td>
+              <%# Stawka pozycji (domena/tabela-pozycji.js — ta sama reguła co faktura). %>
+              <td class="liczba kol-vat"><%= w.stawkaOpis ?? '' %></td>
+              <td class="liczba">
+                <% if (!w.podsumowanie) { %>
+                  <%# ⚠️ CENA KATALOGOWA STOI OBOK, PRZEKRESLONA — i pokazuje sie WYLACZNIE %>
+                  <%# wtedy, gdy rozni sie od ceny placonej (domena/tabela-pozycji.js). %>
+                  <%# Bez niej rabat jest niewidzialny, a cena „52,43" wyglada jak literowka. %>
+                  <%# Rabatu w procentach TU NIE MA: stoi raz, w Szczegolach zamowienia, %>
+                  <%# a powtorzony przy kazdym wierszu sugerowalby, ze bywa rozny na pozycje. %>
+                  <% if (w.cenaKatalogowa) { %>
+                    <span class="cena-katalogowa"><%= String(w.cenaKatalogowa).replace('.', ',') %></span>
+                  <% } %>
+                  <%= zlotowki(w.cenaBrutto ?? '') %>
+                <% } %>
+              </td>
+              <td class="liczba"><%= zlotowki(w.suma ?? '') %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+      </div>
+      <%# Razem netto · VAT · Razem brutto — liczone jak faktura (w edycji: pod tabelą formularza). %>
+      <%- include('_podsumowanie-vat.ejs', { p: podsumowanieVat }) %>
+    <% } %>
+    <%# Kupon rabatowy ze sklepu — w OBU trybach, bo %>
+    <%# w edycji tlumaczy, skad wziely sie ceny. Informacja OPISOWA: ceny pozycji wyzej %>
+    <%# sa juz PO rabacie, wiec ten wiersz niczego nie liczy i nie zmienia sum. Liste %>
+    <%# sklada trasa (dane.kupony, domena/kupony.js) — szablon nie parsuje kolumn. %>
+    <% if (dane.kupony.length) { %>
+      <p class="kupony-karty">
+        <% dane.kupony.forEach(function (k) { %>
+          <span class="znacznik znacznik--kupon">🎟 <%= k.kod %></span> rabat <%= k.rabat %> zł
+        <% }); %>
+        <span class="netto-cicho">Ceny pozycji są już po rabacie ze sklepu.</span>
+      </p>
+    <% } %>
+  </div>
+</section>
+
+<%# ——— 6. PRZESYLKA I PLATNOSCI — POL EKRANU NA KAZDA ——————————————————————————————— %>
+<%# ⚠️ OBOK SIEBIE. Obie sekcje sa niskie, wiec rozciagniete na cala szerokosc %>
+<%# marnowalyby miejsce — jedno spojrzenie lapie logistyke i pieniadze %>
+<%# naraz. Ponizej 1000 px kolumny wracaja jedna pod druga (media query w oms-uklad.css). %>
+<div class="dwie-kolumny">
+<section class="panel" id="przesylka">
+  <div class="panel-glowa"><h2>Przesyłka</h2></div>
+  <div class="panel-cialo">
+    <% if (z.metoda_wysylki === 'nieznana' && !drogaErli?.metoda) { %>
+      <p class="pasek-uwaga">Nieznana metoda wysyłki — tego zamówienia nie nadasz z panelu. Nadaj ręcznie u przewoźnika albo zarejestruj paczkę niżej.</p>
+    <% } %>
+
+    <%# Anulowanie PO nadaniu. Sam status „Anulowane" wyglada jak sprawa zamknieta, a paczka %>
+    <%# moze byc w drodze. KAZDA paczka osobno: przy dwoch jedno zbiorcze zdanie kazaloby %>
+    <%# operatorowi zgadywac, ktory list zatrzymac u kuriera. %>
+    <% if (z.anulowane) { %>
+      <% z.przesylki.forEach(function (p) { %>
+        <p class="pasek-blokada">
+          UWAGA: przesyłka do tego zamówienia JUŻ ISTNIEJE (paczka <%= p.kolejnosc %><%= p.numer_listu ? `, list ${p.numer_listu}` : '' %>) —
+          anulowanie w sklepie nie zawraca paczki. Sprawdź w <%= dane.panelKuriera(p.kurier) %>, czy da się ją jeszcze zatrzymać.
+        </p>
+      <% }); %>
+    <% } %>
+
+    <%# Petla po WSZYSTKICH paczkach: zamowienie moze wymagac dwoch albo dosylki za zgubiona. %>
+    <%# Naglowek „Paczka N" jest tym, co pozwala powiedziec przez telefon, o ktora chodzi. %>
+    <% paczki.forEach(function (poz) { %>
+      <% const p = poz.p; %>
+      <%# Stan NAJNOWSZEJ pozycji kolejki druku dla TEJ przesylki (starsze wiersze to historia %>
+      <%# po ewentualnym reprincie). Wyciagniete przed blok, bo czyta go i linia statusu, %>
+      <%# i ostrzezenie o nieudanych probach nizej. %>
+      <% const kol = poz.ostatniaPozycjaKolejki; %>
+      <%# Uklad: wiersz 1 (tytul, plakietka, JEDEN %>
+      <%# status, akcje), wiersz 2 (numer + kopiuj), 3 (ostatnie zdarzenie), 4 („Do:"), stopka. %>
+      <%# Napisy liczy domena (domena/karta-paczki.js) — widok je tylko wstawia. Warunki przyciskow %>
+      <%# licza domena i trasy — widok ich nie powiela. %>
+      <% const k = poz.karta; %>
+      <div class="paczka<%= poz.ukryta ? ' paczka--ukryta' : '' %>">
+        <div class="paczka-glowa">
+          <span class="paczka-tytul">Paczka <%= p.kolejnosc %></span>
+          <% if (k.plakietka) { %><span class="plakietka plakietka--<%= k.plakietka.klucz %> paczka-przewoznik"><%= k.plakietka.napis %></span><% } %>
+          <span class="<%= k.status.klasa %> paczka-status"><%= k.status.tekst %></span>
+          <% if (poz.ukryta) { %>
+            <span class="znacznik" title="Ukryta z listy przesyłek — OMS dalej śledzi jej status i pokaże ją znowu, gdy kurier ją zeskanuje.">ukryta</span>
+          <% } %>
+          <span class="paczka-akcje">
+            <% if (p.etykieta_sciezka) { %>
+              <%# ⚠️ NOWA KARTA — karta zamowienia jest MIEJSCEM PRACY przy pakowaniu, %>
+              <%# wiec zabranie jej pod podglad PDF-a znaczyloby powrot wstecz po %>
+              <%# kazdym wydruku. %>
+              <%# `rel` jest przy `target="_blank"` obowiazkowy: bez niego otwarty dokument %>
+              <%# dostaje `window.opener` do panelu. %>
+              <a class="btn btn--maly" href="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/etykieta"
+                 target="_blank" rel="noopener noreferrer">Pobierz PDF</a>
+            <% } %>
+            <%# „Drukuj" (kolejka druku na Zebrze) WYLACZNIE gdy ZPL istnieje. Powtorny wydruk %>
+            <%# jest dozwolony — etykieta moze sie zaciac albo zgubic — wiec kazde klikniecie %>
+            <%# tworzy NOWY wiersz kolejki. %>
+            <%# Pobierz ZPL: plik ZPL do awaryjnego druku bez czuwacza. %>
+            <% if (p.etykieta_zpl_sciezka && mozeAdres(`/zamowienia/${z.id}/przesylki/${p.id}/etykieta-zpl`)) { %>
+              <a class="btn btn--maly" href="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/etykieta-zpl">Pobierz ZPL</a>
+            <% } %>
+            <% if (p.etykieta_zpl_sciezka) { %>
+              <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/drukuj">
+                <input type="hidden" name="powrot" value="<%= powrot %>">
+                <button class="btn btn--maly">Drukuj</button>
+              </form>
+            <% } %>
+            <%# Menu „⋯" — rzadkie akcje (Ukryj / Przywroc). `details`, wiec dziala bez JS; %>
+            <%# zamykanie klikiem obok i Escape daje oms-nawigacja.js (klasa .wydruki). %>
+            <% if (poz.mozliweUkrycie || poz.ukryta) { %>
+              <details class="wydruki paczka-menu">
+                <summary class="btn btn--maly" aria-label="Więcej akcji: paczka <%= p.kolejnosc %>" title="Więcej akcji">⋯</summary>
+                <div class="wydruki-menu">
+                  <%# „Ukryj" WYLACZNIE przy paczce, ktora zastapila kolejna. Regule %>
+                  <%# liczy domena (mozliweUkrycie), widok jej NIE POWTARZA — druga kopia rozjechalaby %>
+                  <%# sie z odmowa w trasie przy pierwszej zmianie. %>
+                  <% if (poz.mozliweUkrycie) { %>
+                    <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/ukryj">
+                      <input type="hidden" name="powrot" value="<%= powrot %>">
+                      <button title="Zdejmij tę paczkę z listy przesyłek — zastąpiła ją kolejna. Nic nie odwołuje u kuriera i wróci, gdy paczka jednak ruszy.">Ukryj</button>
+                    </form>
+                  <% } %>
+                  <% if (poz.ukryta) { %>
+                    <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/przywroc">
+                      <input type="hidden" name="powrot" value="<%= powrot %>">
+                      <button>Przywróć</button>
+                    </form>
+                  <% } %>
+                </div>
+              </details>
+            <% } %>
+          </span>
+        </div>
+
+        <% if (p.numer_listu) { %>
+          <p class="paczka-linia paczka-numer">
+            <% if (poz.link) { %><a class="link-numer paczka-numer-link" href="<%= poz.link %>" target="_blank" rel="noopener"><%= p.numer_listu %></a>
+            <% } else { %><span class="paczka-numer-tekst"><%= p.numer_listu %></span><% } %>
+            <%# Bez JS przycisk zostaje ukryty — numer da sie zaznaczyc i skopiowac recznie. %>
+            <button type="button" class="btn btn--maly paczka-kopiuj" data-kopiuj-numer="<%= p.numer_listu %>" hidden>kopiuj numer</button>
+          </p>
+        <% } %>
+        <%# Ostatnie zdarzenie kuriera. Surowy opis zostaje (etap grupuje, nie tlumaczy) — %>
+        <%# czas bez sekund, a czas ostatniej PROBY jest w stopce. %>
+        <% if (k.zdarzenie) { %>
+          <p class="paczka-linia paczka-zdarzenie"><%= k.zdarzenie %></p>
+        <% } %>
+        <%# Adres FAKTYCZNIE uzyty przy TYM nadaniu (operator mogl go poprawic na ekranie %>
+        <%# nadania); paczki sprzed kolumny `adres_uzyty` — adres z zamowienia. %>
+        <% if (k.adres.tekst) { %>
+          <p class="paczka-linia paczka-do">Do: <%= k.adres.tekst %><% if (k.adres.inny) { %> <span class="znacznik znacznik--w-realizacji" title="Adres użyty przy nadaniu różni się od adresu w zamówieniu.">inny niż adres w zamówieniu</span><% } %></p>
+        <% } %>
+        <% if (k.stopka.length) { %>
+          <p class="paczka-meta"><% k.stopka.forEach(function (c, i) { %><%= i ? ' · ' : '' %><span class="paczka-meta-czesc"><% if (c.zle) { %><span class="stan-zle"><%= c.tekst %></span><% } else { %><%= c.tekst %><% } %></span><% }); %></p>
+        <% } %>
+
+        <% if (p.numer_listu) { %>
+          <% if (kol && kol.status === 'oczekuje' && kol.proby > 0) { %>
+            <p class="pasek-uwaga">
+              <%= kol.proby %> nieudan<%= kol.proby === 1 ? 'a' : 'e' %> prób<%= kol.proby === 1 ? 'a' : '' %> wydruku: <%= kol.ostatni_blad %>
+              <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/drukuj/<%= kol.id %>/porzuc">
+                <input type="hidden" name="powrot" value="<%= powrot %>">
+                <button class="btn btn--maly">Porzuć wydruk</button>
+              </form>
+            </p>
+          <% } %>
+        <% } %>
+
+        <%# Stany, z ktorych panel sam nie wyjdzie — kazdy z wlasnym, jedynym wyjsciem. %>
+        <% if (poz.stan === 'do_wyjasnienia') { %>
+          <p class="pasek-blokada">
+            PRZESYŁKA DO WYJAŚNIENIA. Kurier przydzielił numer listu, ale nadanie nie dokończyło się: <%= p.blad_opis %>.
+            Ponowne nadanie z panelu jest niemożliwe (kurier odrzuca powtórzoną referencję) — dokończ sprawę w <%= dane.panelKuriera(p.kurier) %>.
+          </p>
+          <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/domknij">
+            <input type="hidden" name="powrot" value="<%= powrot %>">
+            <button class="btn">Sprawdziłem w <%= dane.panelKuriera(p.kurier) %> — paczka jest nadana, domknij sprawę</button>
+          </form>
+        <% } %>
+        <% if (poz.stan === 'zawieszona') { %>
+          <p class="pasek-blokada">
+            NADANIE ZAWIESZONE: wiersz wisi od <%= fmtDataCzas(p.utworzona_at) %> i żadne wysyłanie już nie trwa — panel
+            najpewniej został zrestartowany w trakcie wywołania kuriera i nie wie, czy paczka u kuriera powstała.
+            NAJPIERW zajrzyj do <%= dane.panelKuriera(p.kurier) %> i sprawdź, czy paczka nr <%= p.kolejnosc %> do zamówienia <%= z.numer %> tam jest.
+            Jeśli MA numer listu — wpisz go: ponowienie i tak zostałoby odrzucone
+            (DUPLICATED_PARCEL_SEARCH_KEY), a paczka fizycznie istnieje. Jeśli jej nie ma, zostaw pole puste.
+          </p>
+          <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/odblokuj" class="pola-w-rzedzie">
+            <input type="hidden" name="powrot" value="<%= powrot %>">
+            <input name="numer_listu" placeholder="numer listu z <%= dane.panelKuriera(p.kurier) %> (jeśli jest)">
+            <button class="btn">Sprawdziłem w <%= dane.panelKuriera(p.kurier) %> — odblokuj</button>
+          </form>
+        <% } %>
+        <% if (poz.stan === 'w_trakcie') { %>
+          <p class="pasek-uwaga">Nadanie tej paczki właśnie trwa — odśwież stronę za chwilę.</p>
+        <% } %>
+        <%# PRZESYLKA ISTNIEJE U KURIERA, NUMERU JESZCZE NIE MA (InPost tworzy przesylke %>
+        <%# asynchronicznie). To NIE jest awaria — dlatego uwaga, a nie blokada — ale panel %>
+        <%# sam po nia nie wroci, wiec musi tu byc przycisk. Klikniecie WYLACZNIE odpytuje %>
+        <%# o te sama przesylke: nie tworzy zadnej nowej, choćby kliknac dziesiec razy. %>
+        <% if (poz.stan === 'tworzona_u_kuriera') { %>
+          <p class="pasek-uwaga">
+            PRZESYŁKA TWORZONA U KURIERA (identyfikator <%= p.id_przesylki_kuriera %>) — paczka u kuriera już
+            istnieje, ale nie dostała jeszcze numeru listu, więc nie ma też etykiety.
+            NIE nadawaj jej drugi raz: InPost nie odrzuci powtórki i wyjechałyby dwie paczki.
+            <% if (p.blad_opis) { %><br>Ostatnia próba: <%= p.blad_opis %><% } %>
+          </p>
+          <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/sprawdz">
+            <input type="hidden" name="powrot" value="<%= powrot %>">
+            <button class="btn btn--glowny">Sprawdź ponownie</button>
+          </form>
+        <% } %>
+        <% if (p.sync_woo_blad) { %>
+          <p class="pasek-blokada">
+            SKLEP NIEZSYNCHRONIZOWANY: <%= p.sync_woo_blad %>. Klient mógł nie dostać notatki z numerem listu — uzupełnij w WooCommerce.
+            <%# Notatkę panel ponawia sam co godzinę przez 48 h od nadania; przycisk robi to od razu. %>
+            <% if (String(p.sync_woo_blad).startsWith('notatka: ')) { %>
+              <br>Panel ponawia sam co godzinę przez 48 h od nadania.
+            <% } %>
+          </p>
+          <% if (String(p.sync_woo_blad).startsWith('notatka: ') && p.numer_listu) { %>
+            <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/notatka">
+              <input type="hidden" name="powrot" value="<%= powrot %>">
+              <button class="btn btn--glowny">Spróbuj ponownie</button>
+            </form>
+          <% } %>
+        <% } %>
+        <%# PDF i ZPL to dwa rownoprawne formaty etykiety WzA. „Nadaj i drukuj" zapisuje %>
+        <%# tylko ZPL, wiec brak PDF-u sam w sobie nie jest awaria. %>
+        <% if (!p.etykieta_sciezka && !p.etykieta_zpl_sciezka && poz.stan === 'nadana' && !p.nadana_recznie && !p.etykieta_reczna) { %>
+          <% const wskazowkaEtykiety = p.kurier === 'allegro_wza'
+            ? 'sprawdź ją w panelu Allegro.'
+            : 'pobierz ją z ' + dane.panelKuriera(p.kurier) + '.'; %>
+          <p class="pasek-blokada">Etykieta niezapisana — <%= wskazowkaEtykiety %></p>
+        <% } %>
+        <%# ⚠️ DWA ROZNE ZDANIA POD JEDNA KOLUMNA `nadana_recznie`. Znacznik znaczy „panel tej %>
+        <%# paczki nie nadal i nigdy nie dostanie do niej etykiety" — i to jest prawda w obu %>
+        <%# przypadkach. Ale WPISAL ja czlowiek tylko w jednym: paczke z Allegro panel sam %>
+        <%# przeczytal (services/przesylki-allegro.js), wiec napis „zarejestrowana recznie" %>
+        <%# klamalby o tym, skad wzial sie numer. %>
+        <%# ⚠️ ROZROZNIA JE ZRODLO NUMERU, A NIE `kurier`. %>
+        <%# Numer WPISANY Z REKI przy zamowieniu z Allegro tez ma kuriera 'allegro', wiec warunek %>
+        <%# oparty o kuriera pisalby przy nim „przeczytany z konta" — czyli klamalby o tym, skad sie wzial, %>
+        <%# dokladnie tam, gdzie operator szuka odpowiedzi na pytanie o literowke. %>
+        <% if (p.nadana_recznie) { %>
+          <p class="paczka-linia"><span class="znacznik"><%= poz.wpisanaZReki
+            ? 'zarejestrowana ręcznie — nadana poza panelem'
+            : 'nadana w Allegro — numer listu przeczytany z konta, panel niczego nie nadał' %></span></p>
+        <% } %>
+
+        <div class="paczka-stopka">
+          <% if (poz.mozliwaSprawa) { %>
+            <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/sprawa-zalatwiona">
+              <input type="hidden" name="powrot" value="<%= powrot %>">
+              <button class="btn btn--maly">Załatwione ręcznie poza panelem — zdejmij sprawę</button>
+            </form>
+          <% } %>
+          <%# Wyjscie z literowki w numerze listu — WYLACZNIE dla numeru WPISANEGO Z REKI. %>
+          <%# Przy nadanej Z PANELU tego przycisku nie ma: paczka fizycznie istnieje u kuriera, %>
+          <%# a skasowanie wiersza otworzyloby droge do drugiego nadania. %>
+          <%# ⚠️ Przy numerze PRZECZYTANYM z konta Allegro tez go nie ma, choc `nadana_recznie` %>
+          <%# jest ustawione: numeru nikt nie przepisywal, wiec literowka jest niemozliwa. %>
+          <%# ⚠️⚠️ ALE przy numerze wpisanym Z REKI przy zamowieniu z Allegro przycisk MUSI BYC %>
+          <%# Tam literowka jest jak najbardziej mozliwa, a bez tego wyjscia %>
+          <%# zly numer zostawal na karcie NA ZAWSZE. Rozstrzyga `wpisanaZReki` (domena), %>
+          <%# a nie `kurier`, ktory obu tych przypadkow nie odroznia. Warunek widoku i odmowa %>
+          <%# w bazie licza sie TA SAMA funkcja — przycisk stoi dokladnie tam, gdzie kasowanie %>
+          <%# jest dozwolone. %>
+          <% if (poz.wpisanaZReki) { %>
+            <details class="drobne">
+              <summary>Literówka w numerze listu?</summary>
+              <p class="wyjasnienie">
+                Panel NICZEGO nie odwoła u kuriera — jeśli paczka istnieje pod numerem <%= p.numer_listu %>, nadal jedzie.
+                Skasowanie zwalnia tylko miejsce pod rejestrację poprawnego numeru.
+              </p>
+              <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/skasuj-reczna">
+                <input type="hidden" name="powrot" value="<%= powrot %>">
+                <button class="btn btn--maly">Skasuj przesyłkę zarejestrowaną ręcznie</button>
+              </form>
+            </details>
+          <% } %>
+        </div>
+      </div>
+    <% }); %>
+
+    <% if (!paczki.length) { %>
+      <p class="pusto-sekcja">Brak paczek — nic jeszcze nie pojechało.</p>
+    <% } %>
+
+    <%# Przy odbiorze osobistym KLIENT nic nie odbiera od kuriera — %>
+    <%# nadanie i tak odmowi na koncu (wybierzKuriera rzuca, bo rejestr kurierow %>
+    <%# nie zna tej metody), ale twarda odmowa NA KONCU sciezki to za malo: karta ma %>
+    <%# NIE PODPOWIADAC akcji, ktora zaraz odmowi. „Ekran nadania istnieje po to, zeby NIE %>
+    <%# klamac" (patrz komentarz przy GET /zamowienia/:id/nadaj w moduly/wysylka/trasy/nadanie.js) — %>
+    <%# to samo dotyczy przycisku, ktory na ten ekran prowadzi. %>
+    <%# Nadanie kolejnej paczki i „Paczka nadana poza panelem?" w jednym rzedzie pod kartami. %>
+    <div class="paczka-dalej">
+    <% if (z.metoda_wysylki === 'odbior_osobisty' && !z.anulowane) { %>
+      <p class="wyjasnienie">Odbiór osobisty — do tego zamówienia nie jedzie żadna paczka, nie ma czego nadawać.</p>
+    <%# Czego BRAKUJE, zeby dalo sie nadac (dzis: kod paczkomatu). Blokada zamiast przycisku %>
+    <%# — nadanie i tak odmowi (services/nadanie.js), a karta ma nie prowadzic na ekran, %>
+    <%# ktory obieca nadanie i zaraz go odmowi. Powod policzony w trasie, TA SAMA funkcja %>
+    <%# co przy odmowie (domena/gotowosc-nadania.js). %>
+    <% } else if (brakDoNadania && !z.anulowane) { %>
+      <p class="pasek-blokada"><%= brakDoNadania %></p>
+    <% } else if (mozliwaKolejnaPaczka && (z.metoda_wysylki !== 'nieznana' || drogaErli?.metoda) && !z.anulowane) { %>
+      <%# GET, nie POST: nadanie jest NIEODWRACALNE (DPD przydziela numer listu od razu), wiec %>
+      <%# klikniecie prowadzi na osobny ekran z adresem i wymiarami. Etykieta linku ZMIENIA SIE, %>
+      <%# gdy paczka juz jest — dolozenie drugiej ma byc INNA, swiadomie wybrana akcja. %>
+      <%# Kolejna paczka to ZWYKLY przycisk (nie glowny) — glowna akcja karty jest gdzie indziej. %>
+      <% if (z.przesylki.length === 0) { %>
+        <a class="btn btn--glowny" href="<%= adresPodwidoku('nadaj') %>">Nadaj paczkę <%= z.pobranie ? '(za pobraniem)' : '' %></a>
+      <% } else { %>
+        <a class="btn" href="<%= adresPodwidoku('nadaj') %>">+ Nadaj kolejną paczkę (nr <%= kolejnoscKolejnej %>)</a>
+      <% } %>
+    <% } %>
+
+    <%# Paczka nadana POZA panelem — schowana, bo to rzadki przypadek, ale NIE skasowana: %>
+    <%# to jedyna uczciwa droga do statusu „Wyslane" bez nadania z panelu (formularz statusu %>
+    <%# takiej opcji celowo nie ma). Widoczna takze przy metodzie „nieznana" — wlasnie takie %>
+    <%# zamowienia nadaje sie poza panelem najczesciej. %>
+    <% if (mozliwaKolejnaPaczka) { %>
+      <details class="drobne">
+        <summary>Paczka nadana poza panelem?</summary>
+        <p class="wyjasnienie">
+          Panel NIC tu nie nadaje i o nic nie pyta kuriera — wyłącznie odnotowuje paczkę nadaną przez Ciebie.
+          Etykiety ani wydruku dla niej nie będzie, ale śledzenie po numerze listu działa normalnie.
+        </p>
+        <form method="post" action="/zamowienia/<%= z.id %>/przesylki/reczna" class="pola-w-rzedzie">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <input name="numer_listu" placeholder="numer listu przewozowego" required>
+          <input name="komentarz" placeholder="komentarz (opcjonalny)">
+          <button class="btn">Zarejestruj przesyłkę nadaną poza panelem</button>
+        </form>
+      </details>
+    <% } %>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="platnosci">
+  <% const stan = stanPlatnosciKarty; %>
+  <div class="panel-glowa">
+    <h2>Płatności</h2>
+    <span class="znacznik <%= stan.klasa %>"><%= stan.etykieta %></span>
+  </div>
+  <div class="panel-cialo">
+    <%# Zdania o niedopłacie i nadpłacie stoją wyłącznie w pasku spraw —
+        tu mówią o nich plakietka i Saldo. %>
+    <% if (stan.opis) { %><p class="wyjasnienie"><%= stan.opis %></p><% } %>
+    <div class="platnosci-liczby">
+      <p>Kwota<br><strong><%= stan.kwotaGr === null ? '—' : zlotowki(zl(stan.kwotaGr)) %></strong></p>
+      <p>Wpłacono<br><strong><%= stan.wplaconoGr === null ? '—' : zlotowki(zl(stan.wplaconoGr)) %></strong></p>
+      <p><%= stan.stan === 'pobranie' ? 'Pobranie' : 'Saldo' %><br><strong class="znacznik <%= stan.klasa %>"><%= (stan.stan === 'pobranie' ? stan.doPobraniaGr : stan.saldoGr) === null ? '—' : zlotowki(zl(stan.stan === 'pobranie' ? stan.doPobraniaGr : stan.saldoGr)) %></strong></p>
+      <p>Zwrócono<br><strong><%= stan.zwroconoGr === null ? '—' : zlotowki(zl(stan.zwroconoGr)) %></strong></p>
+    </div>
+    <%# Przy scaleniu lista niżej obejmuje wpłaty CAŁEJ grupy, nie tylko tego zamówienia. %>
+    <% if (scalenie) { %>
+      <p class="wyjasnienie" id="wplaty-grupy">Wpłaty całego scalonego zamówienia, razem z <%= scalenie.dolaczone.map(function (d) { return d.numer; }).join(', ') %>.</p>
+    <% } %>
+    <%# Reguła okresu zbiorczego ta sama co w pasku spraw (sprawy-karty.js) — karta i pasek nie mogą się różnić. %>
+    <% if (stan.stan === 'zbiorcze') { %>
+      <p class="wyjasnienie">Klient zbiorczy płaci raz, za cały miesiąc — wpłaty i saldo tego zamówienia rozliczają się na
+        <% if (modulWlaczony('okresy')) { %><a href="/okresy/<%= okresZamowienia.id %>"><% } %>okresie <%= nazwaOkresu %><% if (modulWlaczony('okresy')) { %></a><% } %>, nie tutaj. Brak wpłaty jest tu normalny.</p>
+    <% } %>
+    <%# Nieopłaconego nadania celowo nie blokujemy (B2B płaci po wysyłce) — stąd tylko pasek. Przy pobraniu
+        rozliczonym przez kuriera częściowo stan też bywa „nieopłacone”, a zdanie o pobraniu byłoby nieprawdą. %>
+    <% if (stan.stan === 'nieoplacone' && !pobranie) { %>
+      <p class="pasek-uwaga">Zamówienie NIEOPŁACONE, a wysyłka nie jest za pobraniem — upewnij się, że wysyłka na termin płatności jest uzgodniona.</p>
+    <% } %>
+    <style>
+      .tab-ruchy :is(th, td):nth-child(-n+2) { white-space: nowrap; width: 1%; }
+      .tab-ruchy .kol-akcje { width: 1%; white-space: nowrap; }
+    </style>
+    <table class="tab-pozycje tab-ruchy">
+      <% const saAkcjeRuchow = ruchyPlatnosci.some(w => w.zrodlo === 'reczna' || (w.rodzaj === 'zwrot' && mozeAdres(`/zamowienia/${z.id}/zwrot`))); %>
+      <thead><tr><th>Data</th><th class="liczba">Kwota</th><th>Ruch</th><% if (saAkcjeRuchow) { %><th class="kol-akcje"></th><% } %></tr></thead>
+      <tbody>
+        <% ruchyPlatnosci.forEach(function (w) { %>
+          <tr class="<%= w.rodzaj === 'zwrot' ? 'ruch--zwrot' : '' %><%= w.liczona === false || w.oddany === false ? ' ruch--szary' : '' %>">
+            <td><%= wart(w.kiedy) %></td>
+            <td class="liczba kwota"><%= w.znak %><%= w.kwotaGr === null ? '—' : zlotowki(zl(w.kwotaGr)) %></td>
+            <td>
+              <%= w.opis %>
+              <% if (w.zZamowienia) { %> · zam. <%= w.zZamowienia %><% } %>
+              <% if (w.uwaga) { %><span class="netto-cicho"><%= w.uwaga %></span><% } %>
+            </td>
+            <% if (saAkcjeRuchow) { %><td class="kol-akcje">
+              <%# „Usuń” tylko przy wpłacie ręcznej: sklepową poller dopisałby z powrotem (odmowa i tak siedzi
+                  w usunWplateReczna). Wpłata dołączonego usuwa się z JEGO zamówienia. %>
+              <% if (w.zrodlo === 'reczna') { %>
+                <form method="post" action="/zamowienia/<%= w.zamowienieId ?? z.id %>/platnosci/<%= w.id %>/usun">
+                  <input type="hidden" name="powrot" value="<%= powrot %>">
+                  <button class="btn btn--maly">Usuń</button>
+                </form>
+              <% } %>
+              <% if (w.rodzaj === 'zwrot' && mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %>
+                <a class="btn btn--maly" href="<%= adresPodwidoku('zwrot') %>">szczegóły zwrotu</a>
+              <% } %>
+            </td><% } %>
+          </tr>
+        <% }); %>
+        <% if (stan.stan === 'pobranie') { %>
+          <tr class="ruch--szary"><td colspan="<%= saAkcjeRuchow ? 4 : 3 %>">Wpłata pojawi się, gdy kurier rozliczy pobranie</td></tr>
+        <% } else if (!ruchyPlatnosci.length) { %>
+          <tr><td colspan="<%= saAkcjeRuchow ? 4 : 3 %>" class="pusto-sekcja">Brak wpłat.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+
+    <%# ——— ZAREJESTRUJ ZWROT: JEDYNE WEJSCIE Z KARTY ——————————————————————————————————— %>
+    <%# Odnośnik ZAWSZE widoczny — także wtedy, gdy zwrotów jeszcze nie ma, %>
+    <%# bo od kliknięcia w niego operator DOPIERO zaczyna. %>
+    <%# Umyslnie POZA petla `z.zwroty` (i poza `if (dane.zwroty)`): to jest AKCJA, nie %>
+    <%# PODSUMOWANIE, i dziala niezaleznie od tego, czy podsumowanie sie rysuje — %>
+    <%# podsumowanie ma zajmowac malo miejsca, a samo wejscie do ekranu zwrotu %>
+    <%# ma byc zawsze pod reka. %>
+    <%# Kolor: `btn--groza`, czyli ta sama czerwien, co przy %>
+    <%# pozostalych akcjach, ktorych sie nie robi codziennie i ktore cofa sie trudno. %>
+    <%# To jest ODNOSNIK, nie zatwierdzenie — czerwien mowi „wazne i rzadkie", a nie %>
+    <%# „nieodwracalne": nieodwracalny jest dopiero przycisk na ekranie zwrotu. %>
+    <%# Czerwień nie zmienia rozmiaru: %>
+    <%# `btn btn--groza` ma ten sam zwykły rozmiar co „+ Dodaj wpłatę”. %>
+    <%# Odnośnik stoi obok „+ Dodaj wpłatę", a nie pod formularzem wpłaty — %>
+    <%# wpłatę dodaje się codziennie, zwrot rzadko. %>
+
+    <%# ——— SZYBKA WPLATA ——————————————————————————————————————————————————————————— %>
+    <%# Natywne `details` otwiera pola bez JS i przeładowania strony: wpłata to czynność %>
+    <%# codzienna, wiec ma byc jednym klikiem, a nie trzema krokami %>
+    <%# (przycisk, przeladowanie przez `?edytuj=wplata`, dopiero wtedy pola). %>
+    <%# Adres `?edytuj=wplata` dalej dziala (zakladki, stare odnosniki) %>
+    <%# i otwiera `details`. %>
+    <%# Błąd też otwiera pola, zachowując wpisy. %>
+    <%# %>
+    <%# ⚠️ NIE MA przycisku „Potwierdz wplate calosci": byłby DOKLADNIE jednym klikiem %>
+    <%# w podstawiona kwote, a mialby wlasna trase i wlasne zaokraglenie, %>
+    <%# czyli drugie miejsce, w ktorym mozna sie pomylic o pieniadze. Trasa POST /wplata %>
+    <%# ZOSTAJE (uzywa jej API i testy), nie ma wylacznie przycisku. %>
+    <div class="rzad">
+    <details class="wplata-formularz" id="wplata"<%= wplataOtwarta ? ' open' : '' %>>
+      <summary class="btn">+ Dodaj wpłatę</summary>
+    <form method="post" action="/zamowienia/<%= z.id %>/platnosci" class="wplata-szybka">
+      <input type="hidden" name="powrot" value="<%= powrot %>">
+      <p class="wplata-tytul">Dodaj wpłatę ręcznie:</p>
+      <% if (bladWplaty) { %><p class="pasek-blokada" role="alert"><%= bladWplaty.tekst %></p><% } %>
+      <div class="rzad">
+        <%# ⚠️ KWOTA to BRAKUJACA RESZTA, nie kwota zamowienia — liczy ja domena %>
+        <%# (domena/platnosci.js: domyslnaKwotaWplaty) TA SAMA funkcja, ktora drukuje pasek %>
+        <%# salda tuz wyzej. Przy doplacie po wplacie czesciowej podstawienie pelnej kwoty %>
+        <%# znaczyloby nadplate wpisana jednym klknieciem. Pole zostaje EDYTOWALNE: klient %>
+        <%# potrafi zaplacic przez pomylke mniej. %>
+        <label>Kwota (zł)
+          <input name="kwota" type="number" step="0.01" min="0.01" required
+            value="<%= wartosciWplaty ? wartosciWplaty.kwota : domyslnaKwotaWplaty %>">
+        </label>
+        <%# ⚠️ `type="date"` — a nie gole pole tekstowe: do bazy nie moze isc to, co czlowiek %>
+        <%# wpisal, ZNAK W ZNAK, a z tej daty wylicza sie „oplacone". Walidacja stoi w domenie %>
+        <%# (parsujWplate), bo widok nie jest bariera. %>
+        <label>Data wpłaty
+          <input name="data" type="date" value="<%= wartosciWplaty ? wartosciWplaty.data : dzisiaj %>" max="<%= dzisiaj %>">
+        </label>
+        <%# ⚠️ Metoda jest WYMAGANA — %>
+        <%# dlatego stoi w glownym rzedzie, nie w rozwijanym: pole `required` schowane %>
+        <%# w zamknietym <details> to odmowa przegladarki bez widocznego powodu. Odmowa %>
+        <%# i tak siedzi w domenie (parsujWplate) — widok nie jest bariera. %>
+        <label>Metoda
+          <select name="metoda" required>
+            <option value="" disabled<%= !wartosciWplaty?.metoda ? ' selected' : '' %>>— wybierz —</option>
+            <% metodyWplaty.forEach(function (m) { %>
+              <option value="<%= m %>"<%= wartosciWplaty?.metoda === m ? ' selected' : '' %>><%= m %></option>
+            <% }); %>
+          </select>
+        </label>
+        <%# Opcjonalna uwaga w tym samym rzędzie, bez zagnieżdżonego details. %>
+        <label>Uwaga
+          <input name="uwaga" value="<%= wartosciWplaty?.uwaga ?? '' %>" placeholder="uwaga (np. dopłata za dodatkowy szablon)">
+        </label>
+        <button class="btn btn--glowny">Zaksięguj</button>
+        <a class="btn" href="/zamowienia/<%= z.id %><%= powrot === '/' ? '' : '?' + new URLSearchParams({ powrot }).toString() %>#platnosci">Anuluj</a>
+      </div>
+    </form>
+    </details>
+
+    <% if (mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %>
+        <a class="btn btn--groza" href="<%= adresPodwidoku('zwrot') %>">Zarejestruj zwrot</a>
+    <% } %>
+    </div>
+  </div>
+</section>
+</div>
+
+<%# ——— 7. FAKTURA I PROFORMA — JEDNA SEKCJA ———————————————————————————————————————— %>
+<%# ⚠️ SEKCJA RENDERUJE SIE ZAWSZE, a warunek wystawienia faktury siedzi DO %>
+<%# SRODKA (`pokazFakture`). Powod jest merytoryczny, nie ukladowy: proforma NIE JEST %>
+<%# uwarunkowana znacznikiem „chce fakture" — kazde zamowienie (telefoniczne, z wyceny, B2B) %>
+<%# moze byc oplacone przelewem z gory, wiec przycisk „Wystaw proforme" ma stac na KAZDEJ %>
+<%# karcie. Scalenie bez tego rozdzielenia ukryloby proforme wszedzie tam, gdzie klient nie %>
+<%# zazyczyl sobie faktury — czyli w wiekszosci zamowien. %>
+<% const uwagaFaktury = stanFaktury === 'do_wyjasnienia' || stanFaktury === 'zawieszona'; %>
+<% /* fakturaDlaKazdego = opcja firmy „faktura także bez prośby klienta” (domyślnie wyłączona). */ const pokazFakture = ((dane.chceFakture || fakturaDlaKazdego) && !z.anulowane) || uwagaFaktury || z.faktura; %>
+<section class="panel" id="faktura">
+  <style>
+    #faktura .tab-dokumenty { width: 100%; }
+    #faktura .tab-dokumenty td { vertical-align: top; }
+    #faktura .ksef-numer { max-width: 100%; }
+    #faktura .tab-dokumenty svg { width: 1em; height: 1em; vertical-align: middle; }
+    #faktura .tab-dokumenty .kol-akcje { text-align: right; }
+    #faktura .tab-dokumenty tbody tr:last-child td { border-bottom: 0; }
+    #faktura .akcje-bez-kreski { padding-top: 0; border-top: 0; }
+    @media (max-width: 40rem) { #faktura .tab-dokumenty th, #faktura .tab-dokumenty td { padding-left: .3rem; padding-right: .3rem; } }
+  </style>
+  <%# Kotwica #proforma — stare odnosniki maja dalej dzialac. %>
+  <span id="proforma"></span>
+    <%# ——— 7. STOPKA: OBIE AKCJE W JEDNYM RZEDZIE ————————————————————————————————————— %>
+    <%# ⚠️ „Wystaw proformę" ZOSTAJE WE WLASNYM `<form>` — to nie jest niedbalstwo, tylko %>
+    <%# ochrona przed pulapka „Pobierz z GUS": przycisk wrzucony do cudzego formularza %>
+    <%# przejmuje Enter z jego pol. Formularz proformy nie ma i nie ma miec ani jednego pola. %>
+    <% const jestProforma = mozliwaProforma && zgodaProforma.wolno
+      && mozeAdres(`/zamowienia/${z.id}/proforma`); %>
+  <div class="panel-glowa"><h2>Faktura</h2>
+    <% if (z.faktura && jestProforma) { %>
+      <details class="wydruki">
+        <summary class="btn btn--maly">⋯ Więcej</summary>
+        <div class="wydruki-menu">
+          <form method="post" action="/zamowienia/<%= z.id %>/proforma">
+            <% if (powrot !== '/') { %><input type="hidden" name="powrot" value="<%= powrot %>"><% } %>
+            <button class="btn">Wystaw proformę</button>
+          </form>
+          <span class="wyjasnienie">
+            Proforma: data dzisiejsza, bez terminu płatności. Numer z serii PF/ trafia klientowi
+            do tytułu przelewu, a poprzednia proforma zostanie unieważniona.
+          </span>
+        </div>
+      </details>
+    <% } %>
+  </div>
+  <div class="panel-cialo">
+    <%# Drugie zgłoszenie dokumentu, którego wysyłkę panel już zlecił — 303 z trasy wysyłki tutaj. %>
+    <% if (locals.odmowaKsef) { %>
+      <p class="pasek-uwaga" id="ksef-odmowa"><%= odmowaKsef %></p>
+    <% } %>
+    <%# ——— WDT: NABYWCA Z NUMEREM VAT-UE ——————————————————————————————————————————— %>
+    <%# Pas liczy trasa (renderujKarte: `wdt`) TA SAMA regula, ktora wybiera stawke %>
+    <%# pozycji faktury — widok niczego nie rozstrzyga sam. Zdanie o kwotach netto jest %>
+    <%# sednem: przy 0% kwoty zamowienia JUZ SA kwotami netto (regula cenowa: cena %>
+    <%# sklepowa − rabat ÷ 1,23 — wykonuje ja operator przy zakladaniu zamowienia). %>
+    <% if (wdt) { %>
+      <p class="pasek-uwaga">
+        Nabywca ma numer VAT-UE <strong><%= dane.faktura.nip %></strong> — faktura wyjdzie jako
+        <strong>WDT ze stawką 0%</strong> i osobną numeracją <strong>WDT/…</strong>.
+        Kwoty tego zamówienia są kwotami <strong>netto</strong>: pozycje z magazynu panel
+        przelicza sam (rabat → ÷1,23), ceny wpisywane ręcznie podawaj już w netto.
+        Panel sprawdzi numer w VIES przy wystawianiu. Do kompletu dowodów wywozu wygeneruj
+        „Potwierdzenie wywozu" (przycisk niżej) i odbierz je podpisane od nabywcy —
+        bez niego dostawa jest krajowa (23%).
+      </p>
+    <% } %>
+    <%_ /* Firma zwolniona z VAT (TwojeFaktury + art. 113) i nabywca z numerem VAT UE — to NIE WDT
+       `zwolnionaUe` liczy trasa (renderujKarte) tą samą regułą co dokument. */ -%>
+    <%_ if (zwolnionaUe) { -%>
+      <p class="pasek-uwaga">
+        Nabywca ma numer VAT UE <strong><%= dane.faktura.nip %></strong>.
+        <strong>Sprzedawca zwolniony z VAT — to nie jest WDT.</strong>
+        Faktura „zw” z podstawą z Ustawień, numer VAT UE nabywcy na fakturze. Dotyczy towarów — usługa dla firmy
+        z UE (art. 28b) wymaga numeru VAT-UE sprzedawcy; takiej faktury tu nie wystawiaj.
+      </p>
+    <%_ } -%>
+    <%# ——— PRZYPISANIE DO OKRESU ROZLICZENIOWEGO ————————————————————————————————————— %>
+    <%# ⚠️ WYJSCIE Z POMYLKI, KTORA NIE MA INNEGO WYJSCIA. Zamowienie trafia do %>
+    <%# miesiaca po NIP-ie przy ZAKLADANIU — literowka albo brak NIP-u znaczyly, ze wypada %>
+    <%# i z faktury zbiorczej (klient nigdy za nie nie zaplaci), i z raportu sprzedazy. %>
+    <%# Cicho, bez bledu. Blok pokazuje sie WYLACZNIE wtedy, gdy przypisanie jest mozliwe %>
+    <%# — regula siedzi w domena/zmiana-okresu.js i rozstrzyga tez o odmowie w trasie. %>
+    <% if (przypisanieDoOkresu) { %>
+      <p class="pasek-uwaga">
+        NIP <strong><%= przypisanieDoOkresu.nip %></strong> należy do klienta rozliczanego zbiorczo
+        (<strong><%= przypisanieDoOkresu.klient.nazwa %></strong>), ale to zamówienie nie jest
+        przypisane do żadnego miesiąca — nie wejdzie na fakturę zbiorczą i nie policzy się
+        w raporcie sprzedaży.
+      </p>
+      <form method="post" action="/zamowienia/<%= z.id %>/okres">
+        <input type="hidden" name="powrot" value="<%= powrot %>">
+        <button class="btn btn--glowny">Przypisz do okresu
+          <%= MIESIACE[przypisanieDoOkresu.miesiac - 1] %> <%= przypisanieDoOkresu.rok %></button>
+      </form>
+      <p class="wyjasnienie">
+        Miesiąc bierze się z <strong>daty złożenia</strong> zamówienia, nie z dzisiejszej —
+        tak samo jak przy zakładaniu. Po przypisaniu fakturę za nie wystawisz razem z całym
+        miesiącem, na ekranie okresu.
+      </p>
+    <% } %>
+    <%# ——— DOKUMENTY: FAKTURA I PROFORMY W JEDNEJ TABELI ———————————————————————————— %>
+    <%# ⚠️ FAKTURA I PROFORMA W JEDNEJ TABELI. Proforma jest w czasie WCZESNIEJSZA %>
+    <%# (klient placi przelewem przed realizacja), ale to jest ten sam temat: %>
+    <%# dokumenty do tego zamowienia. Osobna sekcja znaczylaby PUSTY panel %>
+    <%# „Zadna proforma nie zostala wystawiona" przy wiekszosci zamowien, %>
+    <%# ktore proformy nie maja. %>
+    <%# %>
+    <%# ⚠️ Kwota faktury pochodzi z dokumentu programu: tabela `faktury` jej NIE TRZYMA. %>
+    <%# Wstawienie tu biezacej kwoty zamowienia byloby %>
+    <%# ZMYSLENIEM — dokument wystawiono na kwote z tamtej chwili, a pozycje mozna pozniej %>
+    <%# poprawic. Proforma kwote ma (migawka `proformy.kwota_brutto`), bo to po niej klient placi. %>
+    <% if (z.faktura || proformy.length) { %>
+      <%# Kolumna Stan tylko wtedy, gdy któryś wiersz ma co w niej pokazać (faktura, korekta, unieważniona proforma). %>
+      <% const kolumnaStanu = Boolean(z.faktura) || proformy.some(function (p) { return p.uniewazniona_at; })
+        || (z.zwroty || []).some(function (w) { return w.korekta_numer; }); %>
+      <div class="przewijak-tabeli"><%# Na telefonie tabela szersza niż panel (overflow hidden) — przewija się w bok, kolumna Stan i akcje nie giną. %>
+      <table class="tab-pozycje tab-dokumenty">
+        <thead><tr><th>Dokument</th><th>Numer</th><th>Data</th><th>Kwota</th><% if (kolumnaStanu) { %><th>Stan</th><% } %><th class="kol-akcje"></th></tr></thead>
+        <tbody>
+          <% if (z.faktura) { %>
+            <tr>
+              <td><strong>Faktura VAT</strong></td>
+              <td><%= z.faktura.numer || 'bez numeru w odpowiedzi' %></td>
+              <td title="<%= fmtDataCzas(z.faktura.utworzona_at) %>"><%= fmtDzien(z.faktura.utworzona_at) %></td>
+              <td><%= kwotaFaktury ?? '—' %></td>
+              <td>
+                <% if (pokazFakture && kanalAllegro) { %>
+                  <% if (z.faktura.allegro_weryfikacja === 'REJECTED') { %>
+                    <span class="waga waga--blokada">Allegro odrzuciło plik</span>
+                  <% } else if (z.faktura.allegro_wyslana_at && !zdanieAllegroPoZamianieNip) { %>
+                    <%# Po zamianie NIP-u nowa faktura dziedziczy datę wysłania poprzedniej — plakietka przeczyłaby zdaniu D pod tabelą. %>
+                    <span class="waga waga--ok" title="Weryfikacja pliku: <%= z.faktura.allegro_weryfikacja === 'WAITING' ? 'Allegro nie podaje jej wyniku — panel nie wie, czy plik przeszedł' : z.faktura.allegro_weryfikacja || 'nieznana' %>.">Wysłana do Allegro <%= fmtDzien(z.faktura.allegro_wyslana_at) %></span>
+                  <% } %>
+                <% } %>
+                <%# ⚠️ DOWODEM „JEST W KSEF" SA OBIE KOLUMNY. %>
+                <%# `ksef_status` niesie odpowiedz inFaktu Z CHWILI WYSTAWIENIA, a panel %>
+                <%# wystawia BEZ wysylki do KSeF — przy recznej wysylce zostaje %>
+                <%# wiec pusta NA ZAWSZE. Prawdziwy numer przynosi czuwacz do `ksef_numer`; %>
+                <%# bez niego karta twierdzila „jeszcze nie wyslana" przy dokumencie, ktory %>
+                <%# JEST w KSeF. %>
+                <% if (z.faktura.ksef_numer) { %>
+                  <details class="drobne"><summary class="waga waga--ok" title="<%= z.faktura.ksef_numer %>">KSeF przyjęty</summary>
+                    <input readonly class="ksef-numer" value="<%= z.faktura.ksef_numer %>" size="40">
+                  </details>
+                <% } else if (ksefKarty && ksefKarty.stan === 'wyslana_czeka') { %>
+                  <%# Rezerwacja `wysylki_ksef` — to samo, co lista Faktur („czeka na numer”); %>
+                  <%# Plakietka z chwilą zlecenia zamiast zdania pod tabelą; przycisku nie ma. %>
+                  <%# Klasa jak plakietki stanu na liście FAKTURY — `waga` ma wersaliki, a napis ma być znak w znak. %>
+                  <span class="znacznik znacznik--cichy">Zlecono do KSeF <%= ksefKarty.zlecono %></span>
+                <% } else if (z.faktura.ksef_status) { %>
+                  <%= z.faktura.ksef_status %>
+                <% } else { %>
+                  <span class="waga">jeszcze nie wysłana do KSeF</span>
+                <% } %>
+                <%_ /* Stan faktury programu wbudowanego (z adaptera, kontekst.js) — tylko przy prawie do ekranu. */ -%>
+                <%_ const ekranFaktury = fakturaWbudowana && mozeAdres(`/faktury/twojefaktury/${fakturaWbudowana.dokumentId}`); -%>
+                <%_ if (ekranFaktury) { -%>
+                  <div class="netto-cicho"><%= fakturaWbudowana.otwarty ? 'Fakturę możesz poprawić, dopóki nie wyjdzie do KSeF ani do nabywcy'
+                    : fakturaWbudowana.zamknieta === 'nabywca' ? 'zamknięta: PDF wydany nabywcy' : 'zamknięta: wysłana do KSeF' %></div>
+                <%_ } -%>
+              </td>
+              <td class="kol-akcje">
+                <%_ if (ekranFaktury) { -%>
+                  <a class="btn btn--maly" href="/faktury/twojefaktury/<%= encodeURIComponent(fakturaWbudowana.dokumentId) %>"><%= fakturaWbudowana.otwarty ? 'Popraw fakturę' : 'Faktura' %></a>
+                <%_ } -%>
+                <%# PDF pobierany z inFaktu ZA KAZDYM RAZEM na swiezo — panel nie trzyma %>
+                <%# kopii dokumentu, bo po korekcie kopia klamalaby przy drukarce. %>
+                <% /* Faktura B2B bez numeru KSeF — PDF dla nabywcy jeszcze niegotowy: zamiast
+                      pobrania i wydruku stan i podgląd dla operatora (z napisem podglądu). */
+                   if (idDokumentuFaktury && !zdanieBraku && fakturaWbudowana?.czekaNaKsef) { %>
+                  <span class="waga" title="PDF dla nabywcy będzie gotowy po przyjęciu faktury przez KSeF">czeka na KSeF</span>
+                  <% if (mozeAdres(`/faktury/twojefaktury/${fakturaWbudowana.dokumentId}/podglad.pdf`)) { %>
+                    <a class="btn btn--maly" href="/faktury/twojefaktury/<%= encodeURIComponent(fakturaWbudowana.dokumentId) %>/podglad.pdf"
+                       target="_blank" rel="noopener noreferrer">Podgląd PDF</a>
+                  <% } %>
+                <% } else if (idDokumentuFaktury && !zdanieBraku && mozeAdres(`/zamowienia/${z.id}/faktura/pdf`)) { %>
+                  <%# Ta sama zasada, co przy etykiecie: dokument do wydruku otwiera sie OBOK %>
+                  <%# karty, a nie zamiast niej. %>
+                  <a class="btn btn--maly" href="/zamowienia/<%= z.id %>/faktura/pdf"
+                     target="_blank" rel="noopener noreferrer">PDF</a>
+                  <%# ⚠️ „Drukuj" NIE DRUKUJE OD RAZU i nie ma jak: panel stoi na NAS-ie, %>
+                  <%# a Brother nie przyjmuje PDF-a (IPP oglasza image/urf, %>
+                  <%# octet-stream i vnd.brother-hbp — bez application/pdf). Klikniecie %>
+                  <%# WSTAWIA ZADANIE DO KOLEJKI, ktora zabiera czuwacz na komputerze %>
+                  <%# ze sterownikiem — dokladnie tak, jak etykiety Zebry. %>
+                  <% if (!bezDrukarki && mozeAdres(`/zamowienia/${z.id}/faktura/drukuj`)) { %>
+                    <form method="post" action="/zamowienia/<%= z.id %>/faktura/drukuj" class="w-linii">
+                      <input type="hidden" name="powrot" value="<%= powrot %>">
+                      <button class="btn btn--maly" aria-label="Drukuj" title="Drukuj na komputerze z drukarką"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"/></svg></button>
+                    </form>
+                  <% } %>
+                <% } %>
+                <%# Ten sam podgląd co z listy Faktur (dwa kroki, bariera liczona od nowa), %>
+                <%# a „Wróć” po wyniku prowadzi tu. Warunek liczy trasa (`ksefKarty`), prawo — `mozeAdres`. %>
+                <% if (ksefKarty && ksefKarty.wolno && mozeAdres('/faktury/ksef/podglad')) { %>
+                  <form method="post" action="/faktury/ksef/podglad" class="w-linii">
+                    <input type="hidden" name="uuid" value="<%= ksefKarty.uuid %>">
+                    <input type="hidden" name="miesiac" value="<%= ksefKarty.miesiac %>">
+                    <input type="hidden" name="pole" value="<%= ksefKarty.pole %>">
+                    <input type="hidden" name="powrot" value="/zamowienia/<%= z.id %>">
+                    <button class="btn btn--maly">Wyślij do KSeF</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% } %>
+          <% proformy.forEach(function (p) { %>
+            <tr>
+              <td>Proforma</td>
+              <td>
+                <strong><%= p.numer %></strong>
+              </td>
+              <td title="<%= fmtDataCzas(p.utworzona_at) %>"><%= fmtDzien(p.utworzona_at) %></td>
+              <td><%= zlotowki(p.kwota_brutto) %></td>
+              <% if (kolumnaStanu) { %>
+              <td>
+                <%# Proforma bez stanów aktualna / %>
+                <%# nieaktualna / rozliczona — zostaje tylko „unieważniona”. %>
+                <% if (p.uniewazniona_at) { %>
+                  <span class="waga waga--blokada">unieważniona</span>
+                <% } %>
+              </td>
+              <% } %>
+              <%# Proforma tak samo jak etykieta i faktura — dokument do wydruku otwiera sie %>
+              <%# OBOK karty. Ten odnosnik wyszedl dopiero z testu pytajacego o KAZDY. %>
+              <td class="kol-akcje"><% if (mozeAdres(`/proformy/${p.id}/pdf`)) { %><a class="btn btn--maly" href="/proformy/<%= p.id %>/pdf"
+                     target="_blank" rel="noopener noreferrer">PDF</a><% } %>
+                <%# „Drukuj” jak przy fakturze — wstawia proformę do kolejki czuwacza. %>
+                <%# Unieważnionej i bez pliku trasa i tak odmawia, więc przycisku nie rysujemy. %>
+                <% if (!bezDrukarki && !p.uniewazniona_at && p.plik_sciezka && mozeAdres(`/proformy/${p.id}/drukuj`)) { %>
+                  <form method="post" action="/proformy/<%= p.id %>/drukuj" class="w-linii">
+                    <input type="hidden" name="powrot" value="<%= powrot %>">
+                    <button class="btn btn--maly" title="Drukuj na komputerze z drukarką">Drukuj</button>
+                  </form>
+                <% } %></td>
+            </tr>
+          <% }); %>
+          <%# ——— KOREKTA: WIERSZ W TEJ SAMEJ TABELI ——————————————————————— %>
+          <%# ⚠️ Korekta JEST dokumentem, wiec stoi tu, obok faktury i proform — nie w %>
+          <%# osobnej sekcji. Warunek jest `w.korekta_numer`: dopoki nikt korekty nie wystawil %>
+          <%# (trasa korekty siedzi za `korektaDostepna` %>
+          <%# w moduly/zwroty/trasy/wspolne.js), ten wiersz nie rysuje sie NIGDY. %>
+          <% (z.zwroty || []).filter(function (w) { return w.korekta_numer; }).forEach(function (w) { %>
+            <% const k = (locals.ksefKorektKarty || {})[w.id]; %>
+            <tr>
+              <td>Korekta</td>
+              <td><%= w.korekta_numer %></td>
+              <td title="<%= fmtDataCzas(w.data) %>"><%= fmtDzien(w.data) %></td>
+              <td><%= locals.kwotyKorekt?.[w.id] ?? '—' %></td>
+              <td>
+                <% if (k?.numer) { %>
+                  <details class="drobne"><summary class="waga waga--ok" title="<%= k.numer %>">KSeF przyjęty</summary>
+                    <input readonly class="ksef-numer" value="<%= k.numer %>" size="40">
+                  </details>
+                <% } else if (k?.stan === 'wyslana_czeka') { %>
+                  <span class="znacznik znacznik--cichy">Zlecono do KSeF <%= k.zlecono %></span>
+                <% } else if (k?.powod) { %>
+                  <span class="netto-cicho"><%= k.powod %></span>
+                <% } else if (k?.stan === 'brak') { %>
+                  <span class="waga">jeszcze nie wysłana do KSeF</span>
+                <% } else if (w.korekta_uuid) { %>
+                  <%= (locals.korektyBezCzekania || []).includes(w.korekta_numer) ? '' : powodKorektyKsef %>
+                <% } %>
+              </td>
+              <td class="kol-akcje">
+                <% if (k && mozeAdres(`/faktury/${w.korekta_uuid}/pdf`)) { %>
+                  <a class="btn btn--maly" href="/faktury/<%= encodeURIComponent(w.korekta_uuid) %>/pdf?rodzaj=korekta&amp;numer=<%= encodeURIComponent(w.korekta_numer) %>"
+                     target="_blank" rel="noopener noreferrer">PDF</a>
+                <% } %>
+                <% if (k?.wolno && mozeAdres('/faktury/ksef/podglad')) { %>
+                  <form method="post" action="/faktury/ksef/podglad" class="w-linii">
+                    <input type="hidden" name="uuid" value="<%= k.uuid %>">
+                    <input type="hidden" name="miesiac" value="<%= k.miesiac %>">
+                    <input type="hidden" name="pole" value="<%= k.pole %>">
+                    <input type="hidden" name="powrot" value="/zamowienia/<%= z.id %>">
+                    <button class="btn btn--maly">Wyślij do KSeF</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+      </div>
+      <%# Przy zwrocie bez numeru korekty — ten sam przycisk co na ekranie zwrotu (ta sama trasa POST), %>
+      <%# zdanie blokady z domeny albo, przy zleceniu w toku, odnośnik do ekranu zwrotu (tam widać stan zlecenia). %>
+      <% const korektaNaKarcie = locals.korektaNaKarcie || {}; %>
+      <% (z.zwroty || []).filter(function (w) { return korektaNaKarcie[w.id]; }).forEach(function (w) { %>
+        <% const k = korektaNaKarcie[w.id]; %>
+        <% const adresKorekty = `/zamowienia/${z.id}/zwroty/${w.id}/korekta`; %>
+        <% if (k.zlecona) { %>
+          <p class="wyjasnienie" id="korekta-zwrotu-<%= w.id %>">Zwrot z <%= w.data %> (<%= w.kwota %> zł<% if (w.kwota_dostawy) { %> + dostawa <%= w.kwota_dostawy %> zł<% } %>): Korekta zlecona — stan na ekranie zwrotu.<% if (mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %> <a class="btn btn--maly" href="<%= adresPodwidoku('zwrot') %>">Przejdź na ekran zwrotu</a><% } %></p>
+        <% } else if (k.blokada) { %>
+          <p class="wyjasnienie" id="korekta-zwrotu-<%= w.id %>">Zwrot z <%= w.data %> (<%= w.kwota %> zł<% if (w.kwota_dostawy) { %> + dostawa <%= w.kwota_dostawy %> zł<% } %>): <span class="pasek-blokada"><%= k.blokada %></span></p>
+        <% } else if (k.bezDostawy && k.programFaktur && mozeAdres(adresKorekty)) { %>
+          <%# Faktura bez pozycji „Dostawa” — przycisk wyłączony ze zdaniem z domeny zamiast POST z gołą odmową. %>
+          <div class="wyjasnienie" id="korekta-zwrotu-<%= w.id %>">Zwrot z <%= w.data %> (<%= w.kwota %> zł<% if (w.kwota_dostawy) { %> + dostawa <%= w.kwota_dostawy %> zł<% } %>) nie ma jeszcze korekty.
+            <button type="button" class="btn btn--maly" disabled title="<%= k.bezDostawy %>">Wystaw korektę</button>
+            <span class="pasek-blokada"><%= k.bezDostawy %></span>
+          </div>
+        <% } else if (k.programFaktur && mozeAdres(adresKorekty)) { %>
+          <div class="wyjasnienie" id="korekta-zwrotu-<%= w.id %>">Zwrot z <%= w.data %> (<%= w.kwota %> zł<% if (w.kwota_dostawy) { %> + dostawa <%= w.kwota_dostawy %> zł<% } %>) nie ma jeszcze korekty.
+            <form method="post" class="w-linii" action="<%= adresKorekty %>">
+              <input type="hidden" name="powrot" value="<%= powrot %>">
+              <button type="submit" class="btn btn--maly">Wystaw korektę</button>
+            </form>
+          </div>
+        <% } %>
+      <% }); %>
+      <%# Zdanie zamiast przycisku (rezerwacja) albo dopisek przy przycisku (brak NIP-u na karcie — o konsumenckiej %>
+      <%# rozstrzyga podgląd na dokumencie z inFaktu). Oba z domeny (`wysylkaZKarty`). %>
+      <% const zdanieKsef = ksefKarty && (ksefKarty.wolno ? ksefKarty.uwaga : ksefKarty.powod); %>
+      <% if (z.faktura && zdanieKsef && mozeAdres('/faktury/ksef/podglad')) { %>
+        <p class="wyjasnienie" id="ksef-karta"><%= zdanieKsef %></p>
+      <% } %>
+    <% } %>
+
+    <%# „Specyfikacja do paczki (PDF)" jest w menu „Wydruki" %>
+    <%# w belce na górze karty. Potwierdzenie wywozu zostaje przy fakturze: to dowód do WDT. %>
+    <%# Dokument wywozu WYLACZNIE przy WDT — trasa i tak odmawia dla zamowienia %>
+    <%# krajowego, ale przycisk bez zastosowania tylko kusilby bledem 400. %>
+    <% if (wdt) { %>
+      <p>
+        <a class="btn btn--maly" href="/zamowienia/<%= z.id %>/potwierdzenie-wywozu.pdf"
+           target="_blank" rel="noopener noreferrer">Potwierdzenie wywozu (PDF)</a>
+      </p>
+    <% } %>
+
+    <%# ——— 1. BARIERY ——————————————————————————————————————————————————————————————— %>
+    <%# ⚠️ WSZYSTKIE PASKI STOJA RAZEM, NAD FORMULARZAMI. Nie sa wplecione %>
+    <%# w lancuch `else if` razem z formularzem wystawienia, bo ostrzezenie %>
+    <%# potrafiloby wyladowac miedzy polami a przyciskiem. To sa bariery, %>
+    <%# nie szum, wiec nie podlegaja „mniej komunikatow". %>
+    <% if (pokazFakture) { %>
+      <%# Panel NIE FISKALIZUJE niczego — paragon nabijany jest na
+          kasie, poza panelem. To przypomnienie, nie blokada: decyzja jest ksiegowa. %>
+      <% if (z.metoda_wysylki === 'odbior_osobisty') { %>
+        <p class="pasek-uwaga">
+          Sprzedaż na miejscu: jeśli poszła paragonem z kasy, do egzemplarza faktury trzeba
+          dopiąć paragon. Panel niczego nie fiskalizuje.
+        </p>
+      <% } %>
+      <%# Anulowanie PO wystawieniu faktury. Wystawienie nie wysyła do KSeF; dopóki dokument tam nie %>
+      <%# pojedzie, wystarczy skasować go w programie. Po wysyłce zostaje tylko korekta. %>
+      <% if (z.anulowane && z.faktura) { %>
+        <p class="pasek-blokada">
+          UWAGA: zamówienie anulowane, a faktura<%= z.faktura.numer ? ` ${z.faktura.numer}` : '' %> jest w <%= nazwaProgramu.miejscownik %> —
+          anulowanie w sklepie jej NIE kasuje. Jeśli jeszcze nie poszła do KSeF, skasuj ją w <%= nazwaProgramu.miejscownik %>;
+          jeśli już poszła, wystaw KOREKTĘ.
+        </p>
+      <% } %>
+      <% if (stanFaktury === 'do_wyjasnienia') { %>
+        <p class="pasek-blokada">
+          FAKTURA DO WYJAŚNIENIA: <%= z.faktura.blad_opis %>.
+          Sprawdź RĘCZNIE <%= typeof gdzieProgramu !== 'undefined' ? gdzieProgramu : `w ${nazwaProgramu.miejscownik}` %>, czy dokument powstał — drugie kliknięcie to drugi dokument.
+          Jeśli tam jest i jeszcze nie poszedł do KSeF, skasuj go w <%= nazwaProgramu.miejscownik %>; jeśli już poszedł, zostaje KOREKTA.
+        </p>
+      <% } else if (stanFaktury === 'zawieszona') { %>
+        <p class="pasek-blokada">
+          FAKTURA ZAWIESZONA: rezerwacja wisi od <%= fmtDataCzas(z.faktura.utworzona_at) %> i żadne wystawianie już nie trwa.
+          Panel nie wie, czy dokument powstał, więc sam faktury nie ponowi.
+        </p>
+      <% } else if (stanFaktury === 'w_toku') { %>
+        <p class="pasek-uwaga">Wystawianie faktury trwa — odśwież stronę za chwilę.</p>
+      <% } %>
+      <%# Powód blokady okresu lub konfiguracji stoi raz, pod przyciskiem. %>
+    <% } %>
+
+    <%# ——— 2. WYSTAWIENIE FAKTURY ————————————————————————————————————————————————————— %>
+    <%# ⚠️ WARUNEK JEST SPLASZCZONY (bez lancucha `else if`) i jest to zamiana ROWNOWAZNA: %>
+    <%# `zawieszona`, `do_wyjasnienia` i `w_toku` ZAWSZE maja wiersz w tabeli `faktury` %>
+    <%# (to rezerwacja albo gotowy dokument), wiec `!z.faktura` odsiewa je wszystkie naraz. %>
+    <%# Splaszczenie jest potrzebne, zeby pola i przycisk daly sie rozdzielic: przycisk stoi %>
+    <%# we WSPOLNEJ stopce z proforma, a lancuch trzymalby je w jednym wezle. %>
+    <%_ /* Odmowa wystawienia nad formularzem; błąd w danych nabywcy stoi pod polem w „Dane do faktury”. */ -%>
+    <%_ /* Tagi zamykane myślnikiem: karta bez błędu ma HTML bajt w bajt jak dotąd (migawka testu). */ -%>
+    <%_ if (bladFaktury && bladFakturyWDanych) { -%>
+        <p class="pasek-blokada" id="blad-faktury">Faktura NIE została wystawiona — <a href="#dane-faktury">popraw dane do faktury</a> i wystaw ponownie.</p>
+    <%_ } else if (bladFaktury) { -%>
+        <p class="pasek-blokada" id="blad-faktury"><%= bladFaktury.tekst %></p>
+    <%_ } -%>
+    <% const wolnoWystawicFakture = wystawienieFaktury?.mozna; %>
+    <%_ const terminWybrany = String(formularzWystawienia?.termin ?? domyslnyTermin); -%>
+    <% if (wolnoWystawicFakture) { %>
+      <p class="etykieta-bloku">Wystaw fakturę</p>
+      <%# ⚠️ Brak wplaty NIE BLOKUJE faktury i to jest swiadome (moduly/faktury/services/faktura.js): %>
+      <%# to sklep B2B, faktura z terminem platnosci jest tam norma. Blokuje wylacznie %>
+      <%# ANULOWANIE zamowienia. %>
+      <%# %>
+      <%# ⚠️ PRZYCISK STOI POZA FORMULARZEM i wiaze go atrybut `form` — czysty HTML, zero %>
+      <%# skryptu. Dzieki temu „Wystaw fakturę" i „Wystaw proformę" leza w JEDNEJ stopce, %>
+      <%# a nie jako dwa formularze jeden pod drugim. Enter w polu daty dalej zatwierdza %>
+      <%# TEN formularz: przegladarka szuka domyslnego przycisku wsrod elementow %>
+      <%# POWIAZANYCH z formularzem, a `form="wystaw-fakture"` wlasnie takie powiazanie tworzy. %>
+      <form id="wystaw-fakture" method="post" action="/zamowienia/<%= z.id %>/faktura">
+        <input type="hidden" name="powrot" value="<%= powrot %>">
+        <div class="pola pola--siatka">
+          <label>Termin płatności
+            <%# Opcje ida Z DOMENY (domena/termin-platnosci.js) — wpisane tu drugi raz %>
+            <%# rozjechalyby sie z tym, co serwer w ogole umie przyjac. Domyslny wybor %>
+            <%# (`domyslnyTermin`) liczy sie W TRASIE — widok tylko odczytuje gotowa decyzje. %>
+            <%# %>
+            <%# ⚠️ KOLEJNOSC NIE JEST KOSMETYKA. Gdy zadna opcja nie ma `selected`, %>
+            <%# przegladarka wybiera PIERWSZA — czyli pierwsza pozycja tej listy jest %>
+            <%# awaryjnym domyslnym calego formularza. Przez chwile stalo tu „zaplacone", %>
+            <%# czyli NAJGROZNIEJSZY wariant: dokument mowiacy „Zaplacono / Pozostalo 0,00". %>
+            <%# Pierwsze jest „przy odbiorze" — wariant, ktory najwyzej powtarza date %>
+            <%# wystawienia jako termin zaplaty. %>
+            <select name="termin">
+              <option value="<%= terminy.przyOdbiorze %>"<%= terminWybrany === String(terminy.przyOdbiorze) ? ' selected' : '' %>>przy odbiorze</option>
+              <% terminy.dni.forEach(function (d) { %>
+                <option value="<%= d %>"<%= terminWybrany === String(d) ? ' selected' : '' %>><%= d %> dni</option>
+              <% }); %>
+              <option value="<%= terminy.bezTerminu %>"<%= terminWybrany === String(terminy.bezTerminu) ? ' selected' : '' %>>bez terminu — faktura nieopłacona</option>
+              <option value="<%= terminy.zaplacone %>"<%= terminWybrany === String(terminy.zaplacone) ? ' selected' : '' %>>zapłacone</option>
+            </select>
+          </label>
+          <%# `type="date"` daje kalendarz po kliknieciu BEZ ani jednej linii skryptu — %>
+          <%# ta sama sztuczka, co przy filtrze dat na liscie zamowien. Puste pole znaczy %>
+          <%# „dzisiaj", nie blad (domena/termin-platnosci.js). %>
+          <%# ⚠️ PODPOWIEDZ POD POLEM, nie w etykiecie: wpleciona w etykiete rozpychala ja %>
+          <%# na dwa wiersze i sasiednie pola przestawaly stac w jednej linii. %>
+          <label>Data wystawienia
+            <input type="date" name="data_wystawienia"<% if (formularzWystawienia?.dataWystawienia) { %> value="<%= formularzWystawienia.dataWystawienia %>"<% } %>>
+            <span class="wyjasnienie">puste = dzisiaj</span>
+          </label>
+          <%# Data sprzedazy. Pole wypelnione PROPOZYCJA z reguly prawnej %>
+          <%# (domena/data-sprzedazy.js), ale to WCIAZ TYLKO PROPOZYCJA — na dokument idzie %>
+          <%# to, co operator widzi w polu. `wyjasnienie` mowi DLACZEGO ta data, nie tylko jaka. %>
+          <label>Data sprzedaży
+            <input type="date" name="data_sprzedazy" value="<%= formularzWystawienia?.dataSprzedazy ?? propozycjaSprzedazy.data %>">
+            <span class="wyjasnienie"><%= propozycjaSprzedazy.wyjasnienie %></span>
+          </label>
+        </div>
+      </form>
+    <% } %>
+
+    <%# ——— STAN WYDRUKU FAKTURY ————————————————————————————————————————————————————— %>
+    <%# Mowi WYLACZNIE wtedy, gdy jest co powiedziec. „Wydrukowano" tez sie pokazuje, bo %>
+    <%# operator musi wiedziec, czy kartka juz poszla — inaczej drukuje drugi raz. %>
+    <% if (drukFaktury) { %>
+      <% if (drukFaktury.status === 'oczekuje' && drukFaktury.proby > 0) { %>
+        <p class="pasek-uwaga">
+          Wydruk faktury nie udał się <%= drukFaktury.proby %> raz<%= drukFaktury.proby === 1 ? '' : 'y' %>:
+          <%= drukFaktury.ostatni_blad %>. Panel spróbuje ponownie — jeśli to nie ma sensu, porzuć wydruk.
+        </p>
+        <% if (mozeAdres(`/zamowienia/${z.id}/faktura/druk-porzuc`)) { %>
+          <form method="post" action="/zamowienia/<%= z.id %>/faktura/druk-porzuc">
+            <input type="hidden" name="powrot" value="<%= powrot %>">
+            <button class="btn btn--maly">Porzuć wydruk</button>
+          </form>
+        <% } %>
+      <% } else if (drukFaktury.status === 'oczekuje') { %>
+        <p class="wyjasnienie">Faktura czeka w kolejce druku — wyjedzie, gdy komputer z drukarką ją zabierze.</p>
+      <% } else if (drukFaktury.status === 'wydrukowano') { %>
+        <p class="wyjasnienie">Wydrukowano <%= fmtDataCzas(drukFaktury.wydrukowane_at) %>.</p>
+      <% } else if (drukFaktury.status === 'porzucone') { %>
+        <p class="wyjasnienie">Wydruk porzucony — kliknij „Drukuj", żeby spróbować jeszcze raz.</p>
+      <% } %>
+    <% } %>
+
+    <%# ——— 3. ODNOTOWANIE SKASOWANIA W INFAKCIE — PRZENIESIONE NA ZAKLADKE FAKTURY ————— %>
+    <%# Rzadko uzywane, wiec blok nie stoi tu przy KAZDEJ fakturze bez numeru KSeF. %>
+    <%# Zamiast tego %>
+    <%# mieszka zwiniety na koncu /faktury (faktury.ejs, sekcja „Faktura skasowana %>
+    <%# w inFakcie"), a lista kandydatow liczy sie Z BAZY PANELU — dokument skasowany %>
+    <%# w inFakcie znika z listy pobieranej stamtad na zywo. %>
+    <%# ⚠️ TRASA POST /zamowienia/:id/faktura/skasowana ZOSTAJE i jest ta sama; zmienilo %>
+    <%# sie wylacznie MIEJSCE, z ktorego sie ja wola (i `powrot`, ktory tam odsyla). %>
+
+    <%# ——— 4. FAKTURA NA KONCIE KUPUJACEGO W ALLEGRO —————————————————————————————————— %>
+    <%# ⚠️⚠️ NAJBARDZIEJ NIEODWRACALNA OPERACJA W PANELU: dokument laduje u kupujacego %>
+    <%# i panel nie ma czym go stamtad zabrac. Skasowanie faktury w inFakcie NIE zabiera %>
+    <%# jej kupujacemu z rak. %>
+    <%# %>
+    <%# Blok pokazuje sie WYLACZNIE przy kanale Allegro: „to zamowienie nie przyszlo %>
+    <%# z Allegro" przy kazdym zamowieniu sklepowym byloby szumem, a nie informacja. %>
+    <%# Widok NIE liczy zgody sam — `zgodaFakturaAllegro` liczy TA SAMA funkcja domenowa, %>
+    <%# ktora odmawia w usludze (domena/allegro-faktura.js). %>
+    <% if (pokazFakture && kanalAllegro && z.faktura) { %>
+      <%# ⚠️⚠️ REJECTED ODDZIELONY OD RESZTY. Inaczej karta %>
+      <%# przeczylaby sama sobie NA JEDNYM EKRANIE: pasek spraw wyzej mowi „Allegro %>
+      <%# ODRZUCILO plik — kupujacy jej NIE MA", a ta sekcja obok: „kupujacy ma ja na %>
+      <%# swoim koncie". Zdanie o koncie kupujacego NIE MA PRAWA pokazac sie przy REJECTED. %>
+      <% var odrzuconyPrzezAllegro = z.faktura.allegro_weryfikacja === 'REJECTED'; %>
+      <% /* Znacznik D: zamowienie przepiete na fakture zastepcza (zly NIP), a u kupujacego jest
+            POPRZEDNIA faktura. „Kupujacy ma ja na swoim koncie" klamaloby o nowej. Zdanie liczy domena.
+            Komentarz w tym samym tagu co if — osobne linie komentarza EJS zmienialyby HTML migawki testu. */
+         if (zdanieAllegroPoZamianieNip) { %>
+        <p><%= zdanieAllegroPoZamianieNip %></p>
+      <% } else if (z.faktura.allegro_wyslana_at && !odrzuconyPrzezAllegro) { %>
+        <p class="wyjasnienie">Faktura jest na koncie kupującego w Allegro — błąd poprawisz tylko korektą.</p>
+      <% } else if (!mozliwaFakturaAllegro) { %>
+        <% if (zdanieBraku) { %><p class="pasek-uwaga"><%= zdanieBraku %></p><% } else { %><p class="pasek-uwaga">Kanał Allegro albo <%= nazwaProgramu.mianownik %> nie jest skonfigurowany — faktury stąd nie wyślesz. Klucz API <%= nazwaProgramu.dopelniacz %> wpiszesz w <a href="<%= ekranProgramu %>">Ustawienia → Integracje → <%= nazwaProgramu.mianownik %></a>.</p><% } %>
+      <% } else if (zgodaFakturaAllegro.wolno) { %>
+        <% if (odrzuconyPrzezAllegro) { %>
+          <%# ⚠️ PONOWIENIE PO ODRZUCENIU JEST BEZPIECZNE I DARMOWE, i karta ma to powiedziec %>
+          <%# WPROST — inaczej operator boi sie kliknac przy operacji, ktora wszedzie indziej %>
+          <%# opisujemy jako nieodwracalna. `allegro_invoice_id` juz mamy, wiec idzie sam %>
+          <%# `PUT .../file`, ktory PODMIENIA plik przy istniejacym zgloszeniu. %>
+          <p class="pasek-uwaga">
+            Allegro <strong>ODRZUCIŁO</strong> plik faktury wysłany
+            <%= fmtDataCzas(z.faktura.allegro_wyslana_at) %> —
+            <strong>kupujący tej faktury NIE MA</strong>.
+          </p>
+          <p class="wyjasnienie">
+            Ponowna wysyłka <strong>podmienia plik</strong> przy tym samym zgłoszeniu<%
+              %><%= z.faktura.allegro_invoice_id ? ` (${z.faktura.allegro_invoice_id})` : '' %> —
+            drugiego dokumentu u kupującego nie zrobi. Najpierw sprawdź <%= typeof gdzieProgramu !== 'undefined' ? gdzieProgramu : `w ${nazwaProgramu.miejscownik}` %>, czy PDF
+            jest w porządku; Allegro odrzuca pliki, których nie przepuścił jego antywirus.
+          </p>
+        <% } else { %>
+          <p class="wyjasnienie">
+            PDF pobierze się z <%= nazwaProgramu.dopelniacz %> na świeżo (z numerem KSeF w pierwszej linii dokumentu)
+            i trafi na konto kupującego w Allegro. <strong>Tej operacji nie da się cofnąć.</strong>
+          </p>
+        <% } %>
+        <% if (mozeAdres(`/zamowienia/${z.id}/faktura-allegro`)) { %>
+          <form method="post" action="/zamowienia/<%= z.id %>/faktura-allegro">
+            <input type="hidden" name="powrot" value="<%= powrot %>">
+            <button class="btn"><%= odrzuconyPrzezAllegro ? 'Wyślij plik faktury do Allegro jeszcze raz' : 'Wyślij fakturę do Allegro' %></button>
+          </form>
+        <% } %>
+      <% } else { %>
+        <%# ⚠️ POWOD, A NIE SAM BRAK PRZYCISKU. Brak przycisku bez wyjasnienia jest stanem %>
+        <%# bez wyjscia (reguła „każdy stan ma wyjście"): operator nie wie, czego brakuje, wiec albo grzebie %>
+        <%# w bazie, albo wysyla fakture reka poza panelem — i panel przestaje o niej wiedziec. %>
+        <p class="pasek-uwaga"><%= zgodaFakturaAllegro.powod %></p>
+      <% } %>
+    <% } %>
+
+    <%# ——— 5. ODBLOKOWANIE PO NIEUDANYM WYSTAWIENIU ——————————————————————————————————— %>
+    <%# Kolejnosc w komunikacie jest istotna: NAJPIERW inFakt, DOPIERO POTEM przycisk. %>
+    <% if (pokazFakture && uwagaFaktury) { %>
+      <p class="etykieta-bloku">Odblokowanie</p>
+      <p class="wyjasnienie">
+        NAJPIERW otwórz <%= nazwaProgramu.mianownik %> i sprawdź, czy faktura tam jest. Jeśli JEST — nic tu nie klikaj: odblokowanie przy
+        istniejącym dokumencie skończy się DRUGĄ fakturą w <%= nazwaProgramu.miejscownik %> (a jeśli obie dożyją wieczornej wysyłki — także drugą w KSeF,
+        a takiej się nie kasuje, tylko koryguje). Dopiero gdy faktury tam nie ma:
+      </p>
+      <% if (mozeAdres(`/zamowienia/${z.id}/faktura/odblokuj`)) { %>
+        <form method="post" action="/zamowienia/<%= z.id %>/faktura/odblokuj">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <button class="btn">Sprawdziłem w <%= nazwaProgramu.miejscownik %> — faktury nie ma, odblokuj</button>
+        </form>
+      <% } %>
+    <% } %>
+
+    <%# ——— 6. PROFORMA: OSTRZEZENIA —————————————————————————————————————————————————— %>
+    <%# ⚠️ WAZNA PROFORMA NA INNA KWOTE NIZ ZAMOWIENIE. Kwota na dokumencie to MIGAWKA %>
+    <%# i taka ma zostac — klient przeleje to, co ma na PDF-ie. Ostrzezenie mowi wiec %>
+    <%# o rozjezdzie, a nie o bledzie: jedyne wyjscie to nowa proforma. %>
+    <% if (rozjazdProformy) { %>
+      <p class="pasek-uwaga">
+        Aktualna proforma <%= rozjazdProformy.numer %> opiewa na <%= rozjazdProformy.proformaZl %> zł,
+        a zamówienie na <%= rozjazdProformy.zamowienieZl %> zł — klient zapłaci według dokumentu,
+        który ma przed sobą. Wystaw nową proformę (poprzednia zostanie unieważniona).
+      </p>
+    <% } %>
+    <% if (!mozliwaProforma) { %>
+      <p class="pasek-uwaga">Proformy nie są skonfigurowane w tym panelu.</p>
+    <%# `czyWolnoWystawic` ODMAWIA — karta pokazuje POWOD, nie sam brak przycisku. %>
+    <% } else if (!zgodaProforma.wolno) { %>
+      <p class="pasek-blokada"><%= zgodaProforma.powod %></p>
+    <%# Pobranie NIE BLOKUJE (`czyWolnoWystawic` go w ogole nie sprawdza) — to OSTRZEZENIE, %>
+    <%# bo zdarza sie tez celowo (np. doplata przelewem do zamowienia jadacego za pobraniem). %>
+    <% } %>
+
+    <%# Jeden wiersz akcji (faktura i proforma obok siebie), pod nim drobne podpowiedzi. %>
+    <%# Bez tabeli dokumentów nad wierszem nie ma kreski oddzielającej. %>
+    <% if (wystawienieFaktury || (!z.faktura && jestProforma)) { %>
+      <div class="stopka-edycji<%= z.faktura || proformy.length ? '' : ' akcje-bez-kreski' %>">
+        <% if (wystawienieFaktury) { %>
+          <button class="btn btn--glowny" form="wystaw-fakture"<% if (!wolnoWystawicFakture) { %> disabled aria-describedby="powod-wystawienia-faktury"<% } %>>Wystaw fakturę</button>
+        <% } %>
+        <% if (!z.faktura && jestProforma) { %>
+          <form method="post" action="/zamowienia/<%= z.id %>/proforma" class="w-linii">
+            <% if (powrot !== '/') { %><input type="hidden" name="powrot" value="<%= powrot %>"><% } %>
+            <button class="btn">Wystaw proformę</button>
+          </form>
+        <% } %>
+      </div>
+      <% if (wystawienieFaktury && !wolnoWystawicFakture) { %>
+        <%# „Ustawienia → Faktury” w powodzie (wystawienie-faktury.js) — odnośnik tylko dla konta z prawem do tego ekranu. %>
+        <% const miejsceUstawien = 'Ustawienia → Faktury i podatki → Zasady wystawiania'; %>
+        <% const iUstawien = wystawienieFaktury.odnosnik ? -1 : wystawienieFaktury.powod.indexOf(`${miejsceUstawien} („`); %>
+        <% if (iUstawien >= 0 && mozeAdres('/ustawienia/faktury/zasady')) { %>
+          <p class="wyjasnienie" id="powod-wystawienia-faktury"><%= wystawienieFaktury.powod.slice(0, iUstawien) %><a href="/ustawienia/faktury/zasady"><%= miejsceUstawien %></a><%= wystawienieFaktury.powod.slice(iUstawien + miejsceUstawien.length) %></p>
+        <% } else { %>
+          <p class="wyjasnienie" id="powod-wystawienia-faktury"><%= wystawienieFaktury.powod %><% if (wystawienieFaktury.odnosnik) { %><a href="<%= wystawienieFaktury.odnosnik.href %>"><%= wystawienieFaktury.odnosnik.tekst %></a><% } %><%= wystawienieFaktury.poOdnosniku ?? '' %></p>
+        <% } %>
+      <% } %>
+      <% if (!z.faktura && jestProforma) { %>
+        <p class="wyjasnienie">Proforma: data dzisiejsza, bez terminu płatności. Numer z serii PF/ trafia klientowi
+          do tytułu przelewu, a poprzednia proforma zostanie unieważniona.</p>
+      <% } %>
+    <% } %>
+    <% if (pobranie && !z.faktura) { %>
+      <p class="wyjasnienie">Zamówienie za pobraniem — proforma zwykle niepotrzebna.</p>
+    <% } %>
+    <% if (bezDrukarki) { %>
+      <p class="wyjasnienie">Drukowanie wyłączone — brak komputera z drukarką. <a href="/ustawienia/druk#faktury">Ustawienia → Wysyłka i druk → Etykiety i druk</a></p>
+    <% } %>
+  </div>
+</section>
+
+<%# ——— 8. WIADOMOŚCI DO KLIENTA ———————————————————————————— %>
+<%# NA SAMYM DOLE, pod Fakturą — naturalna kolejność pracy: najpierw wystaw dokument, %>
+<%# potem go wyślij. %>
+<%# %>
+<%# ⚠️ INCLUDE JEST BEZWARUNKOWY, a `w` bywa `null` (panel bez poczty): partial sam chowa %>
+<%# wtedy sekcję wiadomości i zostawia pusty kontener. Notatka wewnętrzna NIE zależy od tego %>
+<%# include — stoi wyżej, w `_komentarz-wewnetrzny.ejs`; że pole notatki jest na karcie ZAWSZE, %>
+<%# pilnuje test „bez usługi wiadomości sekcja znika, ale komentarz wewnętrzny ZOSTAJE” %>
+<%# w tests/moduly/wiadomosci/web-wiadomosci.test.js. %>
+<%- include('_wiadomosci.ejs', {
+  w: (typeof wiadomosciSekcja !== 'undefined' ? wiadomosciSekcja : null),
+  z: z,
+  nazwyTematow: (typeof nazwyTematow !== 'undefined' ? nazwyTematow : {}),
+}) %>
+
+<%# ——— 9. HISTORIA ZMIAN ——————————————————————————————————————————————— %>
+<%# Na SAMYM dole, po Wiadomosciach. Domyslnie zwinieta i bez zadnego zapytania do `log` — %>
+<%# patrz naglowek _historia.ejs. %>
+<%- include('_historia.ejs') %>
+
+<%- include('_skrypt-cena.ejs') %>

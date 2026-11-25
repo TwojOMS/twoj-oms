@@ -1,0 +1,43 @@
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: "Statusy zamówień"}) %>
+<p>Zmień nazwy, kolory i kolejność statusów. Statusy systemowe zachowują swoje działanie.</p>
+<p id="statusy-kolejnosc-pomoc" class="ust-pomoc">Przeciągnij status za uchwyt ⋮⋮ lub przesuń go strzałkami w górę i w dół na uchwycie. Kolejność zapisuje się automatycznie.</p>
+<p id="statusy-kolejnosc-komunikat" role="status" aria-live="polite" aria-atomic="true"></p>
+<noscript><p>Do zmiany kolejności włącz JavaScript. Nazwy i kolory możesz edytować poniżej.</p></noscript>
+<% if (komunikat) { %><div class="<%= blad ? 'pas-uprzedzenie' : 'pas-potwierdzenie' %>" role="<%= blad ? 'alert' : 'status' %>"><p><%= komunikat %></p></div><% } %>
+<div class="przewijak-tabeli">
+<table class="tab-pozycje" id="statusy-zamowien">
+  <thead><tr><th>Status</th><th>Nazwa i kolor</th><th>Rodzaj</th></tr></thead>
+  <tbody>
+  <% statusy.forEach(function(s, i) { %>
+    <tr data-klucz="<%= s.klucz %>">
+      <td><div class="ust-status-chwyt"><button type="button" class="ust-uchwyt" data-nazwa="<%= s.etykieta %>" aria-label="Przesuń status <%= s.etykieta %>" aria-describedby="statusy-kolejnosc-pomoc" aria-pressed="false">⋮⋮</button><span class="<%= klasaStatusu(s.klucz) %>"><%= s.etykieta %></span></div></td>
+      <td><form class="ust-statusy-edycja" method="post" action="/ustawienia/statusy">
+        <input type="hidden" name="akcja" value="edytuj"><input type="hidden" name="klucz" value="<%= s.klucz %>">
+        <label>Nazwa <input name="etykieta" value="<%= s.etykieta %>" required maxlength="40" aria-label="Nazwa statusu <%= s.etykieta %>"></label>
+        <label>Kolor <select class="ust-kolor" name="kolor" aria-label="Kolor statusu <%= s.etykieta %>">
+          <% Object.entries(paleta).forEach(function([k, p]) { %><option class="znacznik--<%= p.klasa %>" value="<%= k %>" <%= s.kolor === k ? 'selected' : '' %>><%= p.etykieta %></option><% }); %>
+        </select></label>
+        <button class="btn btn--maly" type="submit">Zapisz</button>
+      </form></td>
+      <td><% if (s.jak) { %>Jak: <%= s.jak === 'nowe' ? 'Nowe' : 'W realizacji' %>
+        <form method="post" action="/ustawienia/statusy"><input type="hidden" name="klucz" value="<%= s.klucz %>"><button class="btn btn--maly btn--groza" name="akcja" value="usun">Usuń</button></form>
+      <% } else { %>Systemowy<% if (s.klucz === 'indywidualne') { %> — pokazywany tylko przy zamówieniach indywidualnych<% } %><% } %></td>
+    </tr>
+  <% }); %>
+  </tbody>
+</table>
+</div>
+<script type="module" src="<%= zasob('statusy-kolejnosc.js') %>"></script>
+<section class="ust-sekcja">
+  <h2>Dodaj status</h2>
+  <form class="ust-formularz" method="post" action="/ustawienia/statusy">
+    <input type="hidden" name="akcja" value="dodaj">
+    <label for="status-nazwa">Nazwa</label><input id="status-nazwa" name="etykieta" required maxlength="40">
+    <label for="status-kolor">Kolor</label><select class="ust-kolor" id="status-kolor" name="kolor"><% Object.entries(paleta).forEach(function([k,p]) { %><option class="znacznik--<%= p.klasa %>" value="<%= k %>"><%= p.etykieta %></option><% }); %></select>
+    <label for="status-jak">Zachowuje się jak</label><select id="status-jak" name="jak"><option value="nowe">Nowe</option><option value="w_realizacji">W realizacji</option></select>
+    <div class="ust-pelna"><p class="ust-pomoc">Wybrane zachowanie określa fakty zamówienia i status odsyłany do kanału sprzedaży. Własny etap ustawiasz ręcznie na karcie lub na liście zamówień.</p>
+    <button class="btn btn--glowny" type="submit">Dodaj status</button></div>
+  </form>
+</section>
+<section class="ust-sekcja"><h2>Kolory</h2><p>Podgląd palety w bieżącym motywie:</p><div class="ust-akcje"><% Object.entries(paleta).forEach(function([k,p]) { %><span class="znacznik znacznik--<%= p.klasa %>"><%= p.etykieta %></span><% }); %></div></section>
+<form method="post" action="/ustawienia/statusy"><input type="hidden" name="akcja" value="domyslne"><p>Przywraca nazwy, kolory i wzajemną kolejność statusów systemowych. Własne statusy pozostają na swoich miejscach.</p><button class="btn" type="submit">Przywróć domyślne</button></form>

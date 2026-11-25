@@ -1,0 +1,319 @@
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: (title)}) %>
+<% if (zapisano) { %><div class="pas-potwierdzenie"><p><%= zapisano %></p></div><% } %>
+<% const sekcja = nawigacja?.kontekst?.aktywnaZakladka ?? 'dane'; %>
+<% if (sekcja === 'dane') { %>
+
+<section class="ust-sekcja" id="logo">
+  <h2>Logo</h2>
+  <p>Znak w górnej belce i na karcie przeglądarki. Zmiana działa po przeładowaniu strony.</p>
+  <p><img src="<%= zasob('favicon-192.png') %>" alt="<%= marka.logoAlt %>" width="64" height="64" style="object-fit:contain"></p>
+  <% if (logoInstalacji.wPliku) { %>
+    <p><strong>Logo ustawione w pliku konfiguracji</strong> (<code>OMS_LOGO_PLIK</code>, <code>OMS_LOGO_ALT</code>). Zmień je w tym pliku.</p>
+  <% } else { %>
+    <% if (logoInstalacji.zapis) { %><p>Zapisał <%= logoInstalacji.zapis.kontoLogin ?? '—' %>, <%= fmtDataCzas(logoInstalacji.zapis.zmienionoAt) %>.</p><% } %>
+    <% if (konto?.admin === true && !podgladDemo) { %>
+      <form class="ust-formularz" method="post" enctype="multipart/form-data" action="/ustawienia/firma/logo">
+        <label for="logo-plik">Plik PNG</label>
+        <%# Strefa przeciągania obejmuje to samo pole pliku; bez skryptu (public/logo-przeciaganie.js) %>
+        <%# zostaje zwykły wybór z dysku. Napis i komunikaty czyta czytnik ekranu (role=status), klawiatura używa pola. %>
+        <div class="logo-strefa" data-logo-strefa role="group" aria-labelledby="logo-strefa-opis">
+          <p class="logo-strefa-opis" id="logo-strefa-opis">Przeciągnij plik PNG tutaj albo wybierz z dysku</p>
+          <input id="logo-plik" type="file" name="logo" accept="image/png" required aria-describedby="logo-pomoc logo-stan">
+          <div class="logo-strefa-wybor"><img class="logo-strefa-podglad" data-logo-podglad hidden alt="Podgląd wybranego pliku" width="64" height="64"><p class="logo-strefa-stan" id="logo-stan" data-logo-stan role="status" aria-live="polite"></p></div>
+          <p class="ust-pomoc" id="logo-pomoc">Maksymalnie 256 KB. Najlepiej kwadratowy znak. SVG nie jest obsługiwane.</p>
+        </div>
+        <script type="module" src="<%= zasob('logo-przeciaganie.js') %>"></script>
+        <label for="logo-alt">Tekst alternatywny</label>
+        <div><input id="logo-alt" name="alt" value="<%= marka.logoAlt %>" maxlength="200"><p class="ust-pomoc">Krótka nazwa marki. Puste pole oznacza znak ozdobny.</p></div>
+        <div class="ust-pelna ust-akcje"><button class="btn btn--glowny" type="submit">Zapisz logo</button></div>
+      </form>
+      <% if (logoInstalacji.zapis) { %>
+        <form method="post" action="/ustawienia/firma/logo/usun" style="margin-top:.75rem"><div class="ust-akcje"><button class="btn btn--groza" type="submit">Usuń logo</button><span class="ust-pomoc">Przywraca znak domyślny.</span></div></form>
+      <% } %>
+    <% } else { %><p class="ust-pomoc">Logo zmienia tylko administrator.</p><% } %>
+  <% } %>
+</section>
+
+<% if (bledy.length) { %>
+  <div class="pas-uprzedzenie"><p><strong>Nie zapisano.</strong></p><ul><% bledy.forEach(function (b) { %><li><%= b %></li><% }); %></ul></div>
+<% } %>
+
+<% if (wPliku) { %>
+<section class="ust-sekcja" id="firma-stan">
+  <h2>Ustawiony w pliku konfiguracji</h2>
+  <p>Adres firmy jest ustawiony w pliku konfiguracji serwera (<code>oms.env</code>, zmienne <code>DPD_NADAWCA_…</code>). Ten ekran go nie zmienia — adres poprawisz w tym pliku.</p>
+  <div class="ust-formularz">
+    <label>Nazwa</label><div class="ust-wartosc"><%= zPliku.nazwa || '—' %></div>
+    <label>Ulica</label><div class="ust-wartosc"><%= zPliku.ulica || '—' %></div>
+    <label>Kod pocztowy</label><div class="ust-wartosc"><%= zPliku.kod || '—' %></div>
+    <label>Miasto</label><div class="ust-wartosc"><%= zPliku.miasto || '—' %></div>
+    <label>Kraj</label><div class="ust-wartosc"><%= zPliku.kraj || '—' %></div>
+    <label>Telefon</label><div class="ust-wartosc"><%= zPliku.phone || '—' %></div>
+    <label>E-mail</label><div class="ust-wartosc"><%= zPliku.email || '—' %></div>
+  </div>
+  <% if (zapis) { %>
+    <form method="post" action="/ustawienia/firma/usun">
+      <p>W OMS-ie został też adres zapisany wcześniej na tym ekranie. Plik konfiguracji ma pierwszeństwo, więc nie jest używany.</p>
+      <div class="ust-akcje"><button class="btn btn--groza" type="submit">Usuń adres zapisany na ekranie</button></div>
+    </form>
+  <% } %>
+</section>
+<% } else { %>
+<section class="ust-sekcja" id="firma-stan">
+  <% if (zapis) { %>
+    <h2>Ustawiony</h2>
+    <p>Zapisał <%= zapis.kontoLogin ?? '—' %>, <%= fmtDataCzas(zapis.zmienionoAt) %>.</p>
+  <% } else { %>
+    <h2>Brak adresu</h2>
+    <p class="pas-uprzedzenie">Bez adresu firmy OMS nie wystawi proformy ani specyfikacji i nie nada paczki DPD.</p>
+  <% } %>
+  <p>Ten adres stoi na proformach, specyfikacjach do paczek i potwierdzeniach wywozu jako sprzedawca, a na etykietach DPD jako nadawca. Zmiana działa od następnego dokumentu i następnej paczki.</p>
+</section>
+
+<section class="ust-sekcja">
+  <h2>Dane firmy</h2>
+  <form id="firma-formularz" class="ust-formularz" method="post" action="/ustawienia/firma">
+    <label for="firma-nazwa">Nazwa <span class="ust-wymagane">*</span></label>
+    <div><input id="firma-nazwa" name="nazwa" value="<%= pola.nazwa %>" maxlength="100" required>
+      <p class="ust-pomoc">Pełna nazwa firmy, tak jak ma stać na dokumentach.</p></div>
+
+    <label for="firma-ulica">Ulica i numer <span class="ust-wymagane">*</span></label>
+    <div><input id="firma-ulica" name="ulica" value="<%= pola.ulica %>" maxlength="100" required></div>
+
+    <label for="firma-kod">Kod pocztowy <span class="ust-wymagane">*</span></label>
+    <div><input id="firma-kod" name="kod" value="<%= pola.kod %>" maxlength="12" required>
+      <p class="ust-pomoc">W Polsce w postaci NN-NNN, np. 00-950.</p></div>
+
+    <label for="firma-miasto">Miasto <span class="ust-wymagane">*</span></label>
+    <div><input id="firma-miasto" name="miasto" value="<%= pola.miasto %>" maxlength="60" required></div>
+
+    <label for="firma-kraj">Kraj <span class="ust-wymagane">*</span></label>
+    <div><input id="firma-kraj" name="kraj" value="<%= pola.kraj %>" maxlength="2" required>
+      <p class="ust-pomoc">Dwuliterowy kod kraju, np. PL.</p></div>
+
+    <label for="firma-telefon">Telefon</label>
+    <div><input id="firma-telefon" name="telefon" value="<%= pola.telefon %>" maxlength="20" inputmode="tel">
+      <p class="ust-pomoc">Telefon nadawcy na etykiecie.</p></div>
+
+    <label for="firma-email">E-mail</label>
+    <div><input id="firma-email" type="email" name="email" value="<%= pola.email %>" maxlength="120">
+      <p class="ust-pomoc">E-mail nadawcy na etykiecie.</p></div>
+
+    <p class="ust-pelna ust-pomoc">Pola oznaczone <span class="ust-wymagane">*</span> są wymagane.</p>
+    <div class="ust-pelna ust-akcje">
+      <button class="btn btn--glowny" type="submit">Zapisz</button>
+    </div>
+  </form>
+</section>
+<% if (zapis) { %>
+<section class="ust-sekcja">
+  <h2>Usunięcie</h2>
+  <form method="post" action="/ustawienia/firma/usun" onsubmit="return confirm('Usunąć adres firmy? Bez niego OMS nie wystawi proformy ani specyfikacji.')">
+    <p>Bez adresu firmy OMS nie wystawi proformy ani specyfikacji i nie nada paczki DPD. Wystawione dokumenty zostają.</p>
+    <div class="ust-akcje"><button class="btn btn--groza" type="submit">Usuń adres firmy</button></div>
+  </form>
+</section>
+<% } %>
+<% } %>
+
+<% } %>
+<% if (sekcja === 'rejestrowe') { %>
+<%# NIP i BDO sprzedawcy — zapisuje tylko administrator; plik wygrywa dla swojego pola. %>
+<section class="ust-sekcja" id="dane-rejestrowe">
+  <h2>Numery rejestrowe</h2>
+<div class="ust-rejestrowe-pole" id="nip-stan">
+  <h3>NIP firmy</h3>
+  <% if (nipBdo.bledyNipu.length) { %>
+    <div class="pas-uprzedzenie"><p><strong>Nie zapisano NIP-u.</strong></p><ul><% nipBdo.bledyNipu.forEach(function (b) { %><li><%= b %></li><% }); %></ul></div>
+  <% } %>
+  <p>NIP stoi jako NIP sprzedawcy na proformach, specyfikacjach do paczek i potwierdzeniach wywozu, w adnotacji faktury WDT i w zapytaniu VIES. Zmiana działa od następnego dokumentu.</p>
+  <% if (nipBdo.nipWPliku) { %>
+    <div class="ust-formularz">
+      <label>NIP</label>
+      <div><div class="ust-wartosc-wiersz"><output class="ust-wartosc"><%= nipBdo.zPliku.nip %></output><span class="menu-ustawien-wkrotce">wkrótce</span></div>
+        <p class="ust-pomoc">Zmiana w panelu — wkrótce. Dziś: plik konfiguracji (<code>OMS_SPRZEDAWCA_NIP</code>).</p></div>
+    </div>
+  <% } else { %>
+    <% if (nipBdo.biezace.nip) { %>
+      <p>Ustawiony: <strong><%= nipBdo.biezace.nip %></strong>.
+        <% if (nipBdo.zapisNipu) { %>Zapisał <%= nipBdo.zapisNipu.kontoLogin ?? '—' %>, <%= fmtDataCzas(nipBdo.zapisNipu.zmienionoAt) %>.<% } %></p>
+    <% } else { %>
+      <p class="pas-uprzedzenie"><strong>Brak NIP-u.</strong> Bez niego OMS nie wystawi proformy, specyfikacji, potwierdzenia wywozu ani faktury WDT.</p>
+    <% } %>
+    <% if (nipBdo.mozeZmieniac) { %>
+      <form id="nip-formularz" class="ust-formularz" method="post" action="/ustawienia/firma/nip"<% if (nipBdo.biezace.nip) { %> onsubmit="return confirm('Zmienić NIP firmy? Wystawione faktury i proformy zostają z poprzednim NIP-em; specyfikacja i potwierdzenie wywozu pobrane ponownie pokażą nowy.')"<% } %>>
+        <label for="nip-numer">NIP <span class="ust-wymagane">*</span></label>
+        <div><input id="nip-numer" name="nip" value="<%= nipBdo.pola.nip %>" maxlength="20" inputmode="numeric" autocomplete="off" required>
+          <p class="ust-pomoc">10 cyfr. Przedrostek PL, spacje i myślniki są dozwolone — OMS sprawdza cyfrę kontrolną.</p></div>
+        <% if (nipBdo.biezace.nip) { %>
+          <%# Faktury i proformy już wystawione mają NIP z chwili wystawienia; specyfikację %>
+          <%# i potwierdzenie wywozu panel składa przy każdym pobraniu i mailu — z bieżącym NIP-em. %>
+          <p class="ust-pelna pas-uprzedzenie">Wystawione faktury i proformy zostają z poprzednim NIP-em; specyfikacja i potwierdzenie wywozu pobrane ponownie pokażą nowy NIP.</p>
+        <% } %>
+        <div class="ust-pelna ust-akcje">
+          <button class="btn btn--glowny" type="submit">Zapisz NIP</button>
+        </div>
+      </form>
+    <% } %>
+  <% } %>
+</div>
+
+<div class="ust-rejestrowe-pole" id="bdo-stan">
+  <h3>Numer BDO</h3>
+  <% if (nipBdo.bledyBdo.length) { %>
+    <div class="pas-uprzedzenie"><p><strong>Nie zapisano numeru BDO.</strong></p><ul><% nipBdo.bledyBdo.forEach(function (b) { %><li><%= b %></li><% }); %></ul></div>
+  <% } %>
+  <p>Numer rejestrowy BDO stoi na specyfikacji do paczki. Firma bez numeru BDO zostawia to pole puste.</p>
+  <% if (nipBdo.bdoWPliku) { %>
+    <div class="ust-formularz">
+      <label>BDO</label>
+      <div><div class="ust-wartosc-wiersz"><output class="ust-wartosc"><%= nipBdo.zPliku.bdo %></output><span class="menu-ustawien-wkrotce">wkrótce</span></div>
+        <p class="ust-pomoc">Zmiana w panelu — wkrótce. Dziś: plik konfiguracji (<code>OMS_SPRZEDAWCA_BDO</code>).</p></div>
+    </div>
+  <% } else { %>
+    <% if (nipBdo.biezace.bdo) { %>
+      <p>Ustawiony: <strong><%= nipBdo.biezace.bdo %></strong>.
+        <% if (nipBdo.zapisBdo) { %>Zapisał <%= nipBdo.zapisBdo.kontoLogin ?? '—' %>, <%= fmtDataCzas(nipBdo.zapisBdo.zmienionoAt) %>.<% } %></p>
+    <% } else { %>
+      <p>Brak numeru BDO — specyfikacje wychodzą bez niego.</p>
+    <% } %>
+    <% if (nipBdo.mozeZmieniac) { %>
+      <form id="bdo-formularz" class="ust-formularz" method="post" action="/ustawienia/firma/bdo">
+        <label for="bdo-numer">BDO</label>
+        <div><input id="bdo-numer" name="bdo" value="<%= nipBdo.pola.bdo %>" maxlength="20" inputmode="numeric" autocomplete="off">
+          <p class="ust-pomoc">9 cyfr, bez spacji i myślników. Zostaw puste i zapisz, jeśli firma nie ma numeru BDO.</p></div>
+        <div class="ust-pelna ust-akcje">
+          <button class="btn btn--glowny" type="submit">Zapisz BDO</button>
+        </div>
+      </form>
+    <% } %>
+  <% } %>
+  <% if (!nipBdo.mozeZmieniac && !(nipBdo.nipWPliku && nipBdo.bdoWPliku)) { %>
+    <p class="ust-pomoc">NIP i BDO wpisuje i zmienia tylko administrator.</p>
+  <% } %>
+</div>
+</section>
+
+<% } %>
+<% if (sekcja === 'vat') { %>
+<%# Domyślna stawka VAT — zapisuje tylko administrator; bez wpisu 23. %>
+<section class="ust-sekcja" id="stawka-vat">
+  <h2>Domyślna stawka VAT</h2>
+  <% if (stawkaVat.bledy.length) { %>
+    <div class="pas-uprzedzenie"><p><strong>Nie zapisano stawki.</strong></p><ul><% stawkaVat.bledy.forEach(function (b) { %><li><%= b %></li><% }); %></ul></div>
+  <% } %>
+  <p>Podpowiada się w każdej nowej pozycji zamówienia. Dostają ją też pozycje ze sklepu i z Allegro oraz dostawa — w zamówieniach, które nie mają jeszcze faktury. Pozycje dopisane ręcznie zachowują stawkę z chwili dopisania. Nabywca z NIP-em z innego państwa UE zawsze dostaje 0% (WDT).</p>
+  <% if (stawkaVat.biezaca === '0') { %>
+    <p class="pas-uprzedzenie"><strong>0% krajowe — sprawdź podstawę.</strong> Przy nabywcy z Polski faktura pójdzie do KSeF ze stawką 0%.</p>
+  <% } %>
+  <% if (stawkaVat.mozeZmieniac) { %>
+    <form class="ust-formularz" method="post" action="<%= stawkaVat.zapis %>">
+      <label for="stawka-vat-wybor">Stawka</label>
+      <div><select id="stawka-vat-wybor" name="stawka">
+        <% stawkaVat.stawki.forEach(function (s) { %><option value="<%= s %>"<%= s === stawkaVat.biezaca ? ' selected' : '' %>><%= s === 'zw' ? 'zw' : s + '%' %></option><% }); %>
+      </select></div>
+      <div class="ust-pelna ust-akcje"><button class="btn btn--glowny" type="submit">Zapisz stawkę</button></div>
+    </form>
+  <% } else { %>
+    <p>Ustawiona: <strong><%= stawkaVat.biezaca === 'zw' ? 'zw' : stawkaVat.biezaca + '%' %></strong>. <span class="ust-pomoc">Stawkę zmienia tylko administrator.</span></p>
+  <% } %>
+</section>
+
+<%# Zwolnienie z VAT — tylko przy TwojeFaktury (trasa podaje `zwolnienie` = null przy innym programie). %>
+<% if (zwolnienie) { const zp = zwolnienie.pola; %>
+<section class="ust-sekcja" id="zwolnienie-vat">
+  <h2>Zwolnienie z VAT</h2>
+  <% if (zwolnienie.bledy.length) { %>
+    <div class="pas-uprzedzenie"><p><strong>Nie zapisano zwolnienia.</strong></p><ul><% zwolnienie.bledy.forEach(function (b) { %><li><%= b %></li><% }); %></ul></div>
+  <% } %>
+  <p>Firma zwolniona z VAT wystawia faktury ze stawką „zw” i podstawą zwolnienia na każdej fakturze. Firma, która płaci VAT, a sprzedaje też usługi zwolnione, zapisuje tu podstawę dla pojedynczych pozycji „zw” — bez niej taka faktura nie zostanie wystawiona.</p>
+  <% if (zwolnienie.mozeZmieniac) { %>
+    <form class="ust-formularz" method="post" action="<%= zwolnienie.zapis %>">
+      <label for="zwolnienie-zwolniona">Firma zwolniona z VAT</label>
+      <div><input id="zwolnienie-zwolniona" type="checkbox" name="zwolniona" value="tak"<%= zp.zwolniona ? ' checked' : '' %>>
+        <p class="ust-pomoc">Zaznaczenie ustawia domyślną stawkę „zw”. Odznaczenie przywraca 23%.</p></div>
+      <label for="zwolnienie-podstawa">Podstawa zwolnienia</label>
+      <div><select id="zwolnienie-podstawa" name="podstawa">
+        <option value=""<%= zp.podstawa === '' ? ' selected' : '' %>>— brak —</option>
+        <option value="art113"<%= zp.podstawa === 'art113' ? ' selected' : '' %>><%= zwolnienie.art113 %></option>
+        <option value="art43"<%= zp.podstawa === 'art43' ? ' selected' : '' %>>art. 43 ust. 1 pkt … ustawy o VAT</option>
+        <option value="inna"<%= zp.podstawa === 'inna' ? ' selected' : '' %>>inna podstawa</option>
+      </select></div>
+      <label for="zwolnienie-punkt">Art. 43 — numer punktu</label>
+      <div><input id="zwolnienie-punkt" name="punkt" inputmode="numeric" maxlength="2" value="<%= zp.punkt %>">
+        <p class="ust-pomoc">Tylko przy art. 43: liczba od 1 do 41 (np. 29).</p></div>
+      <label for="zwolnienie-litera">Art. 43 — litera</label>
+      <div><input id="zwolnienie-litera" name="litera" maxlength="1" value="<%= zp.litera %>">
+        <p class="ust-pomoc">Opcjonalnie, jedna mała litera (np. a).</p></div>
+      <label for="zwolnienie-tekst">Inna podstawa — przepis</label>
+      <div><input id="zwolnienie-tekst" name="podstawa_tekst" maxlength="256" value="<%= zp.podstawa_tekst %>">
+        <p class="ust-pomoc">Tylko przy „inna podstawa”: przepis, jak ma stać na fakturze.</p></div>
+      <label for="zwolnienie-rodzaj">Rodzaj podstawy</label>
+      <div><select id="zwolnienie-rodzaj" name="rodzaj">
+          <% [['ustawa', 'ustawa'], ['dyrektywa', 'dyrektywa UE'], ['inna', 'inny przepis']].forEach(function (r) { %><option value="<%= r[0] %>"<%= zp.rodzaj === r[0] ? ' selected' : '' %>><%= r[1] %></option><% }); %>
+        </select></div>
+      <div class="ust-pelna ust-akcje"><button class="btn btn--glowny" type="submit">Zapisz zwolnienie</button></div>
+    </form>
+  <% } else { %>
+    <p><%= zwolnienie.biezace?.zwolniona ? 'Firma zwolniona z VAT' : 'Firma płaci VAT' %><%= zwolnienie.biezace?.podstawa ? ' — podstawa: ' + zwolnienie.biezace.podstawa : '' %>. <span class="ust-pomoc">Zwolnienie zmienia tylko administrator.</span></p>
+  <% } %>
+</section>
+<% } %>
+
+<% } %>
+<% if (sekcja === 'rachunek') { %>
+<%# Rachunek bankowy firmy — zapisuje tylko administrator; plik (OMS_RACHUNEK / OMS_BANK) wygrywa. %>
+<section class="ust-sekcja" id="rachunek-stan">
+  <h2>Rachunek bankowy</h2>
+  <% if (rachunek.bledy.length) { %>
+    <div class="pas-uprzedzenie"><p><strong>Nie zapisano rachunku.</strong></p><ul><% rachunek.bledy.forEach(function (b) { %><li><%= b %></li><% }); %></ul></div>
+  <% } %>
+  <p>Ten rachunek stoi w mailach o płatności (dane do przelewu) i na proformach, a przy paczkach Allegro za pobraniem trafia do Allegro jako konto do wypłaty pobrania. Zmiana działa od następnego maila i dokumentu.</p>
+  <% if (rachunek.wPliku) { %>
+    <div class="ust-formularz">
+      <label>Numer rachunku</label>
+      <div><div class="ust-wartosc-wiersz"><output class="ust-wartosc"><%= rachunek.zPliku.rachunek ? rachunek.odczyt(rachunek.zPliku.rachunek) : '—' %></output><span class="menu-ustawien-wkrotce">wkrótce</span></div>
+        <p class="ust-pomoc">Zmiana w panelu — wkrótce. Dziś: plik konfiguracji (<code>OMS_RACHUNEK</code>).</p></div>
+      <label>Bank</label>
+      <div><div class="ust-wartosc-wiersz"><output class="ust-wartosc"><%= rachunek.zPliku.bank || '—' %></output><span class="menu-ustawien-wkrotce">wkrótce</span></div>
+        <p class="ust-pomoc">Zmiana w panelu — wkrótce. Dziś: plik konfiguracji (<code>OMS_BANK</code>).</p></div>
+    </div>
+    <% if (rachunek.zapis && rachunek.mozeZmieniac) { %>
+      <form method="post" action="/ustawienia/firma/rachunek/usun">
+        <p>W OMS-ie został też rachunek zapisany wcześniej na tym ekranie. Plik konfiguracji ma pierwszeństwo, więc nie jest używany.</p>
+        <div class="ust-akcje"><button class="btn btn--groza" type="submit">Usuń rachunek zapisany na ekranie</button></div>
+      </form>
+    <% } %>
+  <% } else { %>
+    <% if (rachunek.biezacy.rachunek) { %>
+      <p>Ustawiony: <strong><%= rachunek.odczyt(rachunek.biezacy.rachunek) %></strong><% if (rachunek.biezacy.bank) { %>, <%= rachunek.biezacy.bank %><% } %>.
+        <% if (rachunek.zapis) { %>Zapisał <%= rachunek.zapis.kontoLogin ?? '—' %>, <%= fmtDataCzas(rachunek.zapis.zmienionoAt) %>.<% } %></p>
+    <% } else { %>
+      <p class="pas-uprzedzenie"><strong>Brak rachunku.</strong> Bez niego maile o płatności idą bez danych do przelewu, OMS nie wystawi proformy, a paczka Allegro za pobraniem, która wymaga konta, nie zostanie nadana.</p>
+    <% } %>
+    <% if (rachunek.mozeZmieniac) { %>
+      <form id="rachunek-formularz" class="ust-formularz" method="post" action="/ustawienia/firma/rachunek">
+        <label for="rachunek-numer">Numer rachunku <span class="ust-wymagane">*</span></label>
+        <div><input id="rachunek-numer" name="rachunek" value="<%= rachunek.pola.rachunek %>" maxlength="40" inputmode="numeric" autocomplete="off" required>
+          <p class="ust-pomoc">26 cyfr (NRB). Przedrostek PL, spacje i myślniki są dozwolone — OMS sprawdza cyfry kontrolne.</p></div>
+
+        <label for="rachunek-bank">Bank</label>
+        <div><input id="rachunek-bank" name="bank" value="<%= rachunek.pola.bank %>" maxlength="100">
+          <p class="ust-pomoc">Nazwa banku na proformie obok numeru rachunku.</p></div>
+
+        <div class="ust-pelna ust-akcje">
+          <button class="btn btn--glowny" type="submit">Zapisz rachunek</button>
+        </div>
+      </form>
+      <% if (rachunek.zapis) { %>
+        <form method="post" action="/ustawienia/firma/rachunek/usun" onsubmit="return confirm('Usunąć rachunek firmy? Bez niego maile o płatności pójdą bez danych do przelewu, a OMS nie wystawi proformy.')">
+          <div class="ust-akcje"><button class="btn btn--groza" type="submit">Usuń rachunek firmy</button></div>
+        </form>
+      <% } %>
+    <% } else { %>
+      <p class="ust-pomoc">Rachunek wpisuje i zmienia tylko administrator.</p>
+    <% } %>
+  <% } %>
+</section>
+
+<% } %>

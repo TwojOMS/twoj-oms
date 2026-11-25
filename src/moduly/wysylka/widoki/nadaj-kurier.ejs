@@ -1,0 +1,79 @@
+<%# EKRAN WYBORU KURIERA — stoi PRZED ekranem nadania, dla zamówień z Allegro (gdy panel nie ma drogi domyślnej albo operator o ekran poprosi), a dla zamówień z ERLI na jawną prośbę o inną umowę. %>
+<%#                                                                                        %>
+<%# ⚠️ PO CO OSOBNY EKRAN, A NIE POLE W FORMULARZU NADANIA. Od kuriera zależy KSZTAŁT       %>
+<%# całego formularza: DPD chce wagi i trzech wymiarów, paczkomat — wagi, gabarytu A/B/C    %>
+<%# i kodu automatu. Ekrany panelu działają bez skryptów (są tylko drobne dodatki, np.      %>
+<%# przeliczanie ceny pozycji ręcznych), więc przełączanie pól na żywo odpada, a pokazanie OBU zestawów naraz %>
+<%# znaczyłoby formularz, w którym połowa pól jest ozdobą — czyli dokładnie to kłamstwo,    %>
+<%# którego ten ekran ma nie powielać.                                                      %>
+<%#                                                                                         %>
+<%# ⚠️ TO NIE JEST ZDJĘCIE BARIERY. Paczkę z Allegro nadaje się etykietą kupioną przez Allegro %>
+<%# (domyślnie „Wysyłam z Allegro"; gdy panel usługi nie zna — w panelu Allegro). Nasza umowa wchodzi %>
+<%# WYŁĄCZNIE przy dosyłce albo zamienniku za zgubioną. Panel nadal odmawia nadania bez wskazania, %>
+<%# gdy nie ma drogi domyślnej (domena/kurier-nadania.js: metodaNadania), a odmowa żyje w domenie, nie tutaj: %>
+<%# ten ekran tylko daje człowiekowi sposób, żeby wskazanie wyrazić. Dawniej karta pokazywała %>
+<%# „Nadaj paczkę", ekran wypełniał komplet pól, a odmowa padała dopiero po zapakowaniu paczki. %>
+
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: "Czym nadać paczkę nr " + (kolejnosc) + "?", opisHtml: include('_naglowek-opis-nadaj-kurier.ejs')}) %>
+
+<%# ⚠️⚠️ TEKST NIE MOŻE ODRADZAĆ DROGI WŁAŚCIWEJ. Panel kupuje przewóz u Allegro sam %>
+<%# (reguła: bariera na identyfikatorze usługi), a ten ekran zszedł z przepływu: staje %>
+<%# wyłącznie przy usłudze nieznanej albo na jawną prośbę o dosyłkę. Komunikat „tylko wtedy, %>
+<%# gdy świadomie każesz mu użyć naszej umowy" brzmiał jak odmowa, choć przycisk %>
+<%# „Wysyłam z Allegro" stał tuż pod nim — dlatego tekst ma zachęcać do tej drogi, %>
+<%# a nie jej zniechęcać. %>
+<p class="pasek-uwaga">
+  To zamówienie przyszło z <strong><%= kanal %></strong>, a kupujący wybrał
+  „<%= nazwaDostawy(z) %>".
+  <% if (drogaErli) { %>
+    Domyślnie nadajemy drogą wybraną w ERLI. Inną umowę wybierz świadomie dla dodatkowej paczki.
+  <% } else if (maWza) { %>
+    Przewóz kupujemy <strong>u Allegro</strong> — kupujący ma go już opłacony w cenie
+    dostawy. <strong>Naszą umową</strong> nadaje się tylko wtedy, gdy paczka jest dodatkowa:
+    dosyłka brakującego produktu albo zamiennik za zgubioną.
+  <% } else { %>
+    Tej usługi panel <strong>nie umie kupić u Allegro</strong>, więc paczkę nadaje się
+    etykietą kupioną w panelu Allegro albo — jeśli to paczka dodatkowa —
+    <strong>naszą umową</strong>.
+  <% } %>
+  <% if (!drogaErli && kolejnosc === 1) { %>
+    Panel nie widzi tu jeszcze żadnej paczki — ale to <strong>nie znaczy, że żadna nie
+    pojechała</strong>: numery listów z Allegro dociągają się tylko dopóki zamówienie nie
+    jest oznaczone jako wysłane. Sprawdź w panelu Allegro, zanim nadasz drugą.
+  <% } %>
+</p>
+
+<section class="panel">
+  <div class="panel-glowa">
+    <%# ⚠️ NAGŁÓWEK NIE MÓWI „Nasza umowa": na liście jest też „Wysyłam z Allegro", %>
+    <%# które nasza umowa NIE JEST. Nagłówek twierdzący inaczej %>
+    <%# podpisywałby przycisk kupujący przewóz u Allegro jako nasz płatny przewóz. %>
+    <h2>Czym nadać</h2>
+  </div>
+  <div class="panel-cialo">
+    <%# Zwykle odnosniki, nie formularz: wybor NICZEGO nie zmienia i niczego nie rezerwuje — %>
+    <%# prowadzi wylacznie na ekran nadania w odpowiednim wariancie. Zadanie GET jest tu     %>
+    <%# poprawne wlasnie dlatego, ze jest bez skutkow ubocznych.                             %>
+    <% if (zPobraniemNaTejPaczce !== null && kurierzy.some((k) => !zPobraniemNaTejPaczce.includes(k.klucz))) { %><p class="podpowiedz">Pobranie na tej paczce przyjmą tylko kurierzy bez dopisku „tylko bez pobrania na tej paczce”.</p>
+    <% } %><ul class="wybor-kuriera">
+      <% kurierzy.forEach(function (k) { %>
+        <li>
+          <a class="btn btn--glowny" href="<%= adresNadania(k.klucz) %>">
+            <%= k.etykieta %>
+          </a><% if (zPobraniemNaTejPaczce !== null && !zPobraniemNaTejPaczce.includes(k.klucz)) { %>
+          <span class="podpowiedz">tylko bez pobrania na tej paczce</span><% } %>
+        </li>
+      <% }); %>
+    </ul>
+
+    <% if (paczkomatPoUmowiePobrania) { %>
+      <p class="podpowiedz">
+        Paczkomat za pobraniem włączysz w <a href="/ustawienia/integracje/inpost#inpost-pobranie">Ustawienia → Integracje → InPost</a>, jeśli masz umowę na pobranie.
+      </p>
+    <% } %>
+  </div>
+</section>
+
+<div class="stopka-akcji">
+  <a class="btn" href="<%= adresKarty %>">Anuluj</a>
+</div>

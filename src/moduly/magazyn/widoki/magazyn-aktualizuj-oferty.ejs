@@ -1,0 +1,116 @@
+<p class="wroc"><a href="/magazyn">← Magazyn</a></p>
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', { tytul: title }) %>
+
+<% if (porownanie) { %>
+  <section class="panel">
+    <div class="panel-cialo">
+      <% if (moznaWyslac) { %>
+        <form method="post" action="/magazyn/aktualizuj-oferty/wyslij">
+          <input type="hidden" name="podpis" value="<%= podpis %>">
+      <% } %>
+      <%
+        const sekcje = [
+          { id: 'roznice', wiersze: porownanie.wiersze },
+          { id: 'wstrzymane', wiersze: porownanie.wstrzymane, tytul: 'Wstrzymane' },
+          { id: 'bez-zmian', wiersze: porownanie.bezZmian, tytul: 'Bez zmian', zwinieta: true },
+        ];
+        const pustyEkran = sekcje.every((s) => !s.wiersze.length);
+        // Każda sekcja pokazuje karty w tej samej kolejności, żeby łatwo było odnaleźć kartę w kolejnej grupie.
+        const kolejnoscKart = new Map();
+        for (const w of sekcje.flatMap((s) => s.wiersze)) {
+          if (!kolejnoscKart.has(w.kartaId)) kolejnoscKart.set(w.kartaId, kolejnoscKart.size);
+        }
+      %>
+      <% if (pustyEkran) { %><p>Brak pozycji do porównania.</p><% } %>
+      <% for (const sekcja of sekcje.filter((s) => s.wiersze.length)) { %>
+        <% if (sekcja.zwinieta) { %>
+          <details class="magazyn-ceny-sekcja">
+            <summary><%= sekcja.tytul %> (<%= sekcja.wiersze.length %>)</summary>
+        <% } else if (sekcja.tytul) { %>
+          <section class="magazyn-ceny-sekcja" aria-labelledby="oferty-<%= sekcja.id %>">
+            <h2 id="oferty-<%= sekcja.id %>"><%= sekcja.tytul %> (<%= sekcja.wiersze.length %>)</h2>
+        <% } %>
+        <% let numer = 0; %>
+        <% const grupyKart = [...Map.groupBy(sekcja.wiersze, (w) => w.kartaId)].sort(([a], [b]) => kolejnoscKart.get(a) - kolejnoscKart.get(b)); %>
+        <% for (const [kartaId, wiersze] of grupyKart) { %>
+          <% const idNaglowka = `oferty-${sekcja.id}-${++numer}`; %>
+          <% const nazwa = wiersze[0].nazwa || `Karta ${kartaId}`; %>
+          <div class="magazyn-ceny-sekcja">
+            <% if (sekcja.tytul) { %>
+              <h3 id="<%= idNaglowka %>"><%= nazwa %></h3>
+            <% } else { %>
+              <h2 id="<%= idNaglowka %>"><%= nazwa %></h2>
+            <% } %>
+            <div class="przewijak-tabeli" tabindex="0" role="region" aria-labelledby="<%= idNaglowka %>">
+              <%# Stałe szerokości kolumn: tabele kolejnych kart leżą jedna pod drugą i mają się zgadzać. %>
+              <table class="tresc-lista magazyn-ceny-tabela" style="min-width: 38rem; table-layout: fixed">
+                <colgroup>
+                  <col style="width: 22%"><col style="width: 14%"><col style="width: 18%"><col style="width: 18%"><col>
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Kanał/konto</th>
+                    <th scope="col">Pole</th>
+                    <th scope="col">W kanale</th>
+                    <th scope="col">Z karty</th>
+                    <th scope="col">Uwagi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% for (const w of wiersze) { %>
+                    <% const doWyboru = !sekcja.tytul && w.doWyboru; %>
+                    <% const uwagi = [...new Set([w.powod, ...(w.uwagi ?? [])].filter(Boolean))]; %>
+                    <tr<% if (!doWyboru && !sekcja.zwinieta) { %> style="color: var(--tekst-przygaszony)"<% } %>>
+                      <th scope="row" style="color: inherit">
+                        <div class="magazyn-ceny-oferta"><%= w.etykietaKanalu || '—' %></div>
+                        <% if (w.cel) { %><div class="wiersz-szczegoly"><%= w.cel %></div><% } %>
+                      </th>
+                      <td>
+                        <% if (doWyboru) { %>
+                          <label class="magazyn-ceny-wybor">
+                            <input type="checkbox" name="w" value="<%= w.klucz %>"
+                              aria-label="Wyślij pole <%= w.etykietaPola %> — <%= nazwa %>, <%= w.etykietaKanalu %> <%= w.cel %>"<% if (w.zaznaczony) { %> checked<% } %>>
+                            <%= w.etykietaPola %>
+                          </label>
+                        <% } else { %><%= w.etykietaPola || '—' %><% } %>
+                      </td>
+                      <td><%= w.wKanale ?? '—' %></td>
+                      <td><%= w.zKarty ?? '—' %></td>
+                      <td><%= uwagi.join(' · ') || '—' %></td>
+                    </tr>
+                  <% } %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        <% } %>
+        <% if (sekcja.zwinieta) { %></details><% } else if (sekcja.tytul) { %></section><% } %>
+      <% } %>
+      <% if (moznaWyslac) { %>
+          <p><button type="submit" class="btn btn--glowny">Wyślij aktualizację — tylko wybrane</button></p>
+        </form>
+      <% } %>
+    </div>
+  </section>
+<% } else { %>
+  <% for (const grupa of grupyWyniku) { %>
+    <section class="panel">
+      <div class="panel-glowa"><h2><%= grupa.tytul %> (<%= grupa.pozycje.length %>)</h2></div>
+      <% if (grupa.pozycje.length) { %>
+        <div class="panel-cialo">
+          <ul class="lista-wyniku">
+            <% for (const w of grupa.pozycje) { %>
+              <li>
+                <strong><%= w.nazwa || w.cel %></strong>
+                <% if (w.etykietaKanalu) { %><span><%= w.etykietaKanalu %></span><% } %>
+                <% if (w.etykietaPola) { %><span><%= w.etykietaPola %></span><% } %>
+                <% if (w.zKarty != null) { %><span><%= w.zKarty %></span><% } %>
+                <% for (const opis of [w.powod || w.blad, w.uwaga].filter(Boolean)) { %><span><%= opis %></span><% } %>
+              </li>
+            <% } %>
+          </ul>
+        </div>
+      <% } %>
+    </section>
+  <% } %>
+<% } %>

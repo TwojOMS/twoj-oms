@@ -1,0 +1,95 @@
+<form method="post" action="/ustawienia/integracje/allegro/legacy/oferty" aria-labelledby="allegro-oferty-ustawienia">
+    <fieldset><legend>Oferty: wstrzymane / czynne</legend>
+      <p id="allegro-oferty-tryb-pomoc" class="ust-pomoc">Przy wstrzymanych ofertach OMS nie wysyła zmian ofert do Allegro.</p>
+      <p><input id="allegro-oferty-wstrzymane" type="radio" name="czynne" value="wstrzymane" checked aria-describedby="allegro-oferty-tryb-pomoc"> <label for="allegro-oferty-wstrzymane">Wstrzymane</label></p><p><input id="allegro-oferty-czynne" type="radio" name="czynne" value="czynne" aria-describedby="allegro-oferty-tryb-pomoc"> <label for="allegro-oferty-czynne">Czynne</label></p>
+    </fieldset>
+
+    
+    <p><label for="allegro-oferty-narzutProcent">Narzut %</label><br>
+      <input id="allegro-oferty-narzutProcent" type="text" name="narzutProcent" inputmode="decimal" value="0">
+      </p>
+    
+    <p><label for="allegro-oferty-progPotwierdzeniaProcent">Próg potwierdzenia zmiany ceny %</label><br>
+      <input id="allegro-oferty-progPotwierdzeniaProcent" type="text" name="progPotwierdzeniaProcent" inputmode="decimal" value="20">
+      </p>
+    
+    <p><label for="allegro-oferty-stalaIlosc">Stała liczba sztuk (wymagana)</label><br>
+      <input id="allegro-oferty-stalaIlosc" type="number" name="stalaIlosc" inputmode="numeric" value="" required min="1" max="1000000" step="1">
+      </p>
+    
+    <p><label for="allegro-oferty-czasWysylkiDni">Czas wysyłki w dniach</label><br>
+      <input id="allegro-oferty-czasWysylkiDni" type="number" name="czasWysylkiDni" inputmode="numeric" value="" min="0" max="365" step="1">
+      </p>
+    
+
+    <p><label for="allegro-oferty-stawkaVat">Stawka VAT domyślna</label><br>
+      <select id="allegro-oferty-stawkaVat" name="stawkaVat">
+        <option value="" selected>Wybierz stawkę</option><option value="23">23%</option><option value="8">8%</option><option value="5">5%</option><option value="0">0%</option><option value="zw">zw</option>
+      </select>
+      </p>
+
+    
+    <p id="allegro-oferty-cenniki">Konto nie ma powiązanego cennika dostaw. <a href="/magazyn/cenniki">Ustaw w Magazyn → Cenniki</a></p>
+
+    <fieldset><legend>Warunki i dane z konta Allegro</legend>
+      <p class="ust-pomoc">Listy są puste — najpierw pobierz je z Allegro (sekcja wyżej).</p>
+      
+      <p><label for="allegro-oferty-zwrotyId">Warunki zwrotów</label><br>
+        <select id="allegro-oferty-zwrotyId" name="zwrotyId">
+          <option value="">Wybierz z listy</option>
+          
+          
+        </select>
+        </p>
+      
+      <p><label for="allegro-oferty-reklamacjeId">Warunki reklamacji</label><br>
+        <select id="allegro-oferty-reklamacjeId" name="reklamacjeId">
+          <option value="">Wybierz z listy</option>
+          
+          
+        </select>
+        </p>
+      
+      <p><label for="allegro-oferty-gwarancjaId">Gwarancja (opcjonalna)</label><br>
+        <select id="allegro-oferty-gwarancjaId" name="gwarancjaId">
+          <option value="">Brak</option>
+          
+          
+        </select>
+        </p>
+      
+      <p><label for="allegro-oferty-producentId">Producent konta</label><br>
+        <select id="allegro-oferty-producentId" name="producentId">
+          <option value="">Brak</option>
+          
+          
+        </select>
+        </p>
+      
+      <p><label for="allegro-oferty-osobaOdpowiedzialnaId">Osoba odpowiedzialna (opcjonalna)</label><br>
+        <select id="allegro-oferty-osobaOdpowiedzialnaId" name="osobaOdpowiedzialnaId">
+          <option value="">Brak</option>
+          
+          
+        </select>
+        </p>
+      
+    </fieldset>
+
+    <fieldset><legend>Aktywuj po sprawdzeniu</legend>
+      <p id="allegro-oferty-aktywuj-pomoc" class="ust-pomoc">„Tak” — oferta staje się aktywna, gdy Allegro ją sprawdzi. „Nie” — zostaje nieaktywna do Twojej decyzji.</p>
+      <p><input id="allegro-oferty-aktywuj-nie" type="radio" name="aktywujPoSprawdzeniu" value="nie" checked aria-describedby="allegro-oferty-aktywuj-pomoc"> <label for="allegro-oferty-aktywuj-nie">Nie</label></p><p><input id="allegro-oferty-aktywuj-tak" type="radio" name="aktywujPoSprawdzeniu" value="tak" aria-describedby="allegro-oferty-aktywuj-pomoc"> <label for="allegro-oferty-aktywuj-tak">Tak</label></p>
+    </fieldset>
+
+    <p><label for="allegro-oferty-bezpieczenstwo">Informacja o bezpieczeństwie produktu (domyślna)</label><br>
+      <textarea id="allegro-oferty-bezpieczenstwo" class="ust-prompt" name="bezpieczenstwoDomyslne" rows="4" maxlength="5000"></textarea>
+      
+      <br><span class="ust-pomoc">Najwyżej 5000 znaków. Puste — oferta bez domyślnej informacji.</span></p>
+
+    <h3 id="allegro-oferty-marki">Producent marki</h3>
+    <p class="ust-pomoc" id="allegro-oferty-marki-pomoc">Marka bez wyboru zostaje nieprzypisana — nie dostaje producenta konta.</p>
+    
+    <p>Brak marek w słowniku OMS.</p>
+
+    <button type="submit" class="btn btn--glowny">Zapisz ustawienia ofert</button>
+  </form>

@@ -1,0 +1,88 @@
+<div class="naglowek-ekranu__fakty">
+<%# ⚠️ ZMIANA STATUSU STOI TUTAJ, NA WIERZCHU, i to jest świadome odstępstwo od zasady %>
+  <%# „wszystko pod Edytuj". Powód jest prosty: operator schowanego formularza po prostu %>
+  <%# NIE ZNALAZŁ opcji zmiany statusu. Status jest jedyną rzeczą na karcie, która %>
+  <%# zmienia się w toku KAŻDEGO zamówienia, więc chowanie go za dodatkowym %>
+  <%# kliknięciem było błędem. %>
+  <%# %>
+  <%# Lista zapisuje FAKTY odpowiadajace wybranemu stanowi, a nie sama etykiete — %>
+  <%# patrz POST /zamowienia/:id/status i domena/status-reczny.js. %>
+  <form class="zmiana-statusu" method="post" action="/zamowienia/<%= z.id %>/status">
+    <input type="hidden" name="powrot" value="<%= powrot %>">
+    <span class="<%= klasaStatusu(status) %> znacznik-statusu"><%= etykiety[status] %></span>
+    <%# ⚠️ ZNACZNIK ZWROTU — JEDEN Z ELEMENTÓW PODSUMOWANIA ZWROTÓW NA KARCIE. `dane.zwroty` %>
+    <%# jest `null`, gdy zwrotów nie ma, i WTEDY TEN WARUNEK NIE RYSUJE NICZEGO — wymóg: %>
+    <%# karta zamówienia bez zwrotu nie ma urosnąć ani o piksel. Kolor %>
+    <%# `znacznik--zwrot` to TA SAMA klasa, ktorej uzywa juz pastylka statusu „Zwrot" wyzej — %>
+    <%# zadnej nowej reguly w arkuszu. Szczegoly (ktore pozycje, ile sztuk) WYLACZNIE na %>
+    <%# ekranie zwrotu, za odnosnikiem w sekcji Platnosci nizej. %>
+    <% if (dane.zwroty) { %><span class="znacznik znacznik--zwrot">Zwrot <%= dane.zwroty.sumaZl %> zł</span><% } %>
+    <select name="status" aria-label="Zmień status" class="oms-pole--male">
+      <% dane.opcjeStatusu.forEach(function (o) { %>
+        <option value="<%= o.klucz %>"<%= o.klucz === status ? ' selected' : '' %>><%= o.etykieta %></option>
+      <% }); %>
+    </select>
+    <%# ⚠️ Pola „powód (przy zwrocie)" NIE MA W TYM WIDOKU — zwrot rejestruje się na osobnym %>
+    <%# ekranie (/zamowienia/:id/zwrot), więc w tym miejscu pole byłoby zbędne. Mechanizm ZOSTAJE %>
+    <%# nietkniety: faktyDlaStatusu(z, docelowy, { powod = null }) ma domyslne `null`, a zapis %>
+    <%# `zwrot_powod: tekst(powod) ?? z?.zwrot_powod ?? null` zachowuje powod juz zapisany, %>
+    <%# gdy formularz go nie niesie (domena/status-reczny.js). %>
+    <button class="btn btn--maly oms-pole--male">Zmień</button>
+  </form>
+  <%# ⚠️ BRAK odnośnika „Zarejestruj zwrot" TUTAJ jest ŚWIADOMYM WYBOREM MIEJSCA, nie brakiem %>
+  <%# wejścia. Belka niesie tylko numer i status (zasada z komentarza na końcu tego pliku) — %>
+  <%# akcja zaczynająca zwrot stoi w sekcji Płatności niżej, a zarejestrowane zwroty mają tam %>
+  <%# odnośnik „szczegóły zwrotu" do tego samego ekranu. Wymóg: karta bez zwrotu nie ma %>
+  <%# pokazywać PODSUMOWANIA zwrotów (znacznik, wiersz płatności, wiersz korekty, nagłówek %>
+  <%# sekcji) — nie „ani jednego słowa zwrot", więc sam odnośnik akcji jest dozwolony i jest %>
+  <%# osobno potwierdzony testem (tests/moduly/zwroty/web-zwroty.test.js). %>
+  <%# Rozjazd ze sklepem: status zapisany w panelu, ale sklep go nie przyjal. Przycisk %>
+  <%# ponawia SAMO odeslanie — niczego w panelu nie zmienia (POST /sync-sklep). %>
+  <% if (z.sync_woo_blad) { %>
+    <form class="sync-blad" method="post" action="/zamowienia/<%= z.id %>/sync-sklep">
+      <input type="hidden" name="powrot" value="<%= powrot %>">
+      <%# Brzmienie po KANALE, nie na sztywno: „Sklep nie przyjął statusu" przy zamówieniu %>
+      <%# z Allegro wysyła operatora szukać usterki w WooCommerce, gdzie tego zamówienia nie ma. %>
+      <span class="sync-blad-tekst" title="<%= z.sync_woo_blad %>"><%= kanalAllegro ? 'Allegro nie przyjęło statusu' : 'Sklep nie przyjął statusu' %></span>
+      <button class="btn btn--maly">Wyślij ponownie</button>
+    </form>
+  <% } %>
+  <%# Sklep „Odczyt” — OMS nie zmienia tam statusu ani nie dopisuje notatki; mówimy to wprost. %>
+  <% if (typeof sklepTylkoOdczyt !== 'undefined' && sklepTylkoOdczyt) { %><p class="pasek-uwaga" id="sklep-tylko-odczyt"><%= sklepTylkoOdczyt %></p><% } %>
+  <%# ⚠️ ROZLICZENIE ZBIORCZE STOI W BELCE — jedyny wyjatek od zasady „belka niesie tylko
+      numer i status" (nizej). Powod jest inny niz przy faktach, ktore z belki zeszly:
+      TAMTE karta powtarzala w sekcjach nizej, a tego NIE MA NIGDZIE INDZIEJ. Operator,
+      ktory go nie zobaczy, siega po „Wystaw fakturę" na zamowieniu rozliczanym miesiecznie —
+      i dopiero odmowa mu powie, ze cos jest inaczej. Pole pokazuje sie WYLACZNIE dla
+      zamowien w okresie, wiec przy tysiacach pozostalych belka wyglada dokladnie tak,
+      jak wygladala. %>
+  <% if (wOkresie) { %>
+    <div class="belka-pole">
+      <span class="belka-etykieta">Rozliczenie</span>
+      <span class="belka-wartosc">
+        zbiorczo — <% if (modulWlaczony('okresy')) { %><a href="/okresy/<%= okresZamowienia.id %>"><% } %>faktura za <%= nazwaOkresu %><% if (modulWlaczony('okresy')) { %></a><% } %>
+      </span>
+    </div>
+  <% } %>
+  <%# ——— WYDRUKI ——————————————————————————————————
+      Specyfikacja do paczki stoi tu, a nie w sekcji Faktura: kartka trafia do KAŻDEJ paczki,
+      więc szukanie jej przy fakturze byłoby chybione. Obok — lista produktów bez danych i
+      cen, do kompletowania. Dokumenty otwierają się w nowej karcie, generowane na świeżo.
+      `<details>` zamiast menu w skrypcie: menu otwiera się natywnie, bez JavaScriptu. %>
+  <details class="wydruki">
+    <summary class="btn btn--maly oms-pole--male">Wydruki</summary>
+    <div class="wydruki-menu">
+      <a href="/zamowienia/<%= z.id %>/specyfikacja.pdf" target="_blank" rel="noopener noreferrer">Specyfikacja do paczki</a>
+      <%# Lista jest PDF-em, obok zestawienie zamówienia. %>
+      <a href="/zamowienia/<%= z.id %>/lista-produktow.pdf" target="_blank" rel="noopener noreferrer">Lista produktów</a>
+      <a href="/zamowienia/<%= z.id %>/zestawienie.pdf" target="_blank" rel="noopener noreferrer">Zestawienie zamówienia</a>
+    </div>
+  </details>
+  <%# ⚠️ BELKA NIESIE JUŻ TYLKO NUMER I STATUS.
+      Wczesniej powtarzala szesc faktow, ktore sekcje nizej i tak pokazuja: klienta,
+      kwote do zaplaty, platnosc, metode wysylki, date zlozenia i kanal. Kwota stoi
+      nizej TRZY razy — jako „Razem" pod pozycjami, jako saldo w „Platnosciach"
+      i jako sprawa w pasku powyzej, gdy czegos brakuje — wiec jej powtorzenie tutaj
+      niczego nie dodawalo, a rozpychalo belke na dwa wiersze. Reszta zeszla do
+      „Szczegolow zamowienia", gdzie od poczatku byla. %>
+</div>

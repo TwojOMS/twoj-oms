@@ -1,0 +1,134 @@
+<%# Furtka `wlasnyUklad`: ekrany odmowy (brak-dostepu.ejs, odmowa-rdzenia.ejs) są samodzielnymi
+    dokumentami, bo część z nich powstaje w onRequest, zanim istnieją locals wspólnej ramy. %>
+<% if (locals.wlasnyUklad) { %><%- body %><% } else { %>
+<!doctype html>
+<%# `data-motyw` siedzi na <html>, a nie na <body>: podmiana zmiennych musi objąć także
+    tło strony i `color-scheme`, które przeglądarka czyta z korzenia dokumentu. %>
+<html lang="pl" data-motyw="<%= motyw %>">
+<head>
+  <link rel="icon" type="image/png" href="<%= zasob('favicon-32.png') %>">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="<%= zasob('oms-uklad.css') %>">
+  <%# ⚠️ htmx — JEDYNA biblioteka po stronie przeglądarki w tym panelu i jest tu po JEDNĄ
+      rzecz: żywe szukanie towaru z magazynu na nowym zamówieniu i przy edycji pozycji karty. Nie pisze się w niej JavaScriptu —
+      atrybuty `hx-*` mówią, co pobrać i który kawałek strony podmienić, a serwer dalej
+      renderuje HTML z tych samych widoków EJS. Reguła „widok nic nie liczy" zostaje
+      nietknięta: przeglądarka nie dostaje ani jednej liczby do policzenia.
+
+      ⚠️⚠️ WYŁĄCZNIE NA ŻĄDANIE WIDOKU (`htmx: true` z trasy), nigdy globalnie. Ekran zwrotu
+      ma NIE MIEĆ skryptu liczącego i pilnuje tego test (tests/moduly/zwroty/web-zwroty.test.js) —
+      jego dwukrokowość bierze się stąd, że nic nie liczy się na żywo; skrypt zrobiłby z drugiego kroku ozdobę.
+      Wartość domyślna (`false`) stoi w defaultContext w core/web/pipeline.js, więc ekran dopisany
+      w przyszłości NIE dostaje biblioteki przez przypadek.
+
+      ⚠️ Z WŁASNEGO HOSTA (`/public/htmx.min.js`), nigdy z CDN-u. Panel może pracować w sieci
+      bez dostępu do internetu, a w repo jest jedna kopia pliku (public/htmx.min.js),
+      więc nie ma dwóch do rozjechania. %>
+  <% if (htmx) { %><script src="<%= zasob('htmx.min.js') %>"></script><% } %>
+  <link rel="stylesheet" href="<%= zasob('oms-design.css') %>"><% if (typeof nawigacja !== 'undefined' && nawigacja?.kontekst?.dzial === 'ustawienia') { %>
+  <link rel="stylesheet" href="<%= zasob('oms-ustawienia.css') %>"><% } %><% if (locals.ekranLogowania) { %>
+  <link rel="stylesheet" href="<%= zasob('oms-logowanie.css') %>"><% } %>
+  <script src="<%= zasob('oms-podmenu.js') %>"></script>
+</head>
+<body>
+  <%# Ekran bez własnego `panelStatusow` bierze liczby z pipeline'u (`licznikiStatusow`); `locals.`, bo
+      układ renderują też testy menu bez kontekstu pipeline.js. %>
+  <% const licznikiWspolne = locals.licznikiStatusow ?? null;
+    const statusyWzorcowe = (nawigacja?.kontekst?.statusy ?? []).map(s => licznikiWspolne && licznikiWspolne[s.klucz] !== undefined ? { ...s, liczba: licznikiWspolne[s.klucz] } : s);
+    const statusyRuntime = (typeof panelStatusow !== 'undefined' && panelStatusow) ? panelStatusow : null;
+    const statusyMenu = statusyRuntime
+      ? [...statusyWzorcowe.map(w => statusyRuntime.find(p => p.klucz === w.klucz) ?? w), ...statusyRuntime.filter(p => !statusyWzorcowe.some(w => w.klucz === p.klucz))]
+      : statusyWzorcowe;
+  %>
+  <% if (!bezPaska) { %>
+  <% const menuUstawien = nawigacja?.kontekst?.dzial === 'ustawienia';
+    const zwiniete = !menuUstawien && (locals.menuZwiniete ?? false); %>
+  <div class="oms-shell<%= menuUstawien ? ' oms-shell--ustawienia' : zwiniete ? ' oms-shell--zwiniete' : '' %>">
+    <aside class="oms-sidebar">
+      <a class="oms-brand" href="<%= nawigacja.boczne?.[0]?.pozycje?.[0]?.href ?? '/' %>" aria-label="Twój OMS — strona główna"><img class="pas-logo" src="<%= zasob('favicon-192.png') %>" alt="<%= typeof marka !== 'undefined' ? marka.logoAlt : '' %>"><%_ if (!zwiniete) { _%><span>Twój OMS</span><%_ } else { _%><span class="oms-brand-mobile">Twój OMS</span><%_ } _%></a>
+      <div class="oms-menu-desktop"><%- include('_menu-panelu.ejs', {nawigacja,statusyMenu,mobilna:false,zwiniete,ikony:menuUstawien}) %></div>
+      <details class="oms-menu-mobile" data-menu="glowne">
+        <summary data-menu-trigger="glowne">Menu <span aria-hidden="true">⌄</span></summary>
+        <div data-menu-panel="glowne"><%- include('_menu-panelu.ejs', {nawigacja,statusyMenu,mobilna:true}) %></div>
+      </details>
+      <%_ if (menuUstawien) { _%>
+      <details class="oms-menu-local">
+        <summary class="oms-menu-toggle" aria-label="Rozwiń lub zwiń menu" title="Rozwiń lub zwiń menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M10 12h10M14 8l-4 4 4 4"/></svg><span class="oms-menu-expand">Rozwiń menu</span><span class="oms-menu-collapse">Zwiń menu</span></summary>
+      </details>
+      <%_ } else { _%>
+      <form method="post" action="/menu-boczne" class="oms-menu-toggle-form">
+        <input type="hidden" name="powrot" value="<%= menuKonta?.powrot ?? (typeof sciezkaPowrotu !== 'undefined' ? sciezkaPowrotu : '/') %>">
+        <button type="submit" class="oms-menu-toggle" title="<%= zwiniete ? 'Rozwiń menu' : 'Zwiń menu' %>" aria-label="<%= zwiniete ? 'Rozwiń menu' : 'Zwiń menu' %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M10 12h10M14 8l-4 4 4 4"/></svg><span><%= zwiniete ? 'Rozwiń menu' : 'Zwiń menu' %></span></button>
+      </form>
+      <%_ } _%>
+    </aside>
+    <%_ if (menuUstawien) { _%>
+    <aside class="oms-settings-column oms-settings-navigation" aria-label="Ustawienia">
+      <div class="oms-settings-heading">Ustawienia</div>
+      <%- include('_menu-ustawien.ejs', {pozycje: nawigacja.kontekst.grupy.flatMap(g => g.pozycje)}) %>
+    </aside>
+    <%_ } _%>
+    <div class="tresc">
+    <div class="oms-main" id="tresc-glowna">
+      <%# Demo publiczne — pasek z licznikiem do resetu danych na każdej zakładce (oms-demo.js). %>
+      <%# Bez JavaScriptu mówi godzinę restartu; `demo` jest null poza demo publicznym (core/demo.ts). %>
+      <%# `locals.demo`, nie `demo`: układ renderują też testy menu bez kontekstu pipeline.js — goły %>
+      <%# identyfikator dawałby tam ReferenceError. %>
+      <% const demo = locals.demo ?? null; %>
+      <% if (demo) { %>
+      <div class="pasek-demo"<% if (demo.resetPlanowy) { %> data-demo-reset="<%= demo.resetPlanowy %>" data-demo-teraz="<%= Date.now() %>" data-demo-login="<%= demo.login %>" data-demo-haslo="<%= demo.haslo %>"<% } %>>
+        <span class="pasek-demo-tekst">Wersja DEMO — <% if (demo.resetPlanowy) { %>restart danych o <%= demo.resetGodzina %><% } else { %>dane wracają do stanu początkowego <%= demo.reset %><% } %></span>
+        <span class="pasek-demo-dopisek">Dane z generatora, połączenia ze sklepami, Allegro i kurierami są wyłączone. Zmiany gości znikają przy każdym restarcie.</span>
+      </div>
+      <% } %>
+      <header class="oms-topbar">
+        <div class="oms-breadcrumb"><% if (!menuUstawien) { %><span>Panel</span><span aria-hidden="true">/</span><% } %><strong><% if (typeof okruszki !== 'undefined' && Array.isArray(okruszki) && okruszki.length) { okruszki.forEach((o, i) => { if (i) { %> / <% } if (o.href) { %><a class="oms-breadcrumb-link" href="<%= o.href %>"><%= o.tekst %></a><% } else { %><%= o.tekst %><% } }); } else { %><%= title %><% } %></strong></div>
+        <div class="oms-top-actions">
+          <% if (locals.dzwonek) { %><%- include('_dzwonek.ejs', {dzwonek: locals.dzwonek, powrot: sciezkaPowrotu}) %><% } %><%# Analizy są pozycją „Analityka” w grupie „Wyniki” menu bocznego, nie w górnym pasku. %>
+          <% if (nawigacja.ustawienia) { %><a class="oms-theme-button oms-settings-button" href="<%= nawigacja.ustawienia.href %>"<%- nawigacja.ustawienia.aktywna ? ' aria-current="page"' : '' %> aria-label="Ustawienia" title="Ustawienia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></a><% } %>
+          <form method="post" action="/motyw" class="oms-theme-form">
+            <input type="hidden" name="powrot" value="<%= menuKonta?.powrot ?? (typeof sciezkaPowrotu !== 'undefined' ? sciezkaPowrotu : '/') %>">
+            <button type="submit" class="oms-theme-button" aria-label="<%= motyw === 'ciemny' ? 'Włącz jasny motyw' : 'Włącz ciemny motyw' %>" title="<%= motyw === 'ciemny' ? 'Włącz jasny motyw' : 'Włącz ciemny motyw' %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><% if (motyw === 'ciemny') { %><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/><% } else { %><path d="M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10Z"/><% } %></svg></button>
+          </form>
+          <%- include('_menu-uzytkownika.ejs', {menuKonta}) %>
+        </div>
+      </header>
+      <% if (menuUstawien) { %>
+      <div class="oms-settings-navigation oms-settings-navigation--mobile">
+        <% const ekranUstawien = (nawigacja.kontekst.grupy ?? []).flatMap(g => g.pozycje).find(p => p.aktywna); %>
+        <details class="oms-settings-mobile">
+          <summary><span>Ustawienia<% if (ekranUstawien) { %>: <strong><%= ekranUstawien.etykieta %></strong><% } %></span></summary>
+          <%- include('_nawigacja-kontekstowa.ejs', {nawigacja,statusyMenu:[],mobilna:true}) %>
+        </details>
+      </div>
+      <% } %>
+      <main class="kolumna-glowna szer-<%= locals.szerokosc ?? 'karta' %>">
+        <%_ if (menuUstawien) { _%>
+        <div class="oms-settings-layout">
+          <div class="oms-settings-content">
+            <%- include('_zakladki-ustawien.ejs', {nawigacja}) %>
+        <% } %>
+        <%# Gość demo publicznego OGLĄDA Ustawienia — treść martwa (inert), nad nią jedno zdanie. Zapis i tak %>
+        <%# zatrzymuje hak core/bezpieczenstwo/podglad-demo.js (403); `inert` oszczędza gościowi klikania w coś, co nie zadziała. %>
+        <% if (locals.podgladDemo) { %>
+          <p class="pas-demo">W wersji demonstracyjnej ustawienia można tylko obejrzeć — zmiany są wyłączone.</p>
+          <div class="podglad-demo" inert><%- body %></div>
+        <% } else { %>
+        <%- body %>
+        <% } %>
+        <% if (menuUstawien) { %>
+          </div>
+        </div>
+        <% } %>
+      </main>
+    </div>
+    </div>
+  </div>
+  <script type="module" src="<%= zasob('oms-nawigacja.js') %>"></script>
+  <% if (locals.demo?.resetPlanowy) { %><script type="module" src="<%= zasob('oms-demo.js') %>"></script><% } %>
+  <% } else { %><div class="tresc<%= locals.ekranLogowania ? ' tresc--logowanie' : '' %>"><%- body %></div><% } %>
+</body>
+</html>
+<% } %>

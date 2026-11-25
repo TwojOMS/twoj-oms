@@ -1,0 +1,21 @@
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: "Powiadomienia"}) %>
+
+<% if (zapisano) { %><div class="pas-potwierdzenie"><p><%= zapisano %></p></div><% } %>
+<% if (blad) { %><div class="pas-uprzedzenie"><p><%= blad %></p></div><% } %>
+<% if (niewidoczne.length) { %><p class="pas-uprzedzenie">Nikt w firmie nie widzi: <%= niewidoczne.map(r => r.nazwa).join(', ') %>.</p><% } %>
+
+<section class="ust-sekcja">
+  <h2>Co pokazuje dzwonek</h2>
+  <p>Wybierz rodzaje powiadomień widoczne w dzwonku i na stronie Powiadomienia. Ten wybór dotyczy tylko Twojego konta. Awarii kanałów sprzedaży nie da się wyłączyć.</p>
+  <% if (!moznaZapisac) { %><p>Konto serwisowe widzi wszystkie ostrzeżenia. Zaloguj się własnym kontem, aby zmienić ich widoczność.</p><% } %>
+  <form method="post" action="/konto/powiadomienia">
+    <% rodzaje.forEach(function (r) { %>
+      <% if (!r.zawsze) { %>
+        <p>
+          <label><input type="checkbox" name="widoczne" value="<%= r.typ %>" <%= ukryte.includes(r.typ) ? '' : 'checked' %> <%= moznaZapisac ? '' : 'disabled' %>> <strong><%= r.nazwa %></strong><br><span class="wyjasnienie"><%= r.opis %></span></label>
+        </p>
+      <% } %>
+    <% }); %>
+    <% if (moznaZapisac) { %><div class="ust-akcje"><button class="btn btn--glowny" type="submit">Zapisz</button></div><% } %>
+  </form>
+</section>

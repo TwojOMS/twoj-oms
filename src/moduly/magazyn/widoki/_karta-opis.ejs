@@ -1,0 +1,9 @@
+<section class="panel" id="opis-karty" aria-labelledby="opis-tytul">
+  <div class="panel-glowa"><h2 id="opis-tytul">Opis</h2></div>
+  <div class="panel-cialo">
+    <% if (opisKarty.blad) { %><p class="pasek-uwaga" role="alert"><%= opisKarty.blad %></p><% } %>
+    <form method="post" action="/magazyn/<%= karta.id %>/opis#opis-karty" aria-labelledby="opis-tytul">
+      <%- include('_karta-opis-edytor.ejs', { nowa: false }) %>
+    </form>
+  </div>
+</section>

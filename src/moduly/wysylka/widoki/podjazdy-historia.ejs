@@ -1,0 +1,30 @@
+<%# Ten sam układ co Przesyłki (tabele-prz065.css) — nagłówek, powierzchnia, przewijak. %>
+<link rel="stylesheet" href="<%= zasob('tabele-prz065.css') %>">
+<section class="prz065-tabele">
+
+  <%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: 'Historia podjazdów Allegro', podtytul: 'Zlecone odbiory kurierskie'}) %>
+
+  <div class="panel prz065-powierzchnia">
+    <div class="panel-cialo">
+      <% if (!wiersze.length) { %>
+        <p>Nie ma jeszcze zleconych podjazdów.</p>
+      <% } else { %>
+        <div class="przewijak-tabeli prz065-przewijak"><table class="tab-pozycje prz065-tabela">
+          <thead><tr><th>Utworzono</th><th>Konto i usługa</th><th>Paczki</th><th>Termin</th><th>Stan</th><th>Identyfikatory</th></tr></thead>
+          <tbody>
+            <% wiersze.forEach(function(p) { const termin = JSON.parse(p.termin_json); %>
+              <tr>
+                <td><%= fmtDataCzasKrotko(p.utworzony_at) %></td>
+                <td><%= p.kanal %><br><%= p.nazwa_uslugi || p.przewoznik %></td>
+                <td><%= p.numery_listow || '—' %></td>
+                <td><%= opisTerminu(termin) %></td>
+                <td><%= p.stan %></td>
+                <td><a href="/przesylki/podjazdy/<%= p.id %>"><%= p.command_id %></a><% if (p.pickup_id) { %><br><%= p.pickup_id %><% } %><% if (p.carrier_pickup_id) { %><br><%= p.carrier_pickup_id %><% } %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table></div>
+      <% } %>
+    </div>
+  </div>
+</section>

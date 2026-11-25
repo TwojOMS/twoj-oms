@@ -1,0 +1,486 @@
+/* Wspólna rama ekranów OMS. Palety obu motywów w oms-uklad.css. */
+/* Ukryte etykiety tabeli pozycjonują się wewnątrz przewijaka. */
+.przewijak-tabeli { position: relative; }
+@media (max-width: 650px) {
+  .magazyn-pole { min-width: 0; }
+  .magazyn-pole input, .oms-shell .aut-podlista select { min-width: 0; max-width: 100%; }
+}
+:root {
+  --pole-h: 36px;
+  --pole-h-maly: 28px;
+  --r-el: 6px;
+  --r-karta: 8px;
+  --karta-p: 16px 20px;
+  --tabela-font: 11.5px;
+  --tabela-p: 8px 12px;
+  --sekcja-font: 20px;
+}
+/* Geometria sekcji i pól, wspólna dla obu palet. */
+.oms-shell main :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]), select, .oms-pole) {
+  box-sizing: border-box;
+  height: var(--pole-h);
+  min-height: var(--pole-h);
+  border: 1px solid var(--ramka-pola);
+  border-radius: var(--r-el);
+  padding: 6px 8px;
+  font-family: inherit;
+  background: var(--powierzchnia);
+  color: var(--tekst);
+}
+.oms-shell main .oms-pole--male {
+  height: var(--pole-h-maly);
+  min-height: var(--pole-h-maly);
+}
+/* Selektor pól z :is() ma wysoką specyficzność; mały status zachowuje token 28 px. */
+#status select.oms-pole--male {
+  height: var(--pole-h-maly);
+  min-height: var(--pole-h-maly);
+  padding-block: 3px;
+}
+/* Miniatura i wcięcia mieszczą się także w tabeli o stałych kolumnach. */
+.tab-pozycje[data-tabela-odczytu] .kol-mini {
+  width: 64px;
+  min-width: 64px;
+}
+.tab-pozycje[data-tabela-odczytu] .mini {
+  width: 38px;
+  max-width: none;
+  object-fit: contain;
+}
+@media (max-width: 40rem) {
+  .tab-pozycje.tab-stala[data-tabela-odczytu] { min-width: 48rem; }
+}
+.oms-pola { display: grid; gap: 16px; }
+.oms-pola > label { display: grid; gap: 6px; min-width: 0; }
+.oms-pola > label > :is(input, select) { width: 100%; min-width: 0; }
+.oms-shell main :is(.panel, .ust-sekcja) {
+  border-radius: var(--r-karta);
+}
+.oms-shell main :is(.ostrzezenia, .klient-staly, .magazyn-szukaj, .reklamy-panel) {
+  border-radius: var(--r-karta);
+}
+.oms-shell main :is(.klient-staly, .magazyn-szukaj, .reklamy-panel) {
+  padding: var(--karta-p);
+}
+.oms-shell main :is(.panel-cialo, .ust-sekcja) {
+  padding: var(--karta-p);
+}
+/* Głowa panelu zostaje niską etykietą (h2 wersalikami z layoutu) — wcięcie poziome jak w ciele karty. */
+.oms-shell main .panel-glowa { padding-inline: 20px; }
+.oms-shell main .panel:not(:has(> .panel-cialo, > .panel-glowa)) { padding: var(--karta-p); }
+.oms-shell main table th {
+  font-size: var(--tabela-font);
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: var(--tabela-p);
+}
+.oms-shell main table td { padding: var(--tabela-p); }
+.oms-shell main h2:not(.panel-glowa h2) {
+  font-size: var(--sekcja-font);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1.3;
+}
+/* Parametry pól jak w .pola nowego zamówienia.
+   Selektory obejmują tylko nadanie, także pola poza dotychczasowymi .pola. */
+.nadanie-formularz .oms-pole { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.25rem; font: inherit; font-size: .9rem; padding: .35rem .5rem; border: 1px solid var(--ramka-pola); border-radius: .3rem; background: var(--powierzchnia); color: var(--tekst); }
+.nadanie-formularz .paczkomat-cialo .oms-pole,
+.nadanie-formularz .pole-kwoty .oms-pole { font-size: 1.15rem; font-weight: 700; }
+.nadanie-formularz .pole-kwoty .oms-pole { width: 8rem; }
+.nadanie-formularz label:has(> .oms-pole) { display: flex; flex-direction: column; gap: .25rem; min-width: 0; font-size: .8rem; color: var(--tekst-przygaszony); }
+.nadanie-formularz .rzad > label:has(> .oms-pole) { flex: 1 1 0; }
+.nadanie-formularz .rzad:not(.nadanie-wymiary) > label:has(> input[name="waga"]) { flex: 0 1 auto; }
+.nadanie-formularz .rzad:not(.nadanie-wymiary) input[name="waga"].oms-pole { width: auto; max-width: 100%; }
+.nadanie-formularz .nadanie-wymiary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.nadanie-formularz .nadanie-hurtem .oms-pole { width: auto; }
+.nadanie-formularz .nadanie-hurtem select[name^="szablon_"].oms-pole { width: auto; max-width: none; }
+@media(max-width:40rem) {
+  .nadanie-formularz .nadanie-wymiary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nadanie-formularz .oms-pole { min-height: 44px; }
+}
+/* Jedyna typografia h1 ekranów OMS, wspólna dla obu motywów. */
+.naglowek-ekranu{width:100%;min-width:0;margin:0 0 22px}
+.naglowek-ekranu__wiersz{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px}
+.naglowek-ekranu__tytul{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;min-width:0}
+.naglowek-ekranu h1{font-size:28px;font-weight:600;letter-spacing:-.8px;line-height:1.2;margin:0;overflow-wrap:anywhere}
+.naglowek-ekranu__podtytul{font-size:.85rem;color:var(--tekst-przygaszony);font-weight:400}
+/* Tylko karta zamówienia ma tytuł w pasku — jak dawna `.belka`. */
+.naglowek-ekranu--pasek{box-sizing:border-box;background:var(--powierzchnia);border:1px solid var(--ramka);border-radius:.4rem;padding:.85rem 1rem}
+.naglowek-ekranu__podtytul .krok{font:inherit}
+.naglowek-ekranu__akcje{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-left:auto}
+.naglowek-ekranu__akcje form{margin:0}
+.naglowek-ekranu__fakty{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
+.naglowek-ekranu .oms-zakladki-analiz,.naglowek-ekranu .ust-zakladki{margin:16px 0 0}
+.naglowek-formularza{font-size:20px;line-height:1.3;margin:0 0 16px;font-weight:600}
+body{font-family:'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums}
+.oms-shell,.oms-shell *{box-sizing:border-box}
+.oms-shell{display:grid;grid-template-columns:13.5rem minmax(0,1fr);min-height:100vh;background:var(--tlo)}
+.oms-shell{transition:grid-template-columns .18s ease}
+.oms-menu-toggle-form,.oms-menu-local{margin:0;margin-top:auto}
+.oms-menu-toggle{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:6px;background:none;color:var(--tekst-przygaszony);font:inherit;font-weight:500;cursor:pointer;text-align:left;list-style:none}
+.oms-menu-toggle::-webkit-details-marker{display:none}
+.oms-menu-toggle:hover{background:var(--powierzchnia-2);color:var(--tekst)}
+.oms-menu-toggle svg{width:17px;height:17px;flex-shrink:0;transition:transform .18s ease}
+.oms-menu-local .oms-menu-collapse,.oms-menu-local[open] .oms-menu-expand{display:none}
+.oms-menu-local[open] .oms-menu-collapse{display:inline}
+.oms-settings-column{display:none}
+@media(min-width:900px){
+  .oms-shell--zwiniete{grid-template-columns:64px minmax(0,1fr)}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar{padding:24px 10px 16px;align-items:center;overflow-x:hidden}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open]))) .oms-brand{padding:0;justify-content:center}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar :is(.oms-brand span,.oms-menu h2,.oms-menu a>span,.oms-statusy,.oms-menu-toggle>span){display:none}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar .oms-menu{gap:0}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar .oms-menu-grupa+.oms-menu-grupa{margin-top:12px;padding-top:12px;border-top:1px solid var(--ramka)}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar :is(.oms-menu a,.oms-menu-toggle){justify-content:center;width:44px;height:40px;padding:0}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar :is(.oms-menu a svg,.oms-menu-toggle svg){width:19px;height:19px}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open]))) .oms-menu-toggle svg{transform:scaleX(-1)}
+}
+@media(max-width:899.98px){.oms-menu-toggle-form,.oms-menu-local{display:none}}
+.oms-sidebar{display:flex;flex-direction:column;gap:22px;padding:24px 12px 16px;background:var(--oms-bok);border-right:1px solid var(--ramka);position:sticky;top:0;height:100vh;overflow:auto}
+/* Po rozwinięciu podmenu pasek przewijania zwężał kolumnę i łamał „Obsługa zamówień”. Miejsce
+   na cienki pasek jest zarezerwowane stale, a nagłówki grup nie łamią się nigdy. */
+.oms-sidebar{overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin}
+.oms-brand,.oms-brand:visited{display:flex;align-items:center;gap:9px;padding:0 8px;font-size:18px;font-weight:650;letter-spacing:-.6px;white-space:nowrap;color:var(--tekst);text-decoration:none}
+.oms-monogram{display:grid;place-items:center;background:var(--marka);color:var(--na-marce);width:27px;height:29px;border-radius:5px;font-size:15px;font-weight:600;flex-shrink:0}
+.oms-menu-desktop{display:flex;flex:1}
+.oms-menu{display:flex;flex-direction:column;gap:22px;width:100%;font-size:1rem}
+/* Ustawienia na dole menu bocznego (kolumna menu jest flexem na całą wysokość). */
+.oms-menu-desktop .oms-menu-ustawienia{margin-top:auto;padding-top:12px;border-top:1px solid var(--ramka)}
+.oms-menu h2{font-size:0.83rem;font-weight:600;letter-spacing:1.3px;text-transform:uppercase;color:var(--tekst-przygaszony);margin:0 10px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oms-menu ul{display:flex;flex-direction:column;gap:4px;list-style:none;padding:0;margin:0}
+.oms-menu a,.oms-menu a:visited{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:6px;color:var(--tekst-przygaszony);text-decoration:none;font-weight:500;line-height:1.45}
+.oms-menu li>[aria-disabled="true"]{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:6px;color:var(--tekst-przygaszony);font-weight:500;line-height:1.45;cursor:default}
+.oms-menu a[aria-current],.oms-menu a[aria-current]:visited{background:var(--oms-aktywne-tlo);color:var(--link);font-weight:600}
+.oms-menu a:hover{background:var(--powierzchnia-2);color:var(--tekst)}
+.oms-menu a svg{width:17px;height:17px;flex-shrink:0}
+.oms-menu li:has(>.oms-podmenu-przycisk){position:relative}
+.oms-menu li:has(>.oms-podmenu-przycisk)>a{padding-right:40px}
+.oms-podmenu-przycisk{position:absolute;top:2px;right:2px;display:flex;align-items:center;justify-content:center;min-inline-size:32px;min-block-size:36px;padding:8px;border:0;border-radius:6px;background:transparent;color:var(--tekst-przygaszony);cursor:pointer}
+.oms-podmenu-przycisk::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+.oms-podmenu-przycisk[aria-expanded="true"]::after{transform:rotate(45deg)}
+.oms-podmenu-przycisk:hover{background:var(--powierzchnia-2);color:var(--tekst)}
+.oms-podmenu-przycisk:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.oms-menu .oms-podmenu-lista{margin:4px 0 6px 10px;padding-left:4px;border-left:1px solid var(--ramka)}
+/* Linki podmenu ok. 10% mniejsze (.92rem → .83rem). */
+.oms-menu .oms-podmenu-lista a{font-size:.83rem}
+.oms-menu [hidden]{display:none!important}
+html[data-podmenu-zamowienia="false"] .oms-menu ul[data-podmenu-lista="zamowienia"],
+html[data-podmenu-magazyn="false"] .oms-menu ul[data-podmenu-lista="magazyn"],
+html[data-podmenu-faktury="false"] .oms-menu ul[data-podmenu-lista="faktury"],
+html[data-podmenu-faktury="domyslny"] .oms-menu ul[data-podmenu-lista="faktury"][data-podmenu-domyslnie="false"],
+html[data-podmenu-magazyn="domyslny"] .oms-menu ul[data-podmenu-lista="magazyn"][data-podmenu-domyslnie="false"],
+html[data-podmenu-analityka="false"] .oms-menu ul[data-podmenu-lista="analityka"],
+html[data-podmenu-analityka="domyslny"] .oms-menu ul[data-podmenu-lista="analityka"][data-podmenu-domyslnie="false"]{display:none}
+@media(min-width:900px){
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar :is(.oms-podmenu-przycisk,.oms-podmenu-lista){display:none}
+}
+@media(max-width:899.98px){
+  .oms-menu-mobile .oms-menu li:has(>.oms-podmenu-przycisk){grid-column:1 / -1}
+  .oms-menu-mobile .oms-menu .oms-podmenu-lista{display:flex;flex-direction:column}
+  .oms-podmenu-przycisk{min-block-size:40px;min-inline-size:36px}
+}
+.oms-menu-mobile{display:none}
+.oms-main{min-width:0}
+.oms-topbar{height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 25px;background:var(--powierzchnia);border-bottom:1px solid var(--ramka)}
+.oms-breadcrumb{display:flex;align-items:center;gap:10px;font-size:1rem;color:var(--tekst-przygaszony);min-width:0}
+.oms-breadcrumb strong{font-weight:500;color:var(--tekst);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.oms-top-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.dzwonek{position:relative}
+.dzwonek > summary{position:relative;list-style:none}
+.dzwonek > summary::-webkit-details-marker{display:none}
+.dzwonek[open] > summary{background:var(--powierzchnia-2)}
+.dzwonek-licznik,.dzwonek-wskaznik{
+  position:absolute;display:grid;place-items:center;border:1px solid var(--powierzchnia);
+  border-radius:1rem;font-size:.7rem;font-weight:700;line-height:1;
+}
+.dzwonek-licznik{
+  inset-block-start:-5px;inset-inline-end:-5px;min-width:17px;min-height:17px;padding-inline:3px;
+  color:var(--na-marce);background:var(--marka);
+}
+.dzwonek-licznik--pilne{color:var(--st-czerwony-tlo);background:var(--st-czerwony-tekst)}
+.dzwonek-licznik--kropka{min-width:10px;min-height:10px;padding:0;inset-block-start:-2px;inset-inline-end:-2px}
+.dzwonek-wskaznik{
+  inset-block-end:-4px;inset-inline-end:-4px;width:14px;height:14px;
+  color:var(--tekst);background:var(--powierzchnia-2);border-color:var(--ramka-pola);
+}
+.dzwonek-panel{
+  position:absolute;z-index:30;inset-block-start:calc(100% + 7px);inset-inline-end:0;
+  width:380px;max-height:min(32rem,75vh);overflow:auto;
+  color:var(--tekst);background:var(--powierzchnia);
+  border:1px solid var(--ramka);border-radius:6px;box-shadow:0 6px 18px var(--oms-cien);
+}
+.dzwonek-naglowek{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 12px;border-bottom:1px solid var(--ramka);
+}
+.dzwonek-naglowek h2{margin:0;font-size:1rem}
+.dzwonek-naglowek .btn{font-size:.78rem;padding:6px;text-align:end}
+.dzwonek-lista{margin:0;padding:0;list-style:none}
+.dzwonek-lista li + li{border-top:1px solid var(--ramka)}
+.dzwonek-panel .dzwonek-wiersz{
+  position:relative;display:block;width:100%;border:0;border-radius:0;
+  padding:10px 12px 10px 27px;text-align:start;overflow-wrap:anywhere;
+}
+.dzwonek-wiersz:focus-visible{outline-offset:-2px}
+.dzwonek-wiersz--pilne{box-shadow:inset 3px 0 0 var(--st-czerwony-tekst)}
+.dzwonek-wiersz--nieprzeczytany{font-weight:700}
+.dzwonek-wiersz--nieprzeczytany::before{
+  content:"";position:absolute;inset-block-start:16px;inset-inline-start:12px;
+  width:7px;height:7px;border-radius:50%;background:var(--link);
+}
+.dzwonek-tekst{
+  display:block;line-height:1.3;max-block-size:2.6em;overflow:hidden;
+  white-space:normal;
+}
+@supports (-webkit-line-clamp: 2){
+  .dzwonek-tekst{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+}
+.dzwonek-wiersz time{display:block;margin-top:3px;font-size:.78rem;font-weight:400;color:var(--tekst-przygaszony)}
+.dzwonek-ostrzezenie{margin:0;padding:8px 12px;background:var(--powierzchnia-2);font-size:.8rem}
+.dzwonek-pusty{
+  display:grid;justify-items:center;gap:8px;margin:0;padding:22px 12px;
+  font-size:.9rem;color:var(--tekst-przygaszony);
+}
+.dzwonek-pusty svg{width:24px;height:24px}
+.dzwonek-stopka{padding:12px;text-align:center;border-top:1px solid var(--ramka);font-size:.88rem}
+@media(max-width:760px){
+  .oms-topbar{position:relative}
+  .dzwonek{position:static}
+  .dzwonek-panel{inset-block-start:100%;width:min(380px,100%)}
+}
+@media(max-width:400px){
+  .dzwonek-panel{width:100%;border-inline:0;border-radius:0}
+}
+.oms-theme-form{margin:0}
+.oms-theme-button{display:grid;place-items:center;width:32px;height:32px;padding:6px;border:1px solid var(--ramka);border-radius:6px;background:var(--powierzchnia);color:var(--tekst);cursor:pointer}
+.oms-theme-button svg{width:17px;height:17px}
+.oms-theme-button:hover{background:var(--powierzchnia-2)}
+.oms-topbar .menu-uzytkownika{font-size:1rem;margin:0}
+.oms-topbar .menu-uzytkownika summary{color:var(--tekst);border:0;border-radius:5px;background:var(--powierzchnia);padding:8px}
+.oms-topbar .menu-uzytkownika summary:hover,.oms-topbar .menu-uzytkownika[open] summary{background:var(--powierzchnia-2);color:var(--tekst)}
+.oms-topbar .menu-uzytkownika-panel{z-index:30;top:calc(100% + 7px);color:var(--tekst);background:var(--powierzchnia);border:1px solid var(--ramka);box-shadow:0 6px 18px var(--oms-cien);border-radius:6px}
+.oms-main > .kolumna-glowna{padding:26px 25px 24px;min-width:0;width:100%}
+
+.oms-order-statuses{display:flex;gap:12px;align-items:center;margin-bottom:18px;border-bottom:1px solid var(--ramka);padding-bottom:12px;font-size:1rem;flex-wrap:wrap}
+.oms-order-statuses ul{display:flex;gap:4px;flex-wrap:wrap;margin:0;padding:0;list-style:none}
+.oms-order-statuses li a{display:flex;align-items:center;gap:7px;padding:7px 9px;color:var(--tekst-przygaszony);text-decoration:none;border-radius:5px}
+.oms-order-statuses a[aria-current="page"]{background:var(--oms-aktywne-tlo);color:var(--link);font-weight:600}
+.oms-order-statuses .licznik{font-size:0.92rem}
+.oms-order-statuses .oms-new-order{margin-left:auto;white-space:nowrap;font-weight:600}
+.oms-shell :focus-visible{outline:2px solid var(--link);outline-offset:3px}
+@media(min-width:1600px){.oms-main > .kolumna-glowna{padding-right:32px}}
+@media(max-width:900px){.oms-shell{grid-template-columns:12rem minmax(0,1fr)}.oms-sidebar{padding-inline:8px}.oms-brand{font-size:16px;gap:7px}.oms-main > .kolumna-glowna{padding:22px 16px}.oms-topbar{padding-inline:16px}}
+@media(max-width:650px){
+  .oms-shell{display:block}.oms-sidebar{position:static;height:auto;overflow:visible;padding:14px;gap:12px;border-right:0;border-bottom:1px solid var(--ramka)}
+  .oms-brand{font-size:19px;padding:0}.oms-menu-desktop{display:none}.oms-menu-mobile{display:block;font-size:1.08rem}
+  .oms-menu-mobile>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--ramka);border-radius:5px;padding:9px 12px;cursor:pointer;background:var(--powierzchnia);min-height:40px}
+  .oms-menu-mobile>summary::-webkit-details-marker{display:none}.oms-menu-mobile[open]>summary{margin-bottom:16px}
+  .oms-menu-mobile .oms-menu{gap:18px}.oms-menu-mobile .oms-menu ul{display:grid;grid-template-columns:1fr 1fr;gap:4px}.oms-menu-mobile .oms-menu a{min-height:42px}
+  .oms-topbar{min-height:50px;height:auto;padding:8px 14px}.oms-breadcrumb{font-size:0.92rem}.oms-breadcrumb>span:first-child,.oms-breadcrumb>span:nth-child(2){display:none}
+  .oms-main > .kolumna-glowna{padding:20px 12px}.oms-topbar .menu-uzytkownika-panel{max-width:calc(100vw - 24px)}
+}
+@media(pointer:coarse){.oms-menu a,.oms-theme-button,.oms-topbar summary{min-height:44px}.oms-theme-button{min-width:44px}}
+
+.oms-brand .pas-logo{width:24px;height:24px;object-fit:contain;flex-shrink:0}
+
+.oms-avatar{display:grid;place-items:center;flex-shrink:0;width:29px;height:29px;border-radius:50%;background:var(--powierzchnia-2);border:1px solid var(--ramka);font-size:0.92rem;font-weight:600}
+/* Ustawienia (zębatka), motyw i konto wracają do prawego górnego rogu.
+   Okienko konta otwiera się w dół i trzyma się PRAWEJ krawędzi paska (right:0 z bazy). */
+a.oms-theme-button,a.oms-theme-button:visited{text-decoration:none}
+.oms-settings-button[aria-current="page"]{background:var(--oms-aktywne-tlo);color:var(--link)}
+.oms-topbar .menu-uzytkownika summary{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;white-space:nowrap}
+.oms-topbar .menu-uzytkownika summary::after{content:"";width:6px;height:6px;margin:0 2px 3px 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);flex-shrink:0}
+.menu-uzytkownika-nazwa{min-width:0;max-width:14rem;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.95rem}
+.oms-topbar .menu-uzytkownika-panel{min-width:13rem;padding:12px}
+.oms-topbar .menu-uzytkownika-panel a{overflow-wrap:anywhere}
+@media(max-width:650px){.menu-uzytkownika-nazwa{max-width:5.5rem}.oms-top-actions{gap:6px}.oms-topbar .menu-uzytkownika-panel{right:0}}
+
+/* Statusy zamówień w bocznym menu, pod „Zamówienia”. */
+.oms-menu .oms-statusy{display:flex;flex-direction:column;gap:1px;margin:4px 0 6px 10px;padding-left:4px;border-left:1px solid var(--ramka)}
+.oms-menu .oms-statusy a,.oms-menu .oms-statusy a:visited{justify-content:space-between;align-items:flex-start;gap:6px;padding:5px 8px;font-size:.92rem}
+.oms-menu .oms-statusy a>span:first-child{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.oms-menu .oms-statusy .oms-status-etykieta{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.oms-menu .oms-statusy .kropka{flex-shrink:0;margin-right:0;margin-top:calc((1.45em - .5rem)/2)}
+.oms-menu .oms-statusy .licznik,.oms-menu .oms-wiadomosci-licznik{flex-shrink:0;min-width:1.5rem;padding:0 .4rem;border-radius:.75rem;background:var(--powierzchnia-2);color:var(--tekst);font-size:.8rem;line-height:calc(1.45 * .92rem);text-align:center;font-variant-numeric:tabular-nums}
+.oms-menu a:has(.oms-wiadomosci-licznik){position:relative}
+.oms-menu .oms-wiadomosci-licznik{margin-left:auto}
+@media(min-width:900px){
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar .oms-menu a>.oms-wiadomosci-licznik{display:block;position:absolute;top:0;right:0;min-width:1rem;padding:0 .2rem;font-size:.65rem;line-height:1rem}
+}
+/* „+ Nowe zamówienie” wyróżnione tłem jak przycisk główny (.btn--glowny), nie zwykły odnośnik. */
+.oms-menu .oms-statusy .oms-nowe-zamowienie a,.oms-menu .oms-statusy .oms-nowe-zamowienie a:visited{justify-content:center;margin-top:8px;padding:7px 10px;border-radius:6px;background:var(--marka);color:var(--na-marce);font-weight:600;white-space:nowrap;text-decoration:none}
+.oms-menu .oms-statusy .oms-nowe-zamowienie a:hover{background:var(--marka-ciemniej);color:var(--na-marce)}
+
+/* Menu Ustawień — kolumna z lewej strony treści, w grupach (zastępuje poziomy pasek, który przy 1280 px
+   łamał się na dwa wiersze). Wygląd pozycji jak w głównym menu: to samo tło aktywnej, te same nagłówki grup. */
+.oms-settings-layout{display:block;min-width:0}
+.oms-settings-content{min-width:0}
+
+.oms-settings-navigation{min-width:0;width:100%}
+.oms-settings-navigation--mobile{display:none}
+.oms-settings-navigation .kolumna-boczna{display:block;position:static;width:auto;min-width:0;padding:0;border:0;background:transparent}
+.oms-settings-navigation .panel-statusow{padding:0;margin:0;background:transparent;border:0;border-radius:0;overflow:visible}
+.oms-settings-navigation ul{display:flex;flex-direction:column;gap:2px;list-style:none;padding:0;margin:0}
+.oms-settings-navigation li{margin:0}
+.oms-settings-navigation .panel-statusow li+li{border-top:0}
+.oms-settings-navigation .menu-kontekstowe-naglowek{margin-top:18px;padding:0 10px 6px;font-size:.78rem;font-weight:600;letter-spacing:1.1px;color:var(--tekst-przygaszony)}
+.oms-settings-navigation .menu-kontekstowe-naglowek:first-child{margin-top:0}
+.oms-settings-navigation .panel-statusow a,.oms-settings-navigation .panel-statusow a:not(.btn):visited{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:6px;background:transparent;font-size:.95rem;line-height:1.35;color:var(--tekst)}
+.oms-settings-navigation .panel-statusow a:not(.btn):hover{background:var(--powierzchnia-2);color:var(--tekst)}
+/* layout-oms.ejs maluje aktywną pozycję paneli bocznych tłem marki i bielą (:visited/:hover → --na-marce) — tu jak w głównym menu */
+.oms-settings-navigation .panel-statusow li.aktywna a,.oms-settings-navigation .panel-statusow li.aktywna a:not(.btn):visited,.oms-settings-navigation .panel-statusow li.aktywna a:not(.btn):hover{background:var(--oms-aktywne-tlo);color:var(--link);font-weight:600}
+.oms-settings-navigation .panel-statusow li.wkrotce:not(.aktywna) a,.oms-settings-navigation .panel-statusow li.wkrotce:not(.aktywna) a:not(.btn):visited{color:var(--tekst-przygaszony)}
+.menu-ustawien-wkrotce{flex-shrink:0;padding:0 5px;border:1px solid var(--ramka);border-radius:4px;font-size:.72rem;font-weight:500;line-height:1.5;color:var(--tekst-przygaszony)}
+/* Plakietka BETA — ten sam kształt co „wkrótce”, w kolorze marki (pozycja działa, ale się zmienia). */
+.menu-ustawien-beta{flex-shrink:0;padding:0 5px;border:1px solid var(--link);border-radius:4px;font-size:.72rem;font-weight:600;letter-spacing:.04em;line-height:1.5;color:var(--link)}
+.tytul-z-plakietka{display:flex;align-items:center;gap:.6rem}.tytul-z-plakietka .menu-ustawien-beta{font-size:.75rem}
+.oms-settings-mobile{display:none}
+/* Ustawienia → Automatyzacje — nagłówek grupy kafli („Automaty systemowe”) tym samym krojem co nagłówek grupy
+   menu Ustawień; znacznik „wkrótce” obok tytułu kafla reguł. */
+.aut-grupa{margin:1.6rem 0 .6rem;font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tekst-przygaszony)}
+.ust-sekcja h2 .menu-ustawien-wkrotce{margin-left:.45rem;vertical-align:2px}
+/* Stan automatu KSeF zaraz pod tytułem kafla. */
+.ust-sekcja .aut-stan{margin:-.2rem 0 .8rem;font-size:.92rem}
+.ust-sekcja .ust-wstep strong{font-weight:400}
+.allegro-konfiguracja .ust-sekcja > p:last-child{margin-bottom:0}
+.allegro-konfiguracja .allegro-kolejne{margin-top:1rem}
+/* Reguły automatyzacji — kreator, dziennik.
+   Lista wyboru (zdarzenie, kanały, akcja): wzór ekranu Powiadomienia — <p><label><input> <strong> + .wyjasnienie. */
+.aut-wybor{margin:0}
+.aut-wybor p{margin:0 0 .7rem}
+.aut-wybor label{display:inline-flex;gap:.55rem;align-items:flex-start;cursor:pointer}
+.aut-wybor input,.ust-formularz .aut-wybor input{width:auto;min-height:0;margin:.2rem 0 0;padding:0;flex-shrink:0}
+.aut-wybor .wyjasnienie{display:block;margin:.15rem 0 0}
+.aut-wybor h3{margin:1rem 0 .5rem;font-size:.95rem;padding-bottom:.3rem;border-bottom:1px solid var(--ramka)}
+.aut-wybor h3:first-child{margin-top:.2rem}
+.aut-wybor .aut-wylaczone label{cursor:default;color:var(--tekst-przygaszony)}
+.aut-wybor .aut-wylaczone .menu-ustawien-wkrotce{margin-left:.4rem}
+.aut-wybor .plakietka--kanal{margin:0 .1rem 0 0}
+.aut-sekcja{max-width:60rem}
+.aut-sekcja .ust-formularz{grid-template-columns:minmax(9rem,12rem) minmax(0,1fr)}
+@media(max-width:40rem){.aut-sekcja .ust-formularz{grid-template-columns:minmax(0,1fr)}}
+.aut-sekcja select,.aut-sekcja input[type="text"],.aut-sekcja input[type="number"]{box-sizing:border-box;padding:.4rem .55rem;font:inherit;font-size:.88rem;border:1px solid var(--ramka-pola);border-radius:4px;background:var(--tlo);color:var(--tekst)}
+.aut-sekcja input[type="text"]{width:100%;max-width:24rem}
+.aut-sekcja input[type="number"]{width:6rem}
+.aut-tabela td{vertical-align:top}
+.aut-tabela td.aut-akcje{text-align:right;white-space:nowrap}
+.aut-tabela .wyjasnienie{margin:.15rem 0 0}
+#regula-dziennik td:first-child{white-space:nowrap}
+.aut-liczby{margin:.2rem 0 .9rem 1.1rem;padding:0;font-size:.9rem}
+.aut-liczby li{margin:.15rem 0}
+.aut-filtr{display:flex;gap:.5rem;align-items:center;margin:0 0 .7rem;font-size:.88rem}
+#regula-stan .ust-akcje form{display:inline}
+/* Lista podrzędna pod przyciskiem (status zdarzenia w kroku 1, statusy warunku w kroku 2). */
+.aut-podlista{margin:-.3rem 0 .8rem 1.55rem;padding-left:.8rem;border-left:2px solid var(--ramka)}
+.aut-podlista p{margin:0 0 .35rem}
+.aut-podlista .ust-pomoc{margin:.35rem 0 0}
+/* Długi adres w instrukcji aplikacji Allegro łamie się na telefonie (390 px przewijało w poziomie). */
+.instrukcja-aplikacji code{overflow-wrap:anywhere}
+.aut-etykieta-pola,.aut-wybor .aut-etykieta-pola{display:block;cursor:default;margin:0 0 .25rem;font-size:.85rem;color:var(--tekst)}
+.aut-podlista select{box-sizing:border-box;padding:.4rem .55rem;font:inherit;font-size:.88rem;border:1px solid var(--ramka-pola);border-radius:4px;background:var(--tlo);color:var(--tekst);min-width:16rem}
+.aut-w-linii{display:inline;margin:0 0 0 .3rem}
+/* Strona „wkrótce”: opis i punkty tym samym krojem co tekst sekcji, ale w kolorze treści; stan i „Dziś” przygaszone. */
+.ust-wkrotce ul{margin:0 0 .8rem;padding-left:1.2rem}.ust-wkrotce li{margin:.25rem 0;font-size:.88rem;color:var(--tekst)}
+.ust-wkrotce p.ust-wkrotce-opis{margin-bottom:.5rem;color:var(--tekst)}
+.ust-wkrotce p.ust-wkrotce-stan{margin-bottom:.6rem;font-weight:600}
+.ust-wkrotce p.ust-wkrotce-dzis{margin-bottom:0}
+/* Telefon i tablet: jeden wiersz „Ustawienia: <ekran>” nad treścią, rozwijany do listy z nagłówkami grup.
+   Próg 900 px, nie 650: na tablecie 768 px obok menu głównego zostawało treści ~325 px —
+   tabela szablonów rozpychała stronę do 854 px, a menu łamało „Kopie zapasowe” na dwie linie. */
+@media(max-width:899.98px){
+  .oms-settings-layout{display:block}
+  .oms-settings-navigation--mobile{display:block;padding:22px 16px 0;margin-bottom:18px}
+  .oms-settings-navigation .kolumna-boczna{display:none}
+  .oms-settings-mobile{display:block}
+  .oms-settings-mobile>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:9px 12px;border:1px solid var(--ramka);border-radius:5px;background:var(--powierzchnia);cursor:pointer}
+  .oms-settings-mobile>summary::-webkit-details-marker{display:none}
+  .oms-settings-mobile>summary::after{content:"";width:6px;height:6px;margin:0 2px 3px 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);flex-shrink:0}
+  .oms-settings-mobile[open]>summary{margin-bottom:10px}
+  .oms-settings-mobile .nawigacja-kontekstowa--mobile{display:block;margin:0}
+  .oms-settings-navigation .panel-statusow a{min-height:44px;font-size:1rem}
+
+}
+@media(max-width:650px){.oms-settings-navigation--mobile{padding:20px 12px 0}}
+@media print{.oms-sidebar,.oms-topbar,.oms-order-statuses,.oms-settings-navigation{display:none!important}.oms-shell,.oms-settings-layout{display:block}.oms-main > .kolumna-glowna{padding:0}}
+
+.oms-shell > .tresc{padding:0;min-width:0}
+
+/* „Analizy i finanse” w górnym pasku — przycisk jak zębatka, lista jak menu konta. */
+.oms-menu-analiz{position:relative}
+.oms-menu-analiz-przycisk{list-style:none;display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;border:1px solid var(--ramka);border-radius:6px;background:var(--powierzchnia);color:var(--tekst);cursor:pointer;white-space:nowrap;font-size:.95rem}
+.oms-menu-analiz-przycisk::-webkit-details-marker{display:none}
+.oms-menu-analiz-przycisk svg{width:16px;height:16px;flex-shrink:0}
+.oms-menu-analiz-przycisk::after{content:"";width:6px;height:6px;margin:0 2px 3px 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);flex-shrink:0}
+.oms-menu-analiz-przycisk:hover,.oms-menu-analiz[open]>.oms-menu-analiz-przycisk{background:var(--powierzchnia-2)}
+.oms-menu-analiz-przycisk[aria-current]{background:var(--oms-aktywne-tlo);color:var(--link);font-weight:600;border-color:transparent}
+.oms-menu-analiz-panel{position:absolute;right:0;top:calc(100% + 7px);z-index:30;min-width:13rem;padding:6px;background:var(--powierzchnia);border:1px solid var(--ramka);border-radius:6px;box-shadow:0 6px 18px var(--oms-cien)}
+.oms-menu-analiz-panel ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.oms-menu-analiz-panel a,.oms-menu-analiz-panel a:visited{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;color:var(--tekst);text-decoration:none}
+.oms-menu-analiz-panel a:hover{background:var(--powierzchnia-2)}
+.oms-menu-analiz-panel a[aria-current="page"]{background:var(--oms-aktywne-tlo);color:var(--link);font-weight:600}
+.oms-menu-analiz-panel svg{width:17px;height:17px;flex-shrink:0;color:var(--tekst-przygaszony)}
+.oms-zakladki-analiz{margin-bottom:22px}
+/* 651–1000 px: z podpisem przycisk zjadał całą nazwę ekranu w pasku (768 px: 0 px na „Raporty”, 660 px: pasek
+   szerszy od okna o 61 px). Zostaje ikona; nazwę niesie `title`, a lista i tak ją pokazuje. */
+@media(max-width:760px){.oms-topbar .menu-uzytkownika-nazwa{max-width:5.5rem}}
+@media(max-width:1000px){.oms-menu-analiz-przycisk{padding:0 8px}.oms-menu-analiz-przycisk>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+/* Przy 655 px nazwa ekranu miała 38 px (najdłuższa: 152 px).
+   Zostają avatar i aria-label konta; miejsce oddają podpis konta i „Panel /”. */
+@media(max-width:900px){.oms-breadcrumb>span,.oms-topbar .menu-uzytkownika-nazwa{display:none}}
+/* Zwijana grupa menu (telefon: analizy) — nagłówek jak h2 grupy, ale klikalny. */
+.oms-menu-zwijana>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:0;padding:7px 10px;border-radius:6px;cursor:pointer;font-size:0.83rem;font-weight:600;letter-spacing:1.3px;text-transform:uppercase;color:var(--tekst-przygaszony)}
+.oms-menu-zwijana>summary::-webkit-details-marker{display:none}
+.oms-menu-zwijana>summary::after{content:"";width:6px;height:6px;margin:0 4px 2px 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);flex-shrink:0}
+.oms-menu-zwijana[open]>summary::after{transform:rotate(45deg);margin-bottom:4px}
+.oms-menu-zwijana>summary:hover{background:var(--powierzchnia-2);color:var(--tekst)}
+.oms-menu-zwijana[open]>summary{margin-bottom:4px}
+/* Telefon: przycisk analiz nie mieści się w pasku (analizy są w menu). Siatka dwóch kolumn z minmax(0,1fr) —
+   przy 1fr najdłuższa pozycja (statusy) rozpychała kolumnę i strona przewijała się w bok o 24 px przy 390 px,
+   ucinając „Przesyłki”, „Wiadomości”. Pozycja ze statusami zajmuje cały wiersz,
+   statusy idą jedną kolumną, żeby „Do zrobienia” nie łamało się na litery. */
+@media(max-width:650px){
+  .oms-menu-analiz{display:none}
+  .oms-menu-mobile .oms-menu ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .oms-menu-mobile .oms-menu li.oms-menu-ze-statusami{grid-column:1 / -1}
+  .oms-menu-mobile .oms-menu ul.oms-statusy{display:flex;flex-direction:column}
+  .oms-menu-mobile .oms-menu .oms-statusy a{min-height:40px;align-items:center}
+  .oms-menu-mobile .oms-menu a>span{min-width:0;overflow-wrap:anywhere}
+}
+
+/* Pasy komunikatów integracji — tu, nie w <style> układu, żeby nazwy klas nie trafiały do HTML-a każdego ekranu (testy szukają ich w treści). */
+:is(.pas-blad, .pas-potwierdzenie) {
+  padding: .6rem .8rem; border-radius: 6px; border-left: 4px solid; margin: 0 0 1rem;
+}
+.pas-blad { background: var(--blad-tlo); color: var(--blad-tekst); border-color: var(--blad-ramka); }
+.pas-potwierdzenie { background: var(--ok-tlo); color: var(--ok-tekst); border-color: var(--ok-tekst); }
+
+/* Tutaj, nie w <style> układu — migawka HTML ekranów (tests/dane/prz118-09-migawki.json) trzyma skrót reszty strony. */
+/* Układ karty paczki — tytuł · plakietka · jeden status · akcje, pod nim numer, */
+/* zdarzenie, „Do:" i szara stopka z czasami. */
+.paczka--ukryta { border-style: dashed; }
+.paczka-glowa .plakietka { margin: 0; }
+.paczka-menu { margin-left: 0; }
+.paczka-menu summary::after { content: none; }
+.paczka-menu summary { min-width: 2rem; text-align: center; letter-spacing: .05em; }
+.paczka-menu .wydruki-menu { min-width: 9rem; }
+.paczka-menu .wydruki-menu form { display: block; }
+.paczka-menu .wydruki-menu button { width: 100%; }
+.paczka-numer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; color: var(--tekst); font-size: .95rem; }
+.paczka-numer-link, .paczka-numer-tekst { font-family: ui-monospace, Consolas, monospace; font-weight: 600; letter-spacing: .02em; user-select: all; }
+.paczka-numer .paczka-numer-link { max-width: none; }
+/* Ikona „otwiera się w nowej karcie" — tło w kolorze tekstu linku, kształt z maski (działa w obu motywach). */
+.paczka-numer-link::after {
+  content: ''; display: inline-block; width: .8em; height: .8em; margin-left: .3em; vertical-align: -.05em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-8a.5.5 0 0 1 .5-.5H7'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-8a.5.5 0 0 1 .5-.5H7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.paczka-kopiuj { font-size: .75rem; padding: .15rem .5rem; }
+.paczka-zdarzenie, .paczka-do { color: var(--tekst); font-size: .88rem; margin-top: .3rem; }
+.paczka-do .znacznik { margin-left: .3rem; }
+.paczka-meta { font-size: .78rem; color: var(--tekst-przygaszony); margin: .45rem 0 0; }
+.paczka-meta-czesc { white-space: nowrap; }
+.paczka-dalej { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; margin-top: .2rem; }
+.paczka-dalej > p, .paczka-dalej > details[open] { flex-basis: 100%; }
+.paczka-dalej > details { margin: 0; }

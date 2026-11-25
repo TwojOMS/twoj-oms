@@ -1,0 +1,245 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { openOmsDb } from '../../../src/oms/db/db.ts';
+import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
+import { zapiszProduktSklepowy } from '../../../src/oms/db/magazyn.js';
+import { grupujPominiete } from '../../../src/domena/magazyn-pominiete.js';
+
+// EKRAN „POMINIĘTE".
+//
+// ⚠️⚠️ POWOD GRUPOWANIA: pominietych jest ~473, z czego 447 to OFERTY
+// ALLEGRO, ktore kart nie zakladaja CELOWO — a realnej roboty jest ~26. Lista plaska
+// utopilaby te 26 w tamtych 447 i pierwszym odruchem czlowieka byloby „to blad, napraw".
+// Dlatego: grupy, liczby przy grupach, robota NA GORZE, a rzeczy celowe na dole i z wprost
+// napisanym „tak ma byc".
+
+const config = { auth: { user: 'adam', pass: 'x' } };
+const auth = {
+  authorization: `Basic ${Buffer.from('adam:x').toString('base64')}`,
+  origin: 'http://localhost',
+};
+const magazyn = () => ({
+  start: vi.fn(() => ({ wystartowal: true })),
+  stan: () => ({ trwa: false, zaczety_at: null, skonczony_at: null, postep: null, kanaly: [], blad: null }),
+});
+
+let db;
+beforeEach(() => {
+  db = openOmsDb(':memory:');
+});
+
+const zapisz = (p) =>
+  zapiszProduktSklepowy(db, {
+    wariant_id: '',
+    odczytane_at: '2026-08-11T06:00:00.000Z',
+    ...p,
+  });
+const ileKart = () => db.prepare('SELECT COUNT(*) AS ile FROM karty_produktow').get().ile;
+
+// Trzy oferty Allegro (celowo bez karty), jeden zepsuty wariant (realna robota),
+// jeden zdrowy produkt sklepowy (karta powstanie).
+function lustro() {
+  zapisz({ kanal: 'allegro_swietlik', produkt_id: 'a1', nazwa: 'Trójnóg podłogowy DUZY' });
+  zapisz({ kanal: 'allegro_swietlik', produkt_id: 'a2', nazwa: 'Kandelabr ozdobny wysoki' });
+  zapisz({ kanal: 'allegro_polcien2', produkt_id: 'b1', nazwa: 'Lampion ozdobny' });
+  zapisz({ kanal: 'swietlik', produkt_id: '77', wariant_id: '78', nazwa: 'Motyw bez rozmiaru' });
+  zapisz({ kanal: 'pro', produkt_id: '944', nazwa: 'Kandelabr 70x100 cm' });
+}
+
+describe('grupujPominiete', () => {
+  it('grupuje po POWODZIE i liczy pozycje w grupie', () => {
+    const grupy = grupujPominiete(
+      [
+        { id: 1, kanal: 'allegro_swietlik', nazwa: 'A', powod: 'kanał „allegro_swietlik" nie zakłada kart' },
+        { id: 2, kanal: 'allegro_swietlik', nazwa: 'B', powod: 'kanał „allegro_swietlik" nie zakłada kart' },
+        { id: 3, kanal: 'swietlik', nazwa: 'C', powod: 'wariant bez rozmiaru' },
+      ],
+      ['pro', 'swietlik'],
+    );
+
+    expect(grupy).toHaveLength(2);
+    expect(grupy.map((g) => g.ile)).toEqual([1, 2]);
+    expect(grupy[0].produkty.map((p) => p.id)).toEqual([3]);
+  });
+
+  it('ROBOTA idzie na gore, rzeczy celowe na dol — nawet gdy celowych jest wielokrotnie wiecej', () => {
+    const oferty = Array.from({ length: 447 }, (_, i) => ({
+      id: i,
+      kanal: 'allegro_swietlik',
+      nazwa: `oferta ${i}`,
+      powod: 'kanał „allegro_swietlik" nie zakłada kart',
+    }));
+    const robota = [{ id: 900, kanal: 'swietlik', nazwa: 'X', powod: 'wariant bez rozmiaru' }];
+
+    const grupy = grupujPominiete([...oferty, ...robota], ['pro', 'swietlik']);
+
+    expect(grupy[0].celowo).toBe(false);
+    expect(grupy[0].ile).toBe(1);
+    expect(grupy[1].celowo).toBe(true);
+    expect(grupy[1].ile).toBe(447);
+  });
+
+  it('grupa jest CELOWA tylko wtedy, gdy ZADNA jej pozycja nie pochodzi z kanalu sklepowego', () => {
+    const [tylkoAllegro] = grupujPominiete([{ id: 1, kanal: 'allegro_swietlik', powod: 'p' }], ['pro', 'swietlik']);
+    const [mieszana] = grupujPominiete(
+      [
+        { id: 1, kanal: 'allegro_swietlik', powod: 'p' },
+        { id: 2, kanal: 'swietlik', powod: 'p' },
+      ],
+      ['pro', 'swietlik'],
+    );
+    const [sklepowa] = grupujPominiete([{ id: 3, kanal: 'pro', powod: 'p' }], ['pro', 'swietlik']);
+
+    expect(tylkoAllegro.celowo).toBe(true);
+    // Produkt ze sklepu pominiety z tego samego powodu jest ROBOTA — grupa przestaje
+    // byc „tak ma byc", bo przestala mowic wylacznie o ofertach.
+    expect(mieszana.celowo).toBe(false);
+    expect(sklepowa.celowo).toBe(false);
+  });
+
+  it('pusta lista daje pusty wynik, a nie grupe o zerowej liczbie', () => {
+    expect(grupujPominiete([], ['pro', 'swietlik'])).toEqual([]);
+    expect(grupujPominiete(undefined, ['pro', 'swietlik'])).toEqual([]);
+  });
+
+  it('kolejnosc grup jest POWTARZALNA przy remisie liczb', () => {
+    const dane = [
+      { id: 1, kanal: 'swietlik', powod: 'bez nazwy' },
+      { id: 2, kanal: 'swietlik', powod: 'wariant bez rozmiaru' },
+    ];
+    const a = grupujPominiete(dane, ['pro', 'swietlik']).map((g) => g.powod);
+    const b = grupujPominiete([...dane].reverse(), ['pro', 'swietlik']).map((g) => g.powod);
+    expect(a).toEqual(b);
+  });
+});
+
+describe('POST /magazyn/utworz-karty', () => {
+  it('tworzy karty i pokazuje, CZEGO nie tknal, pogrupowane po powodzie', async () => {
+    lustro();
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    const r = await app.inject({ method: 'POST', url: '/magazyn/utworz-karty', headers: auth, payload: {} });
+
+    expect(r.statusCode).toBe(200);
+    expect(ileKart()).toBe(1);
+    expect(r.body).toContain('Motyw bez rozmiaru');
+    // ⚠️ LICZBA RAZEM Z NAGLOWKIEM SWOJEJ GRUPY. Wczesniej stalo tu `toContain('3')` —
+    // cyfra 3 wystepuje w ukladzie strony 143 razy, wiec ta asercja nie mowila nic.
+    // Bez liczby przy grupie 447 wierszy wyglada na 447 usterek.
+    expect(r.body).toContain('Do zrobienia — 1 poz.');
+    expect(r.body).toContain('Tak ma być — 2 poz.');
+  });
+
+  it('bez naglowka Origin ochrona CSRF odmawia i NIC nie powstaje', async () => {
+    lustro();
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    const r = await app.inject({
+      method: 'POST',
+      url: '/magazyn/utworz-karty',
+      headers: { authorization: auth.authorization },
+      payload: {},
+    });
+
+    expect(r.statusCode).toBeGreaterThanOrEqual(400);
+    expect(ileKart()).toBe(0);
+  });
+
+  it('grupa ofert Allegro stoi PO grupie z robota', async () => {
+    lustro();
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    const r = await app.inject({ method: 'POST', url: '/magazyn/utworz-karty', headers: auth, payload: {} });
+
+    expect(r.body.indexOf('Motyw bez rozmiaru')).toBeLessThan(r.body.indexOf('Trójnóg podłogowy'));
+  });
+});
+
+describe('GET /magazyn/pominiete', () => {
+  it('pokazuje ten sam zbior, ale NICZEGO nie zaklada', async () => {
+    lustro();
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    const r = await app.inject({ method: 'GET', url: '/magazyn/pominiete', headers: auth });
+
+    expect(r.statusCode).toBe(200);
+    // ⚠️ Zwykle wejscie na ekran NIE MA prawa zalozyc ~980 kart — a to jest ta sama
+    // funkcja co pod przyciskiem.
+    expect(ileKart()).toBe(0);
+    expect(r.body).toContain('Motyw bez rozmiaru');
+    expect(r.body).toContain('Trójnóg podłogowy');
+    // ⚠️ TEN SAM KANAL MA SIE NAZYWAC TAK SAMO, CO NA LISCIE. Ekran pokazywal surowy klucz
+    // z lustra, a lista obok — etykiete z `src/domena/kanaly.js`; czlowiek porownujacy oba
+    // ekrany musial sam zgadnac, czy patrzy na to samo konto.
+    expect(r.body).toContain('<td>Allegro Półcień Druga</td>');
+    expect(r.body).toContain('<td>swietlik.example.test</td>');
+    expect(r.body).not.toContain('<td>allegro_polcien2</td>');
+  });
+
+  it('nic do pominiecia MOWI, ze nic nie ma', async () => {
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    const r = await app.inject({ method: 'GET', url: '/magazyn/pominiete', headers: auth });
+
+    expect(r.statusCode).toBe(200);
+    // ⚠️ CALE ZDANIE: `/nic|pusto/i` trafialo w uklad strony SZESNASCIE razy (nazwy klas
+    // `.pusto`, `.pusto-sekcja` i slowa w komentarzach arkusza), wiec bylo spelnione zawsze.
+    expect(r.body).toContain('Nic nie zostało pominięte');
+  });
+});
+
+// POWRÓT NA ZAWĘŻONY MAGAZYN.
+// Ekran przyjmuje adres powrotu z filtrami, sortowaniem i trybem kolumn listy magazynu.
+describe('powrót na zawężony magazyn z ekranu „pominięte"', () => {
+  const ZAWEZENIE = '/magazyn?fraza=kandelabr&brak=sku';
+  const ESC = ZAWEZENIE.replace(/&/g, '&amp;');
+  // Asercja na FRAGMENCIE: adres magazynu stoi na tym ekranie takze w pasie zakladek layoutu.
+  const odnosnikPowrotu = (body) => {
+    const m = body.match(/<p class="wroc">[\s\S]*?<\/p>/);
+    expect(m).not.toBeNull();
+    return m[0];
+  };
+
+  // Odnośnik „Co panel pomija i dlaczego →" zszedł z listy (pominięte pokazuje
+  // ekran importu przy podglądzie kanału). Sam ekran nadal przyjmuje `wroc` — testy niżej.
+  it('lista magazynu nie prowadzi już na pominięte', async () => {
+    lustro();
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    const r = await app.inject({ method: 'GET', url: ZAWEZENIE, headers: auth });
+    expect(r.statusCode).toBe(200);
+    expect(r.body).not.toContain('href="/magazyn/pominiete');
+  });
+
+  it('ekran pominiętych odsyła tam, skąd kliknięto', async () => {
+    lustro();
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    const r = await app.inject({
+      method: 'GET',
+      url: `/magazyn/pominiete?wroc=${encodeURIComponent(ZAWEZENIE)}`,
+      headers: auth,
+    });
+    expect(odnosnikPowrotu(r.body)).toContain(`href="${ESC}"`);
+  });
+
+  // „Utwórz karty z niepowiązanych" zakłada karty i pokazuje wynik na tym ekranie; od P3b.03b
+  // przycisku nie ma na liście, ale trasa POST zostaje i dalej odsyła tam, skąd przyszło `wroc`.
+  it('ekran wyniku po utworzeniu kart też odsyła na zawężony magazyn', async () => {
+    lustro();
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    const r = await app.inject({
+      method: 'POST',
+      url: '/magazyn/utworz-karty',
+      headers: auth,
+      payload: { wroc: ZAWEZENIE },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(odnosnikPowrotu(r.body)).toContain(`href="${ESC}"`);
+  });
+
+  it('adres spoza magazynu jest odrzucany — zostaje goły magazyn', async () => {
+    lustro();
+    const app = buildOmsServer({ db, config, magazyn: magazyn() });
+    for (const zly of ['//obcy.example.com/', '/?status=nowe', '/magazyn//obcy']) {
+      const r = await app.inject({
+        method: 'GET',
+        url: `/magazyn/pominiete?wroc=${encodeURIComponent(zly)}`,
+        headers: auth,
+      });
+      expect(odnosnikPowrotu(r.body)).toContain('href="/magazyn"');
+    }
+  });
+});

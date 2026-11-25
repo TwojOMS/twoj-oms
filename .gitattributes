@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+*.xsd -text -diff
+src/public/przewoznicy/** -text -diff

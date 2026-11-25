@@ -1,0 +1,26 @@
+<%# Lista pominiętych pozycji JEDNEJ grupy. Wydzielona, bo rysuje się w dwóch miejscach
+    (grupa rozwinięta i grupa zwinięta w <details>) — dwie kopie rozjechałyby się przy
+    pierwszej zmianie kolumn, a nikt by tego nie zauważył: obie wyglądają tak samo,
+    dopóki się ich nie porówna obok siebie.
+
+    Wiersz niesie NAZWĘ i KANAŁ, bo bez nich lista nie mówi, o czym mówi. %>
+<div class="przewijak-tabeli">
+  <table class="tab-pozycje">
+    <thead>
+      <tr><th>Nazwa u źródła</th><th>Kanał</th><th>SKU sklepu</th></tr>
+    </thead>
+    <tbody>
+      <% produkty.forEach(function (p) { %>
+        <tr>
+          <td><%= p.nazwa %></td>
+          <%# ⚠️ ETYKIETA, NIE SUROWY KLUCZ. Z `p.kanal` ten ekran pokazywałby „allegro_b”, a lista
+              obok „Allegro konto B” — ten sam kanał pod dwiema nazwami w tym samym panelu.
+              Nazwa przychodzi POLICZONA z trasy (`adresKanalu`),
+              tak jak wszystko inne w tym module. %>
+          <td><%= p.etykietaKanalu %></td>
+          <td class="sku"><%= p.sku_sklepu ? p.sku_sklepu : '—' %></td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+</div>

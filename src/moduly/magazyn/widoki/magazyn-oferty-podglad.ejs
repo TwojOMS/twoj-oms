@@ -1,0 +1,101 @@
+<% const naAllegro = typeof rodzaj !== 'undefined' && rodzaj === 'allegro'; %>
+<p class="wroc"><a href="/magazyn">← Magazyn</a></p>
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: naAllegro ? 'Oferty Allegro' : 'Oferty ERLI', podtytul: aktywacja ? 'Aktywacja szkiców' : 'Podgląd przed zatwierdzeniem'}) %>
+<section class="panel">
+  <div class="panel-glowa"><h2><%= typeof etykieta !== 'undefined' ? etykieta : konto %></h2></div>
+  <div class="panel-cialo">
+    <% if (aktywacja) { %>
+      <p role="status">Do aktywacji: <%= aktywacja.oznaczono %>. Pominięto (bez szkicu na tym koncie): <%= aktywacja.pominieto %>.</p>
+      <p>Aktywację wyśle pętla ofert przy najbliższym przebiegu; stan zobaczysz na karcie produktu.</p>
+    <% } else { %>
+    <% if (!ustawienia.czynne) { %><p class="pasek-uwaga"><strong>Oferty: wstrzymane.</strong> Nic nie wyjdzie do kanału, dopóki konto jest wstrzymane. Zatwierdzone oferty pozostaną w kolejce do wysłania.</p><% } %>
+    <% if (wskazowkaCennika) {
+         const mozeCenniki = mozeAdres('/magazyn/cenniki');
+         const adresy = { cenniki: '/magazyn/cenniki', karta: ids.length === 1 ? `/magazyn/${ids[0]}#cenniki-karty` : null }; %>
+      <p class="pasek-blokada"><% wskazowkaCennika.forEach(({ tekst, cel }) => {
+        const adres = mozeCenniki && adresy[cel];
+        if (adres) { %><a href="<%= adres %>"><%= tekst %></a><% } else { %><%= tekst %><% }
+      }); %><% if (!mozeCenniki) { %> Poproś administratora.<% } %></p>
+    <% } %>
+    <% const brakiUstawien = braki.filter(b => b !== 'cennik dostaw'); %>
+    <%# Braki konta ERLI: administrator uzupełnia je tu (tylko brakujące pola), inni widzą pasek z prośbą. %>
+    <% const uz = typeof uzupelnianie !== 'undefined' ? uzupelnianie : null; %>
+    <% if (brakiUstawien.length && uz && uz.mozeZapisac && uz.pola.length) { %>
+      <p class="pasek-blokada">Uzupełnij ustawienia: <%= brakiUstawien.join(', ') %>.</p>
+      <form method="post" action="/magazyn/oferty/ustawienia-konta" aria-label="Ustawienia ofert konta" aria-describedby="uzupelnij-pomoc">
+        <input type="hidden" name="konto" value="<%= konto %>">
+        <% ids.forEach(id => { %><input type="hidden" name="zaznaczone" value="<%= id %>"><% }); %>
+        <p class="podpowiedz" id="uzupelnij-pomoc">Zapiszemy to w ustawieniach konta — dotyczy wszystkich ofert ERLI tego konta. Zmienisz to później w ustawieniach konta, krok „Oferty”.</p>
+        <div class="pola pola--siatka">
+          <% uz.pola.forEach(p => { const blad = uz.bledyPol[p.pole]; const wpis = uz.wpisane[p.pole] ?? ''; const bladAttr = blad ? ` aria-invalid="true" aria-describedby="blad-uzupelnij-${p.pole}"` : ''; %>
+            <div>
+              <label for="uzupelnij-<%= p.pole %>"><%= p.etykieta %></label>
+              <% if (p.pole === 'stawkaVat') { %>
+                <select id="uzupelnij-<%= p.pole %>" name="<%= p.pole %>"<%- bladAttr %>>
+                  <% ['', ...uz.stawki].forEach(v => { %><option value="<%= v %>"<%= v === wpis ? ' selected' : '' %>><%= v === '' ? 'Wybierz stawkę' : v === 'zw' ? 'zw' : v + '%' %></option><% }); %>
+                </select>
+              <% } else { %>
+                <input id="uzupelnij-<%= p.pole %>" name="<%= p.pole %>" value="<%= wpis %>" type="text" inputmode="numeric" autocomplete="off"<%- bladAttr %>>
+              <% } %>
+              <% if (blad) { %><p class="blad-pola pasek-blokada" id="blad-uzupelnij-<%= p.pole %>"><%= blad %></p><% } %>
+            </div>
+          <% }); %>
+        </div>
+        <div class="przyciski"><button class="btn btn--glowny" type="submit">Zapisz i odśwież podgląd</button> <a href="<%= konfigurator %>">Konfigurator — Oferty</a></div>
+      </form>
+    <% } else if (brakiUstawien.length) { %>
+      <p class="pasek-blokada">Uzupełnij ustawienia: <%= brakiUstawien.join(', ') %>. <a href="<%= konfigurator %>">Konfigurator — Oferty</a><% if (uz && !uz.mozeZapisac) { %> Poproś administratora o uzupełnienie.<% } %></p>
+    <% } else if (!braki.length) { %>
+      <% if (typeof zrodloIlosci !== 'undefined' && zrodloIlosci) { %><p>Ilość w ofertach: <%= zrodloIlosci %></p><% } %>
+      <% if (naAllegro) { %><p>Prowizja to wycena Allegro dla kategorii i ceny — informacja, nie warunek zatwierdzenia.</p><% } %>
+      <%# Pola cenników ERLI są w formularzu zatwierdzenia: „Wystaw oferty” i „Zapisz cenniki…” wysyłają te same wybory. %>
+      <% const bledyCen = typeof bledyCennikow !== 'undefined' ? bledyCennikow : {}; %>
+      <% const wpisaneCen = typeof wpisaneCenniki !== 'undefined' ? wpisaneCenniki : {}; %>
+      <% const zPolamiCennika = !naAllegro && wiersze.some(w => w.cennikWiersza); %>
+      <form method="post" action="/magazyn/oferty/zatwierdz" aria-label="Zatwierdzenie ofert <%= naAllegro ? 'Allegro' : 'ERLI' %>">
+      <% wiersze.forEach(w => { %>
+        <section class="panel">
+          <div class="panel-glowa"><h3><a href="/magazyn/<%= w.id %>"><%= w.nazwa %></a></h3></div>
+          <div class="panel-cialo">
+            <% w.bledy.forEach(b => { %><p class="pasek-blokada">Odmowa: <%= b.tekst %><% b.odnosniki.forEach((o, i) => { %><%= i ? ' · ' : ' ' %><% if (o.adres) { %><a href="<%= o.adres %>"><%= o.napis %></a><% } else { %><%= o.napis %><% } %><% }); %></p><% }); %>
+            <% w.ostrzezenia.forEach(b => { %><p class="pasek-uwaga"><%= b %></p><% }); %>
+            <% const cw = zPolamiCennika ? w.cennikWiersza : null; %>
+            <% const blad = bledyCen[w.id]; %>
+            <% if (cw) {
+                 const idPola = 'cennik-' + w.id;
+                 const wybor = blad ? cw.wybor : (wpisaneCen[w.id] ?? cw.wybor);
+                 const opisy = [blad ? 'blad-' + idPola : null, idPola + '-konto', w.dostawa ? idPola + '-pomoc' : null].filter(Boolean).join(' '); %>
+              <label for="<%= idPola %>">Cennik dostaw</label>
+              <select id="<%= idPola %>" name="cennik_<%= w.id %>" class="oferta-cennik"<% if (blad) { %> aria-invalid="true"<% } %> aria-describedby="<%= opisy %>">
+                <option value=""<%= wybor === '' ? ' selected' : '' %>>— z cennika OMS / według rozmiaru (teraz: <%= cw.zKonta %>) —</option>
+                <% cw.opcje.forEach(o => { %><option value="<%= o.wartosc %>"<%= o.wartosc === wybor ? ' selected' : '' %>><%= o.nazwa %></option><% }); %>
+                <% if (wybor && !cw.opcje.some(o => o.wartosc === wybor)) { %>
+                  <option value="<%= wybor %>" selected><%= wybor %> (nie ma już na liście konta)</option>
+                <% } %>
+              </select>
+              <% if (blad) { %><p class="blad-pola pasek-blokada" id="blad-<%= idPola %>"><%= blad %></p><% } %>
+              <p class="podpowiedz" id="<%= idPola %>-konto">Cennik wybrany przy karcie dotyczy tylko tego konta.</p>
+              <% if (w.dostawa) { %><p class="podpowiedz" id="<%= idPola %>-pomoc"><%= w.dostawa.powod %></p><% } %>
+            <% } else { %>
+              <% if (blad) { %><p class="pasek-blokada"><%= blad %></p><% } %>
+              <% if (w.listaCennikowNiepobrana) { %><p class="podpowiedz"><%= w.listaCennikowNiepobrana %></p><% } %>
+              <% if (w.dostawa) { %><p>Cennik: <%= w.dostawa.nazwa %> — <%= w.dostawa.powod %></p><% } %>
+            <% } %>
+            <% if (naAllegro && w.zadanie) { %>
+              <p>Droga: <%= w.allegro.droga %> · Kategoria Allegro: <%= w.allegro.kategoria %> · Cena: <%= zlotowki(w.allegro.cena) %> · Ilość: <%= w.allegro.ilosc %></p>
+              <% if (w.allegro.prowizja) { %><p>Prowizja: <%= w.allegro.prowizja %></p><% } %>
+            <% } else if (w.liniaDanych) { %>
+              <p><%= w.liniaDanych %></p>
+            <% } %>
+          </div>
+        </section>
+      <% }); %>
+          <input type="hidden" name="konto" value="<%= konto %>">
+          <input type="hidden" name="podglad" value="<%= token %>">
+          <% ids.forEach(id => { %><input type="hidden" name="zaznaczone" value="<%= id %>"><% }); %>
+          <div class="przyciski"><button class="btn btn--glowny" type="submit">Wystaw oferty (<%= wiersze.filter(w => !w.bledy.length).length %>)</button><% if (zPolamiCennika) { %> <button class="btn" type="submit" formaction="/magazyn/oferty/podglad">Zapisz cenniki i odśwież podgląd</button><% } %></div>
+        </form>
+    <% } %>
+    <% } %>
+  </div>
+</section>

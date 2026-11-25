@@ -1,0 +1,3 @@
+# Commity samego formatowania — git blame je pomija (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# Od uporządkowania historii repozytorium (listopad 2026) historia zaczyna się od kodu już sformatowanego
+# Prettierem 3.9.10 (szerokość 120) — lista jest pusta. Nowy commit samego formatowania dopisuje się tutaj.

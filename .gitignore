@@ -1,0 +1,19 @@
+node_modules
+.env
+.env.*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+/dane-lokalne/
+# PRZ-094.21: konfiguracja agenta druku (zawiera hasło) i jego dzienniki
+/deploy/drukarka/config.json
+/deploy/drukarka/config-faktury.json
+/deploy/drukarka/*.log
+/deploy/drukarka/*.log.1
+
+
+# Klucz poświadczeń (próba lokalna w katalogu repo) — nigdy do repozytorium.
+klucz.env
+proba.env
+administrator-proby.env
+!.env.example
