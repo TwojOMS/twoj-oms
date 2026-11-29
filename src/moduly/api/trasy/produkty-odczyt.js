@@ -76,12 +76,14 @@ export function trasyProduktyOdczyt(app, { db }) {
     const q = req.query;
     const { po, ile } = czytajStronicowanie(q);
     const wycofane = q.wycofane ?? 'nie';
+    const dlugoscFrazy = typeof q.szukaj === 'string' ? [...q.szukaj].length : 0;
     // Powtórzony parametr (`?sku=a&sku=b`) przychodzi jako tablica — to błąd filtra, nie 500.
     const tekstLubBrak = (w) => w === undefined || typeof w === 'string';
     if (
       !['tak', 'nie', 'wszystkie'].includes(wycofane) ||
       !tekstLubBrak(q.sku) ||
       !tekstLubBrak(q.kategoria) ||
+      (q.szukaj !== undefined && (dlugoscFrazy < 2 || dlugoscFrazy > 100)) ||
       (q.zmienione_od !== undefined && !poprawnaData(q.zmienione_od))
     ) {
       return blad(reply, 400, 'filtr', 'Nieprawidłowy filtr produktów.');
@@ -101,6 +103,7 @@ export function trasyProduktyOdczyt(app, { db }) {
     let ostatnie = po;
     const sku = q.sku === undefined ? null : q.sku.trim().toUpperCase();
     const od = q.zmienione_od === undefined ? null : new Date(q.zmienione_od).toISOString();
+    const fraza = q.szukaj?.toLocaleLowerCase('pl-PL');
     // Normalizacja SKU identyczna z zajeteSku, także dla liter spoza ASCII.
     while (wynik.length < ile) {
       const kandydaci = zapytanie.all(ostatnie, ...parametry);
@@ -116,6 +119,11 @@ export function trasyProduktyOdczyt(app, { db }) {
           continue;
         const data = dataUtc(w.zmieniony_at);
         if (od !== null && (!data || data < od)) continue;
+        if (
+          fraza !== undefined &&
+          ![w.nazwa, w.sku, w.ean].some((pole) => pole?.toLocaleLowerCase('pl-PL').includes(fraza))
+        )
+          continue;
         wynik.push(w);
         if (wynik.length === ile) break;
       }

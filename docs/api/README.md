@@ -18,6 +18,7 @@ Ten plik pokazuje, jak zacząć, i zbiera zasady wspólne dla wszystkich tras.
 - [Produkty](#produkty)
 - [Stany magazynowe](#stany-magazynowe)
 - [Sprzedaż](#sprzedaż)
+- [Agent AI (MCP)](#agent-ai-mcp)
 - [Druk](#druk)
 - [Błędy](#błędy)
 - [Limit wywołań](#limit-wywołań)
@@ -33,7 +34,7 @@ a baza wraca do stanu początkowego co godzinę — klucz wtedy działa dalej.
 toms_demodemo_tylko-odczyt_demo-twojoms_Pracownia-Polcien
 ```
 
-Zakresy: `zamowienia:odczyt`, `produkty:odczyt`, `stany:odczyt`, `sprzedaz:odczyt`. Każdy zapis i druk tym kluczem
+Zakresy: `zamowienia:odczyt`, `produkty:odczyt`, `stany:odczyt`, `sprzedaz:odczyt`, `mcp:odczyt`. Każdy zapis i druk tym kluczem
 kończy się `403` z kodem `brak_zakresu`.
 
 ```bash
@@ -66,17 +67,17 @@ Klucz nie otwiera też ekranów panelu. Wyjątkiem są kolejki druku (zakres `dr
 
 **Zakresy** — daj programowi tylko te, których potrzebuje:
 
-| zakres | otwiera |
-|---|---|
-| `zamowienia:odczyt` | `GET /zamowienia`, `GET /zamowienia/{id}`, dostawa, stan wysyłki, wyszukiwanie po karcie i po numerze |
-| `zamowienia:zapis` | `POST /zamowienia/z-karty`, `POST /zamowienia/{id}/w-realizacji` |
-| `proformy:zapis` | `POST /zamowienia/{id}/proforma`, `GET /proformy/{id}/pdf` |
-| `produkty:odczyt` | `GET /produkty`, `GET /produkty/{id}` |
-| `produkty:zapis` | `POST /produkty`, `PATCH /produkty/{id}` |
-| `stany:odczyt` | `GET /stany` |
-| `stany:zapis` | `POST /stany/ruchy` |
-| `sprzedaz:odczyt` | `GET /sprzedaz` |
-| `druk` | kolejki druku etykiet i faktur (poza `/api/v1`) |
+| zakres              | otwiera                                                                                                               |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `zamowienia:odczyt` | `GET /zamowienia`, `GET /zamowienia/{id}`, `GET /statusy`, dostawa, stan wysyłki, wyszukiwanie po karcie i po numerze |
+| `zamowienia:zapis`  | `POST /zamowienia/z-karty`, `POST /zamowienia/{id}/w-realizacji`                                                      |
+| `proformy:zapis`    | `POST /zamowienia/{id}/proforma`, `GET /proformy/{id}/pdf`                                                            |
+| `produkty:odczyt`   | `GET /produkty`, `GET /produkty/{id}`                                                                                 |
+| `produkty:zapis`    | `POST /produkty`, `PATCH /produkty/{id}`                                                                              |
+| `stany:odczyt`      | `GET /stany`                                                                                                          |
+| `stany:zapis`       | `POST /stany/ruchy`                                                                                                   |
+| `sprzedaz:odczyt`   | `GET /sprzedaz`                                                                                                       |
+| `druk`              | kolejki druku etykiet i faktur (poza `/api/v1`)                                                                       |
 
 Na liście jest też `zdjecia:zapis` — dziś nie otwiera żadnej trasy.
 
@@ -118,7 +119,7 @@ curl -s "$OMS/api/v1/ja" -H "Authorization: Bearer $KLUCZ"
 Zakres `zamowienia:odczyt`.
 
 ```bash
-# lista: filtry status, kanal, numer, od, do (dni RRRR-MM-DD, Europe/Warsaw)
+# lista: filtry status, kanal, numer, od, do (dni RRRR-MM-DD, Europe/Warsaw), oplacone=tak|nie
 curl -s "$OMS/api/v1/zamowienia?status=nowe&od=2026-11-01&ile=50" -H "Authorization: Bearer $KLUCZ"
 
 # szczegóły: pozycje, dostawa, płatność, faktura
@@ -137,11 +138,14 @@ Pozycja listy:
 
 ```json
 { "id": 1234, "numer": "12345", "kanal": "WOO", "status": "nowe", "utworzone_at": "2026-11-05T08:12:00.000Z",
-  "klient": { "imie": "Jan", "nazwisko": "Kowalski", "email": "jan@example.com" }, "suma_gr": 15900, "waluta": "PLN" }
+  "klient": { "imie": "Jan", "nazwisko": "Kowalski", "email": "jan@example.com" }, "suma_gr": 15900, "waluta": "PLN", "oplacone": false }
 ```
 
 Status jest wyliczany z faktów zamówienia: `nowe`, `indywidualne`, `w_realizacji`, `wyslane`, `zwrot`, `anulowane`
 albo klucz statusu własnego z Ustawień. Nazwy kanałów (`kanal`) pochodzą z konfiguracji Twojego OMS-u.
+
+`GET /statusy` zwraca listę statusów systemowych i własnych w kolejności z Ustawień. Każdy wpis zawiera
+`klucz`, `nazwa` z Ustawień i pole logiczne `wlasny`. Wymaga zakresu `zamowienia:odczyt`.
 
 ## Zamówienia — zapis i proforma
 
@@ -186,6 +190,7 @@ Bez skonfigurowanych proform obie trasy odpowiadają `503`.
 Karta produktu to ta sama karta co w zakładce MAGAZYN. `w_sklepach` pokazuje jej powiązania z produktami w sklepach.
 
 **Odczyt** — zakres `produkty:odczyt`. Filtry: `sku` (dokładne, bez względu na wielkość liter), `kategoria`,
+`szukaj` (2–100 znaków z nazwy, SKU albo EAN, bez względu na wielkość liter),
 `zmienione_od` (ISO 8601 ze strefą), `wycofane` = `nie` (domyślnie), `tak` albo `wszystkie`.
 
 ```bash
@@ -231,6 +236,7 @@ Działają tylko, gdy stany są włączone w Magazyn → Ustawienia → Stany ma
 
 **Odczyt** — zakres `stany:odczyt`. Stan liczony jak w OMS-ie, z uwzględnieniem zamówień. Pole `od` to chwila
 ostatniego włączenia stanów (od niej liczy się historia).
+Filtr `ponizej` zwraca karty ze stanem ściśle mniejszym od podanej liczby całkowitej i łączy się z `sku`.
 
 ```bash
 curl -s "$OMS/api/v1/stany?sku=LAMPA-01" -H "Authorization: Bearer $KLUCZ"
@@ -262,6 +268,15 @@ Kwota jest tekstem w złotych.
 ```bash
 curl -s "$OMS/api/v1/sprzedaz?od=2026-11-01&do=2026-11-06" -H "Authorization: Bearer $KLUCZ"
 # {"zamowienia":[{"numer":"12345","kanal":"WOO","kwotaBrutto":"159.00","dataZlozenia":"…","dzien":"2026-11-05"}]}
+```
+
+## Agent AI (MCP)
+
+Agent AI może przez MCP czytać zamówienia, produkty, stany magazynowe i sprzedaż bez danych osobowych klientów.
+Adres serwera, zakresy klucza i konfiguracje programów opisuje [instrukcja MCP](mcp.md). Wypróbuj połączenie w Claude Code na publicznym demo.
+
+```bash
+claude mcp add --transport http twoj-oms-demo https://demo.twojoms.pl/api/v1/mcp --header "Authorization: Bearer toms_demodemo_tylko-odczyt_demo-twojoms_Pracownia-Polcien"
 ```
 
 ## Druk
@@ -296,25 +311,25 @@ Błąd ma postać:
 
 `kod` jest stały i nadaje się do porównania w programie; `powod` to zdanie po polsku dla człowieka.
 
-| status | `kod` | kiedy |
-|---|---|---|
-| 400 | `stronicowanie` | złe `po` albo `ile` |
-| 400 | `filtr` | zły filtr listy (status, data, powtórzony parametr) |
-| 400 | `zadanie` | ciało nie jest poprawnym JSON-em albo nie pasuje do schematu |
-| 400 | `walidacja`, `wymiary`, kod pola karty | złe dane ruchu albo karty (przy karcie dodatkowo `pole`) |
-| 400 | `idempotencja` | `Idempotency-Key` pusty albo dłuższy niż 200 znaków |
-| 401 | `klucz` | brak, zły, odwołany albo wygasły klucz |
-| 403 | `brak_zakresu` | klucz nie ma zakresu tej trasy |
-| 404 | `brak` | nie ma takiego zamówienia, karty albo adresu |
-| 409 | `sku_zajete` | SKU ma już inna karta (w polu `id` jej numer) |
-| 409 | `zmieniona` | karta zmieniła się od pobrania ETagu |
-| 409 | `stany_wylaczone` | stany magazynowe są wyłączone |
-| 409 | `idempotencja` | ruch z tym `Idempotency-Key` jest już zapisany |
-| 413 / 415 | `plik` / `typ` | za duże ciało / zły `Content-Type` |
-| 422 | `idempotencja` | ten `Idempotency-Key` był już użyty na innym adresie |
-| 428 | `if_match` / `idempotencja` | brak `If-Match` przy zmianie karty / brak `Idempotency-Key` przy ruchu |
-| 429 | `limit` | przekroczony limit (nagłówek `Retry-After` w sekundach) |
-| 500 | `blad` | błąd serwera |
+| status    | `kod`                                  | kiedy                                                                  |
+| --------- | -------------------------------------- | ---------------------------------------------------------------------- |
+| 400       | `stronicowanie`                        | złe `po` albo `ile`                                                    |
+| 400       | `filtr`                                | zły filtr listy (status, data, powtórzony parametr)                    |
+| 400       | `zadanie`                              | ciało nie jest poprawnym JSON-em albo nie pasuje do schematu           |
+| 400       | `walidacja`, `wymiary`, kod pola karty | złe dane ruchu albo karty (przy karcie dodatkowo `pole`)               |
+| 400       | `idempotencja`                         | `Idempotency-Key` pusty albo dłuższy niż 200 znaków                    |
+| 401       | `klucz`                                | brak, zły, odwołany albo wygasły klucz                                 |
+| 403       | `brak_zakresu`                         | klucz nie ma zakresu tej trasy                                         |
+| 404       | `brak`                                 | nie ma takiego zamówienia, karty albo adresu                           |
+| 409       | `sku_zajete`                           | SKU ma już inna karta (w polu `id` jej numer)                          |
+| 409       | `zmieniona`                            | karta zmieniła się od pobrania ETagu                                   |
+| 409       | `stany_wylaczone`                      | stany magazynowe są wyłączone                                          |
+| 409       | `idempotencja`                         | ruch z tym `Idempotency-Key` jest już zapisany                         |
+| 413 / 415 | `plik` / `typ`                         | za duże ciało / zły `Content-Type`                                     |
+| 422       | `idempotencja`                         | ten `Idempotency-Key` był już użyty na innym adresie                   |
+| 428       | `if_match` / `idempotencja`            | brak `If-Match` przy zmianie karty / brak `Idempotency-Key` przy ruchu |
+| 429       | `limit`                                | przekroczony limit (nagłówek `Retry-After` w sekundach)                |
+| 500       | `blad`                                 | błąd serwera                                                           |
 
 **Wyjątek:** trasy zamówień, proform i sprzedaży przeniesione z dawnego API panelu zwracają błędy bez pola `kod` —
 samo `powod` (czasem z `id`, `numer`, `status`). Zła data w `/sprzedaz` daje `400` z polem `blad` zamiast `powod`.

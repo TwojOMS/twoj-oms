@@ -11,6 +11,143 @@
     }
   ],
   "paths": {
+    "/api/v1/mcp": {
+      "post": {
+        "summary": "Obsługa pojedynczej wiadomości MCP przez JSON-RPC",
+        "x-zakres": "mcp:odczyt",
+        "parameters": [
+          {
+            "name": "MCP-Protocol-Version",
+            "in": "header",
+            "description": "Wersja uzgodniona podczas initialize, opcjonalna w kolejnych żądaniach.",
+            "schema": {
+              "type": "string",
+              "enum": ["2025-11-25", "2025-06-18", "2025-03-26"]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["jsonrpc", "method"],
+                "properties": {
+                  "jsonrpc": { "const": "2.0" },
+                  "method": { "type": "string" },
+                  "id": {
+                    "type": ["string", "number"],
+                    "description": "Identyfikator żądania. Powiadomienia pomijają to pole."
+                  },
+                  "params": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Wynik lub błąd JSON-RPC.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": ["jsonrpc", "id", "result"],
+                      "properties": {
+                        "jsonrpc": { "const": "2.0" },
+                        "id": { "type": ["string", "number"] },
+                        "result": { "description": "Wynik zależny od metody JSON-RPC." }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["jsonrpc", "id", "error"],
+                      "properties": {
+                        "jsonrpc": { "const": "2.0" },
+                        "id": { "type": ["string", "number", "null"] },
+                        "error": {
+                          "type": "object",
+                          "required": ["code", "message"],
+                          "properties": {
+                            "code": { "type": "integer" },
+                            "message": { "type": "string" }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Przyjęto powiadomienie. Odpowiedź ma puste ciało."
+          },
+          "400": {
+            "description": "Niepoprawny JSON, tablica wiadomości lub nieobsługiwana wersja protokołu.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Blad" } }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/BrakKluczaMcp"
+          },
+          "403": {
+            "description": "Brak zakresu mcp:odczyt lub niedozwolony nagłówek Origin.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Blad" } }
+            }
+          },
+          "406": {
+            "description": "Nagłówek Accept nie dopuszcza application/json.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Blad" } }
+            }
+          },
+          "413": {
+            "description": "Ciało żądania przekracza 65 536 bajtów.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Blad" } }
+            }
+          },
+          "415": {
+            "description": "Nieobsługiwany typ zawartości żądania.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Blad" } }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Limit"
+          }
+        }
+      },
+      "get": {
+        "summary": "Odmowa użycia metody GET dla MCP",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/BrakKluczaMcp"
+          },
+          "405": {
+            "description": "Serwer MCP przyjmuje tylko POST.",
+            "headers": {
+              "Allow": { "schema": { "const": "POST" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Blad" } }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Limit"
+          }
+        }
+      }
+    },
     "/api/v1/ja": {
       "get": {
         "summary": "Tożsamość i zakresy bieżącego klucza API",
@@ -27,6 +164,62 @@
           },
           "401": {
             "$ref": "#/components/responses/BrakKlucza"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limit"
+          }
+        }
+      }
+    },
+    "/api/v1/statusy": {
+      "get": {
+        "summary": "Statusy zamówień w kolejności z ustawień",
+        "x-zakres": "zamowienia:odczyt",
+        "responses": {
+          "200": {
+            "description": "Statusy systemowe i własne, z nazwami z ustawień.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusy"
+                  ],
+                  "properties": {
+                    "statusy": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "klucz",
+                          "nazwa",
+                          "wlasny"
+                        ],
+                        "properties": {
+                          "klucz": {
+                            "type": "string"
+                          },
+                          "nazwa": {
+                            "type": "string"
+                          },
+                          "wlasny": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/BrakKlucza"
+          },
+          "403": {
+            "$ref": "#/components/responses/BrakZakresu"
           },
           "429": {
             "$ref": "#/components/responses/Limit"
@@ -62,6 +255,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "oplacone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tak",
+                "nie"
+              ]
+            },
+            "description": "Filtr według opłacenia zamówienia."
           },
           {
             "name": "od",
@@ -1127,6 +1333,17 @@
             "description": "Dokładna kategoria główna."
           },
           {
+            "name": "szukaj",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "description": "Fragment nazwy, SKU albo EAN karty, bez rozróżniania wielkości liter."
+          },
+          {
             "name": "zmienione_od",
             "in": "query",
             "required": false,
@@ -1698,6 +1915,17 @@
               "type": "string"
             },
             "description": "Dokładne SKU po trim i zamianie na wielkie litery; powtórzony filtr daje 400."
+          },
+          {
+            "name": "ponizej",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "Zwraca karty ze stanem ściśle poniżej podanej liczby całkowitej."
           }
         ],
         "responses": {
@@ -2284,7 +2512,8 @@
           "utworzone_at",
           "klient",
           "suma_gr",
-          "waluta"
+          "waluta",
+          "oplacone"
         ],
         "properties": {
           "id": {
@@ -2340,6 +2569,9 @@
           },
           "waluta": {
             "type": "string"
+          },
+          "oplacone": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -2606,7 +2838,8 @@
                 "kanal",
                 "kwotaBrutto",
                 "dataZlozenia",
-                "dzien"
+                "dzien",
+                "waluta"
               ],
               "properties": {
                 "numer": {
@@ -2623,6 +2856,10 @@
                 },
                 "dzien": {
                   "type": "string"
+                },
+                "waluta": {
+                  "type": "string",
+                  "description": "Waluta kwoty brutto zamówienia. Gdy zamówienie nie podaje waluty, API zwraca PLN."
                 }
               },
               "additionalProperties": false
@@ -2659,7 +2896,8 @@
                 "stany:odczyt",
                 "stany:zapis",
                 "sprzedaz:odczyt",
-                "druk"
+                "druk",
+                "mcp:odczyt"
               ]
             }
           }
@@ -2885,6 +3123,15 @@
               "$ref": "#/components/schemas/Blad"
             }
           }
+        }
+      },
+      "BrakKluczaMcp": {
+        "description": "Brak, zły, odwołany albo wygasły klucz API.",
+        "headers": {
+          "WWW-Authenticate": { "schema": { "const": "Bearer realm=\"Twoj OMS\"" } }
+        },
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Blad" } }
         }
       },
       "Limit": {

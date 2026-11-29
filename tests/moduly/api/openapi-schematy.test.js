@@ -251,6 +251,8 @@ describe('Schematy rzeczywistych odpowiedzi API v1', () => {
       return r;
     }
     await wolaj('GET', '/ja', 200);
+    await wolaj('GET', '/statusy', 200);
+    await wolaj('POST', '/mcp', 200, { payload: { jsonrpc: '2.0', id: 1, method: 'ping' } });
     await wolaj('GET', '/produkty', 200, { url: '/produkty?ile=1' });
     const produkt = await wolaj('GET', '/produkty/{id}', 200, { url: `/produkty/${karta}` });
     await wolaj('POST', '/produkty', 201, { payload: { nazwa: 'Nowa lampa', sku: 'PC-2' } });

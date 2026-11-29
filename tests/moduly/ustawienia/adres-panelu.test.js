@@ -10,7 +10,7 @@ describe('OMS_ADRES_PANELU', () => {
     expect(adresPaneluZEnv('')).toBeNull();
     expect(adresPaneluZEnv('https://panel.example.test')).toBe('https://panel.example.test');
     expect(adresPaneluZEnv('https://panel.example.test/')).toBe('https://panel.example.test');
-    expect(adresPaneluZEnv('http://192.168.0.10:3001')).toBe('http://192.168.0.10:3001');
+    expect(adresPaneluZEnv('http://192.168.1.20:3001')).toBe('http://192.168.1.20:3001');
   });
   it.each([
     'https://panel.example.test/oms',

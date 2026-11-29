@@ -6,7 +6,7 @@
 // restartu kontenera: następna baza powstaje w tle przed terminem, w terminie proces podmienia pliki i składa panel
 // od nowa (cykl.mjs). Kasowanie bazy i wyjście kodem 0 powoduje kilkadziesiąt sekund przerwy. Ten tor zostaje
 // awaryjnie, gdy następna baza nie powstanie: wtedy restart: unless-stopped podnosi kontener, a ten plik zakłada demo.
-// Bez harmonogramu Synology i bez sudo — kontener resetuje się sam.
+// Bez harmonogramu systemu gospodarza i bez sudo — kontener resetuje się sam.
 import fs from 'node:fs';
 
 if (process.env.OMS_TWOJEFAKTURY) throw new Error('Demo nie może startować z OMS_TWOJEFAKTURY — usuń zmienną.');

@@ -5,7 +5,7 @@ import { createRepozytoriumKanalow } from '../../src/moduly/kanaly/repozytorium-
 import { createAutoryzacjaAllegro } from '../../src/moduly/kanaly/services/autoryzacja-allegro.ts';
 import type { Wynik } from '../../src/moduly/kanaly/kontrakty-allegro.ts';
 export const aktorAllegro = { id: 1, login: 'admin' };
-export const callbackAllegro = 'http://192.168.0.33:3005/ustawienia/integracje/allegro/oauth/powrot';
+export const callbackAllegro = 'http://192.168.1.20:3005/ustawienia/integracje/allegro/oauth/powrot';
 export const scopesAllegro = [
   'allegro:api:orders:read',
   'allegro:api:orders:write',

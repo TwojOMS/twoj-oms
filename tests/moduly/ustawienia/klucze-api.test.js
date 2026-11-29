@@ -53,7 +53,7 @@ describe('Klucze API w Ustawieniach', () => {
       const r = await get(app, url);
       expect(r.statusCode).toBe(200);
       expect(r.json().some((g) => g.nazwa === 'Druk')).toBe(false);
-      expect(r.json().flatMap((g) => g.zakresy)).toHaveLength(9);
+      expect(r.json().flatMap((g) => g.zakresy)).toHaveLength(ZAKRESY_API.length - 1);
     } finally {
       vi.doUnmock('../../../src/domena/klucze-api.js');
       await app.close();
@@ -101,8 +101,8 @@ describe('Klucze API w Ustawieniach', () => {
         expect(r.body.slice(r.body.indexOf('Zakresy:'))).toContain(`${grupa} — ${rodzaj}`);
       }
     }
-    expect(grupy).toHaveLength(7);
-    expect(r.body).toContain('Druk — Kolejka druku, dawny:odczyt');
+    expect(grupy).toHaveLength(8);
+    expect(r.body).toContain('Druk — Kolejka druku, Agent AI (MCP) — Odczyt, dawny:odczyt');
   });
   it('odwołuje przed DELETE, wycofuje odwołanie przy błędzie usunięcia; usuwa też odwołany klucz', () => {
     const p = panel();
@@ -125,13 +125,23 @@ describe('Klucze API w Ustawieniach', () => {
     const p = panel();
     const r = await get(p.app, url, p.admin);
     const grupy = [...r.body.matchAll(/<h3 class="klucze-api-grupa">([^<]+)<\/h3>/g)].map((m) => m[1]);
-    expect(grupy).toEqual(['Zamówienia', 'Produkty', 'Stany', 'Proformy', 'Zdjęcia', 'Sprzedaż', 'Druk']);
+    expect(grupy).toEqual([
+      'Zamówienia',
+      'Produkty',
+      'Stany',
+      'Proformy',
+      'Zdjęcia',
+      'Sprzedaż',
+      'Druk',
+      'Agent AI (MCP)',
+    ]);
     expect(r.body).toContain('Zaznacz wszystko');
-    expect(r.body.match(/name="zakresy"/g)).toHaveLength(10);
+    expect(r.body.match(/name="zakresy"/g)).toHaveLength(ZAKRESY_API.length);
     expect(r.body).toMatch(
       /<input type="checkbox" name="zakresy" value="zamowienia:odczyt"[^>]*>\s*<span>Odczyt<\/span>/,
     );
     expect(r.body).toMatch(/<script[^>]+src="[^"]*klucze-api.js/);
+    expect(r.body).toMatch(/<input type="checkbox" name="zakresy" value="mcp:odczyt"[^>]*>\s*<span>Odczyt<\/span>/);
   });
   it('usuwa aktywny klucz: wiersz znika, API odmawia, dziennik zostaje; wymaga potwierdzenia', async () => {
     const p = panel();

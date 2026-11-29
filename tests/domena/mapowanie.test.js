@@ -1,5 +1,30 @@
 import { describe, it, expect } from 'vitest';
-import { mapujZamowienie } from '../../src/domena/mapowanie.js';
+import { mapujZamowienie, walutaZamowienia } from '../../src/domena/mapowanie.js';
+
+describe('walutaZamowienia', () => {
+  it.each(['', '{zepsuty'])('zwraca PLN dla pustego lub zepsutego JSON-u (%j)', (json) => {
+    expect(walutaZamowienia(json)).toBe('PLN');
+  });
+
+  it.each(['', 978, null])('zwraca PLN dla nieprawidłowego pola currency (%j)', (currency) => {
+    expect(walutaZamowienia(JSON.stringify({ currency }))).toBe('PLN');
+  });
+
+  it('normalizuje walutę główną i wybiera ją przed walutą z podsumowania', () => {
+    const surowe = { currency: 'pln', summary: { totalToPay: { currency: 'CZK' } } };
+    expect(walutaZamowienia(JSON.stringify(surowe))).toBe('PLN');
+  });
+
+  it('normalizuje walutę z podsumowania, gdy pole główne jest nieprawidłowe', () => {
+    const surowe = { currency: 978, summary: { totalToPay: { currency: 'czk' } } };
+    expect(walutaZamowienia(JSON.stringify(surowe))).toBe('CZK');
+  });
+
+  it('zwraca PLN, gdy waluta z podsumowania jest nieprawidłowa', () => {
+    const surowe = { summary: { totalToPay: { currency: 978 } } };
+    expect(walutaZamowienia(JSON.stringify(surowe))).toBe('PLN');
+  });
+});
 
 // Mapowanie to CALA tablica dostaw sklepu (instancje + reguly zapasowe
 // po pozycji), a nie sama mapa instancji.

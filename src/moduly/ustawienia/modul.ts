@@ -3,6 +3,7 @@ import { registerLogowanieRoutes } from './trasy/logowanie.js';
 import { nazwaCiasteczkaOms } from '../../core/bezpieczenstwo/sesja.js';
 import { registerKontaRoutes } from './trasy/konta.js';
 import { registerKluczeApiRoutes } from './trasy/klucze-api.js';
+import { registerAgenciAiRoutes } from './trasy/agenci-ai.js';
 import { registerUstawieniaWysylkiRoutes } from './trasy/wysylka.js';
 import { registerUstawieniaModulowRoutes } from './trasy/moduly.js';
 import { registerPowiadomieniaRoutes } from './trasy/powiadomienia.js';
@@ -142,6 +143,7 @@ export const modulUstawienia: ModulOms<{ adresPanelu: string | null; nadawca: Ad
       trasy: (app) => {
         zarejestrujMenuKontaRol(app, { db: ctx.db });
         registerKluczeApiRoutes(app, { db: ctx.db, teraz: ctx.teraz });
+        registerAgenciAiRoutes(app, { db: ctx.db });
         registerLogoRoutes(app, { db: ctx.db });
         registerKopieRoutes(app, {
           konfiguracja: () => opcjonalna('zdrowie', 'konfiguracjaKopii')?.() ?? {},

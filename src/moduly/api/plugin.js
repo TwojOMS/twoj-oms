@@ -1,11 +1,13 @@
 import { blad } from './odpowiedzi.js';
 import { trasaJa } from './trasy/ja.js';
+import { trasaStatusy } from './trasy/statusy.js';
 import { trasaZamowieniaLista } from './trasy/zamowienia-lista.js';
 import { trasyZamowieniaOdczyt } from './trasy/zamowienia-odczyt.js';
 import { trasyZamowieniaZapis } from './trasy/zamowienia-zapis.js';
 import { trasyProduktyOdczyt } from './trasy/produkty-odczyt.js';
 import { trasyProduktyZapis } from './trasy/produkty-zapis.js';
 import { trasyStany } from './trasy/stany.js';
+import { trasyMcp } from './trasy/mcp.js';
 import { wpisDoDziennika } from '../../core/bezpieczenstwo/dziennik-api.js';
 
 /** Obsługa błędów pozostaje w zasięgu tras /api/v1. */
@@ -31,10 +33,12 @@ export async function pluginApiV1(app, { ctx }) {
     return blad(reply, 500, 'blad', 'Błąd serwera.');
   });
   trasaJa(app, ctx);
+  trasaStatusy(app, ctx);
   trasaZamowieniaLista(app, ctx);
   trasyZamowieniaOdczyt(app, ctx);
   trasyZamowieniaZapis(app, ctx);
   trasyProduktyOdczyt(app, ctx);
   trasyProduktyZapis(app, ctx);
   trasyStany(app, ctx);
+  trasyMcp(app, ctx);
 }

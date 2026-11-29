@@ -303,10 +303,10 @@ describe('karta — Historia zmian: uprawnienia jak karta', () => {
   it('konto z ekranem „Zamówienia” (bez admina) widzi historię — bez osobnego ekranu', async () => {
     const { db, app, ewa } = panel();
     const id = zamowienie(db);
-    wpis(db, id, 'x.akcja', 'wpis-dla-agi');
+    wpis(db, id, 'x.akcja', 'wpis-dla-ewy');
     const r = await get(app, `/zamowienia/${id}?historia=1`, ewa);
     expect(r.statusCode, r.body).toBe(200);
-    expect(sekcja(r.body)).toContain('wpis-dla-agi');
+    expect(sekcja(r.body)).toContain('wpis-dla-ewy');
   });
 });
 

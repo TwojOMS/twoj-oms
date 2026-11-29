@@ -20,7 +20,7 @@ const definicje = [
   { klucz: 'sklep_b', typ: 'woo', prefiks: 'SKLEP_B' },
 ];
 // Przykładowa konfiguracja cenników instalacji.
-const CENNIKI_TOMKA =
+const CENNIKI_PRZYKLAD =
   '[{"kanal":"swietlik","nazwa":"swietlik.example.test"},{"kanal":"pro","nazwa":"pro.swietlik.example.test (PRO)"}]';
 const produkt = (nad = {}) => ({
   kanal: 'sklep_a',
@@ -54,7 +54,7 @@ describe('OMS_CENNIKI', () => {
   it('zła lista odmawia startu modułu zamówień, dobra trafia do konfiguracji', () => {
     expect(() => konfiguracjaZamowien({ ...seller, OMS_CENNIKI: '[]' })).toThrow(/OMS_CENNIKI/);
     expect(konfiguracjaZamowien(seller).cenniki).toBeNull();
-    expect(konfiguracjaZamowien({ ...seller, OMS_CENNIKI: CENNIKI_TOMKA }).cenniki).toEqual([
+    expect(konfiguracjaZamowien({ ...seller, OMS_CENNIKI: CENNIKI_PRZYKLAD }).cenniki).toEqual([
       { kanal: 'swietlik', nazwa: 'swietlik.example.test' },
       { kanal: 'pro', nazwa: 'pro.swietlik.example.test (PRO)' },
     ]);
@@ -105,7 +105,7 @@ describe('cenniki bez konfiguracji są neutralne', () => {
 });
 
 describe('wartości cenników z konfiguracji dają dzisiejsze napisy', () => {
-  const c = cenniki({ lista: parsujCenniki(CENNIKI_TOMKA), definicje: [] });
+  const c = cenniki({ lista: parsujCenniki(CENNIKI_PRZYKLAD), definicje: [] });
 
   it('lista, domyślny i nazwy jak dawne stałe w kodzie', () => {
     expect(c.kanaly).toEqual(['swietlik', 'pro']);

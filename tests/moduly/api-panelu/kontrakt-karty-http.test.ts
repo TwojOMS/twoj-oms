@@ -765,6 +765,7 @@ describe('/api/v1/sprzedaz — nowy kontrakt', () => {
       kwotaBrutto: '269.00',
       dataZlozenia: '2026-06-30T22:30:00.000Z',
       dzien: '2026-07-01',
+      waluta: 'PLN',
     });
     const sierpien = await sprzedaz(s, '?od=2026-08-01&do=2026-08-01');
     expect(sierpien.json().zamowienia.map((z: any) => z.numer)).toEqual(['R-SIERPIEN']);

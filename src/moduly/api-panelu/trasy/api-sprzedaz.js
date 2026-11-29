@@ -1,5 +1,6 @@
 import { anulowaneEfektywnie } from '../../../domena/status-reczny.js';
 import { dzienWarszawa, fmtDataCzas } from '../../../domena/format-daty.js';
+import { walutaZamowienia } from '../../../domena/mapowanie.js';
 import { kluczOkresu } from '../../../domena/okres-rozliczeniowy.js';
 import { czyKanalAllegro } from '../../../domena/wysylka.js';
 
@@ -191,9 +192,9 @@ export function obslugaSprzedazy({ db }) {
         // z panelu ofert wyszloby CICHO jako zwykly 'SKLEP'. Zadnego wyjatku, zadnego 500 —
         // tylko jeden kanal raportu zaniżony, a drugi zawyzony.
         'SELECT id, sklep, numer, kwota_brutto, utworzone_at, okres_rozliczeniowy_id,' +
-          ' indywidualne, anulowane, anulowane_recznie FROM zamowienia',
+          ' indywidualne, anulowane, anulowane_recznie, surowe_json FROM zamowienia',
       )
-      .all();
+      .iterate();
 
     const zamowienia = wiersze
       // ⚠️ ANULOWANIE EFEKTYWNE, nie sama kolumna `anulowane`. Ta nalezy do SKLEPU (przepisuje
@@ -219,6 +220,9 @@ export function obslugaSprzedazy({ db }) {
         // ten dowód.
         return Boolean(dzien) && dzien >= od && dzien <= doDnia;
       })
+      // Przed materializacją listy zachowujemy z surowego JSON-u tylko walutę.
+      .map(({ surowe_json, ...w }) => ({ ...w, waluta: walutaZamowienia(surowe_json) }))
+      .toArray()
       // Kolejnosc chronologiczna liczona po czasie WARSZAWSKIM, a nie przez `ORDER BY
       // utworzone_at` w SQL-u: sortowanie napisow w dwoch formatach naraz przeplatalo
       // zamowienia ze sklepu z recznymi o dwie godziny w zla strone. `fmtDataCzas` oddaje
@@ -250,6 +254,7 @@ export function obslugaSprzedazy({ db }) {
         // czasu polskiego i wpadloby do POPRZEDNIEGO tygodnia. Filtr okna i to pole musza
         // mowic to samo, wiec licza je te same reguly.
         dzien: dzienWarszawa(w.utworzone_at),
+        waluta: w.waluta,
       }));
 
     return { zamowienia };

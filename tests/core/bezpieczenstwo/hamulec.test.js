@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { utworzHamulec, LIMIT_PROB, KARA_MS } from '../../../src/core/bezpieczenstwo/hamulec.js';
 
 const T = 1_770_000_000_000;
-const KLUCZ = '192.168.0.31';
+const KLUCZ = '192.168.1.20';
 
 describe('hamulec logowania', () => {
   it('przepuszcza, dopoki nie ma prob', () => {

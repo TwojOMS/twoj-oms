@@ -38,10 +38,16 @@ export function trasyStany(app, { db, teraz }) {
       const { status, cialo } = wylaczone();
       return reply.code(status).send(cialo);
     }
-    const { po, ile } = czytajStronicowanie(req.query);
-    if (req.query.sku !== undefined && typeof req.query.sku !== 'string')
-      return blad(reply, 400, 'filtr', 'Nieprawidłowy filtr SKU.');
-    const sku = req.query.sku === undefined ? null : kluczSku(req.query.sku);
+    const q = req.query;
+    const { po, ile } = czytajStronicowanie(q);
+    if (q.sku !== undefined && typeof q.sku !== 'string') return blad(reply, 400, 'filtr', 'Nieprawidłowy filtr SKU.');
+    const ponizej = q.ponizej === undefined ? null : Number(q.ponizej);
+    if (
+      ponizej !== null &&
+      (typeof q.ponizej !== 'string' || !/^-?\d+$/.test(q.ponizej) || !Number.isSafeInteger(ponizej))
+    )
+      return blad(reply, 400, 'filtr', 'Nieprawidłowy próg stanu.');
+    const sku = q.sku === undefined ? null : kluczSku(q.sku);
     const stany = stanyKart(db);
     const granica = przelacznik.granica;
     const od = new Date(
@@ -56,8 +62,11 @@ export function trasyStany(app, { db, teraz }) {
       for (const karta of karty) {
         ostatnie = karta.id;
         if (sku !== null && kluczSku(karta.sku) !== sku) continue;
-        pozycje.push({ karta_id: karta.id, sku: karta.sku, stan: stany.stany.get(karta.id)?.stan ?? 0, od });
-        if (pozycje.length === ile) break;
+        const stan = stany.stany.get(karta.id)?.stan ?? 0;
+        if (ponizej === null || stan < ponizej) {
+          pozycje.push({ karta_id: karta.id, sku: karta.sku, stan, od });
+          if (pozycje.length === ile) break;
+        }
       }
       if (karty.length < 200) break;
     }

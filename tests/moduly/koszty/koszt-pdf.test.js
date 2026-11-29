@@ -25,7 +25,7 @@ function znajdzPdftotext() {
     execFileSync('pdftotext', ['-v'], { stdio: 'ignore' });
     return 'pdftotext';
   } catch {
-    // brak na PATH — probujemy instalacji winget wlasciciela
+    // brak na PATH — probujemy instalacji przez winget
   }
   return process.env.LOCALAPPDATA && existsSync(POPPLER_WINGET) ? POPPLER_WINGET : null;
 }
@@ -40,8 +40,8 @@ if (!PDFTOTEXT) {
   );
 }
 
-// ⚠️ `-enc UTF-8` JEST TU OBOWIAZKOWE, a nie ozdobne. Bez niego `pdftotext` (xpdf 4.06 na
-// maszynie wlasciciela) oddaje tekst w Latin-1 i sam WYCINA `ł ą ę ż ś ć ń` — czyli test
+// ⚠️ `-enc UTF-8` JEST TU OBOWIAZKOWE, a nie ozdobne. Bez niego `pdftotext` (xpdf 4.06
+// pod Windows) oddaje tekst w Latin-1 i sam WYCINA `ł ą ę ż ś ć ń` — czyli test
 // polskich znakow padalby na KAZDYM dokumencie, takze poprawnym, a po „naprawieniu" go
 // oczekiwaniem bez ogonkow przestalby chronic przed czymkolwiek.
 const tekstZPdf = (buf) => {
@@ -99,16 +99,13 @@ describe('PDF wizualizacji kosztu', () => {
     expect(tekst).not.toContain('Ksi garnia');
   });
 
-  gdyJestPdftotext(
-    '⚠️ zdanie odrozniajace wizualizacje od dokumentu NIE STOI na wydruku (decyzja wlasciciela 03.09.2026)',
-    async () => {
-      const tekst = tekstZPdf(await zbudujKosztPdf({ wiersz, pozycje: [] }));
-      expect(tekst).not.toContain(NAPIS_ODROZNIAJACY);
-      expect(tekst).not.toContain('oryginałem jest plik XML');
-      // Stopka zostaje — tylko krotsze zdanie o pochodzeniu wydruku.
-      expect(tekst).toContain(STOPKA_ZRODLA);
-    },
-  );
+  gdyJestPdftotext('⚠️ zdanie odrozniajace wizualizacje od dokumentu NIE STOI na wydruku', async () => {
+    const tekst = tekstZPdf(await zbudujKosztPdf({ wiersz, pozycje: [] }));
+    expect(tekst).not.toContain(NAPIS_ODROZNIAJACY);
+    expect(tekst).not.toContain('oryginałem jest plik XML');
+    // Stopka zostaje — tylko krotsze zdanie o pochodzeniu wydruku.
+    expect(tekst).toContain(STOPKA_ZRODLA);
+  });
 
   gdyJestPdftotext('niesie numer KSeF, numer dokumentu, sprzedawce i kwoty', async () => {
     const tekst = tekstZPdf(await zbudujKosztPdf({ wiersz, pozycje: [] }));
@@ -195,8 +192,8 @@ describe('PDF wizualizacji kosztu', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// KOMPLET ELEMENTOW art. 106e — czyli odpowiedz na pytanie wlasciciela z 02.09.2026:
-// „czy te wizualizacje XML nadaja sie do dostarczenia do biura?".
+// KOMPLET ELEMENTOW art. 106e — czy wizualizacje XML nadaja sie do dostarczenia
+// do biura rachunkowego.
 //
 // ⚠️ TE TESTY CZYTAJA WYDRUK Z POWROTEM, nie sprawdzaja obecnosci pol w obiekcie. Element
 // obowiazkowy faktury, ktory jest w danych, ale nie zostal narysowany (albo wyjechal poza
@@ -345,19 +342,16 @@ describe('PDF wizualizacji kosztu — komplet elementów art. 106e', () => {
     expect(tekst).toContain('152,00 PLN');
   });
 
-  gdyJestPdftotext(
-    '⚠️ napis odrozniajacy jest NIEOBECNY zarowno pod tytulem, jak i w stopce (decyzja wlasciciela 03.09.2026)',
-    async () => {
-      const strony = tekstZPdf(await zXml(XML_DO_WYDRUKU))
-        .split('\f')
-        .filter((s) => s.trim() !== '');
-      const pierwsza = strony[0];
-      expect(pierwsza).toContain('e-Faktura');
-      // Zero wystapien na pierwszej stronie — ani pod tytulem, ani w stopce.
-      expect(pierwsza.split('oryginałem jest plik XML').length - 1).toBe(0);
-      expect(pierwsza).toContain(STOPKA_ZRODLA);
-    },
-  );
+  gdyJestPdftotext('⚠️ napis odrozniajacy jest NIEOBECNY zarowno pod tytulem, jak i w stopce', async () => {
+    const strony = tekstZPdf(await zXml(XML_DO_WYDRUKU))
+      .split('\f')
+      .filter((s) => s.trim() !== '');
+    const pierwsza = strony[0];
+    expect(pierwsza).toContain('e-Faktura');
+    // Zero wystapien na pierwszej stronie — ani pod tytulem, ani w stopce.
+    expect(pierwsza.split('oryginałem jest plik XML').length - 1).toBe(0);
+    expect(pierwsza).toContain(STOPKA_ZRODLA);
+  });
 
   gdyJestPdftotext('korekta mówi o tym w tytule i pokazuje dokument korygowany', async () => {
     const tekst = tekstZPdf(await zXml(XML_KOREKTA, { numer_dokumentu: 'KOR/2026/06/1' }));

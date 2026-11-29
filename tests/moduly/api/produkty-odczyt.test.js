@@ -90,6 +90,33 @@ it('filtruje SKU dokładnie po trim i wielkich literach, także polskich', async
   expect(ids(await get('?sku=%20abc%20'))).toEqual([1]);
   expect(ids(await get('?sku=%20%C5%BB%C3%93%C5%81%C4%86%20'))).toEqual([4]);
 });
+it('szuka fragmentu nazwy, SKU i EAN bez rozróżniania wielkości liter', async () => {
+  db.prepare('UPDATE karty_produktow SET nazwa = ? WHERE id IN (1, 9)').run('Lampa ćma');
+  expect(ids(await get('?szukaj=%C4%86MA'))).toEqual([1, 9]);
+  expect(ids(await get('?szukaj=%C4%86MA&kategoria=Dekoracje'))).toEqual([1]);
+  expect(ids(await get('?szukaj=%C3%93%C5%81'))).toEqual([4]);
+  expect(ids(await get('?szukaj=000'))).toEqual([1, 4, 9]);
+});
+it('stronicuje dopasowane produkty także po pominięciu całej partii kart', async () => {
+  db.exec(`WITH RECURSIVE ids(id) AS (VALUES (20) UNION ALL SELECT id + 1 FROM ids WHERE id < 226)
+    INSERT INTO karty_produktow (id, nazwa, utworzony_at, zmieniony_at)
+    SELECT id, CASE WHEN id IN (222, 224, 226) THEN 'Lampa ćma' ELSE 'Abażur lniany' END,
+      '2026-11-01T10:00:00Z', '2026-11-01T10:00:00Z' FROM ids`);
+  const query = '?szukaj=%C4%86MA&ile=2';
+  const a = await get(query);
+  expect(ids(a)).toEqual([222, 224]);
+  expect(a.json().nastepny).toBe(224);
+  const b = await get(`${query}&po=${a.json().nastepny}`);
+  expect(ids(b)).toEqual([226]);
+  expect(b.json().nastepny).toBeNull();
+});
+it('odrzuca za krótką, za długą i powtórzoną frazę wyszukiwania', async () => {
+  for (const q of ['szukaj=A', `szukaj=${'A'.repeat(101)}`, 'szukaj=AA&szukaj=BB']) {
+    const r = await get(`?${q}`);
+    expect(r.statusCode).toBe(400);
+    expect(r.json().kod).toBe('filtr');
+  }
+});
 it('łączy dokładną kategorię, datę ISO i wycofanie', async () => {
   expect(ids(await get('?kategoria=Dekoracje'))).toEqual([1, 4]);
   expect(ids(await get('?kategoria=dekoracje'))).toEqual([]);

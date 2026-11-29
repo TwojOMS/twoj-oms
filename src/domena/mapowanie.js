@@ -5,6 +5,17 @@ import { kuponyZeSurowych } from './kupony.js';
 import { atrybucjaZeSurowych } from './atrybucja.js';
 
 const meta = (z, klucz) => z?.meta_data?.find((m) => m.key === klucz)?.value ?? null;
+const znormalizujWalute = (kod) => (typeof kod === 'string' ? kod.trim().toUpperCase() : '');
+
+export function walutaZamowienia(suroweJson) {
+  let surowe;
+  try {
+    surowe = suroweJson ? JSON.parse(suroweJson) : null;
+  } catch {
+    return 'PLN';
+  }
+  return znormalizujWalute(surowe?.currency) || znormalizujWalute(surowe?.summary?.totalToPay?.currency) || 'PLN';
+}
 
 /**
  * Punkt odbioru (paczkomat InPost) z `meta_data` zamówienia.

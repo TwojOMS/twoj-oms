@@ -127,6 +127,7 @@ describe('Przeniesione odczyty: Basic /api i klucz /api/v1', () => {
               kwotaBrutto: '123.00',
               dataZlozenia: '2026-11-01T10:00:00.000Z',
               dzien: '2026-11-01',
+              waluta: 'PLN',
             },
             {
               numer: '701',
@@ -134,6 +135,7 @@ describe('Przeniesione odczyty: Basic /api i klucz /api/v1', () => {
               kwotaBrutto: '99.00',
               dataZlozenia: '2026-11-01T11:00:00.000Z',
               dzien: '2026-11-01',
+              waluta: 'PLN',
             },
           ],
         });

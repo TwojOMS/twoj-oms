@@ -11,6 +11,7 @@ export const ZAKRESY_API = Object.freeze([
   'stany:zapis',
   'sprzedaz:odczyt',
   'druk',
+  'mcp:odczyt',
 ]);
 
 export function skrotKlucza(klucz) {

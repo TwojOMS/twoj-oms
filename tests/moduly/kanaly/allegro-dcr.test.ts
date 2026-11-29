@@ -6,7 +6,7 @@ const bazy: ReturnType<typeof openOmsDb>[] = [];
 afterEach(() => {
   for (const db of bazy.splice(0)) db.close();
 });
-const redirectUri = 'http://192.168.0.33:3005/ustawienia/integracje/allegro/oauth/powrot';
+const redirectUri = 'http://192.168.1.20:3005/ustawienia/integracje/allegro/oauth/powrot';
 const input = {
   kod: 'KOD-DCR-WABIK',
   softwareStatementId: 'ssi-atrapa',

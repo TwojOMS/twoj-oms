@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openOmsDb } from '../../pomoc/testowa-baza-oms.js';
 import { pluginApiV1 } from '../../../src/moduly/api/plugin.js';
 import { migracjaDokumentuProgramu } from '../../../src/moduly/rdzen/migracje/0008-dokument-programu.ts';
+import { dodajWplateReczna } from '../../../src/oms/db/platnosci.js';
 
 let db, app;
 beforeEach(async () => {
@@ -88,6 +89,38 @@ describe('zamówienia API v1', () => {
     const r = await app.inject('/api/v1/zamowienia?status=w_realizacji&kanal=testowy&numer=Z-3');
     expect(r.json().pozycje.map((x) => x.id)).toEqual([3]);
     expect((await app.inject('/api/v1/zamowienia?status=nowe&numer=Z-3')).json().pozycje).toEqual([]);
+  });
+  it('oddaje stan opłacenia i łączy filtr opłacenia z kanałem i stronicowaniem', async () => {
+    const data = '2026-11-01T09:00:00Z';
+    for (const id of [3, 7]) dodajWplateReczna(db, id, { kwota: '123.45', data });
+    db.prepare('UPDATE zamowienia SET oplacone_at = ? WHERE id = 5').run(data);
+    dodajWplateReczna(db, 5, { kwota: '12.34', data });
+    db.prepare('UPDATE zamowienia SET sklep = ? WHERE id = 9').run('drugi-testowy');
+    const lista = (query = '') => app.inject(`/api/v1/zamowienia${query}`);
+    const pozycje = (r) => r.json().pozycje.map(({ id, oplacone }) => [id, oplacone]);
+    expect(pozycje(await lista())).toEqual([
+      [1, false],
+      [3, true],
+      [5, false],
+      [7, true],
+      [9, false],
+    ]);
+    expect(pozycje(await lista('?oplacone=tak'))).toEqual([
+      [3, true],
+      [7, true],
+    ]);
+    const query = '?oplacone=nie&kanal=testowy';
+    const a = await lista(`${query}&ile=1`);
+    expect(pozycje(a)).toEqual([[1, false]]);
+    expect(a.json().nastepny).toBe(1);
+    expect(pozycje(await lista(`${query}&po=${a.json().nastepny}`))).toEqual([[5, false]]);
+  });
+  it('odrzuca nieznaną i powtórzoną wartość filtra opłacenia', async () => {
+    for (const q of ['x', 'tak&oplacone=nie']) {
+      const r = await app.inject(`/api/v1/zamowienia?oplacone=${q}`);
+      expect(r.statusCode).toBe(400);
+      expect(r.json().kod).toBe('filtr');
+    }
   });
   it('zapis lokalny sklepu zwraca w UTC', async () => {
     db.prepare('UPDATE zamowienia SET utworzone_at = ? WHERE id = 3').run('2026-07-01T12:30:00');

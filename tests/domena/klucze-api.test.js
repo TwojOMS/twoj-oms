@@ -19,6 +19,7 @@ const zakresy = [
   'stany:zapis',
   'sprzedaz:odczyt',
   'druk',
+  'mcp:odczyt',
 ];
 
 describe('domena kluczy API', () => {

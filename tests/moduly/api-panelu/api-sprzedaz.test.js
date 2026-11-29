@@ -105,6 +105,51 @@ describe('GET /api/v1/sprzedaz', () => {
     expect(await numery('/api/v1/sprzedaz?od=2026-08-01&do=2026-08-31')).toEqual([]);
   });
 
+  it('zwraca walutę zamówienia i domyślne PLN przy braku waluty', async () => {
+    const utworzone = '2026-07-10T10:00:00.000Z';
+    dodaj({ numer: 'Z-1', kwota: '100.00', utworzone });
+    dodaj({ numer: 'Z-2', kwota: '100.00', utworzone, sklep: 'sklep-demo' });
+    db.prepare('UPDATE zamowienia SET surowe_json = ? WHERE numer = ?').run(JSON.stringify({ currency: 'EUR' }), 'Z-2');
+
+    const odp = await serwer().inject({
+      method: 'GET',
+      url: '/api/v1/sprzedaz?od=2026-07-10&do=2026-07-10',
+      headers: naglowek,
+    });
+    expect(odp.statusCode).toBe(200);
+    expect(odp.json().zamowienia).toMatchObject([
+      { numer: 'Z-1', kwotaBrutto: '100.00', waluta: 'PLN' },
+      { numer: 'Z-2', kwotaBrutto: '100.00', waluta: 'EUR' },
+    ]);
+  });
+
+  it.each([
+    ['wlicza zamówienie z zepsutym JSON-em jako PLN', 'sklep-demo', '{zepsuty', 'PLN'],
+    ['normalizuje walutę eur', 'sklep-demo', JSON.stringify({ currency: 'eur' }), 'EUR'],
+    [
+      'czyta walutę CZK z podsumowania zamówienia Allegro',
+      'allegro_demo',
+      JSON.stringify({ summary: { totalToPay: { currency: 'CZK' } } }),
+      'CZK',
+    ],
+  ])('%s', async (_opis, sklep, suroweJson, waluta) => {
+    const utworzone = '2026-07-10T10:00:00.000Z';
+    dodaj({ numer: 'Z-1', kwota: '100.00', utworzone });
+    dodaj({ numer: 'Z-2', kwota: '25.00', utworzone, sklep });
+    db.prepare('UPDATE zamowienia SET surowe_json = ? WHERE numer = ?').run(suroweJson, 'Z-2');
+
+    const odp = await serwer().inject({
+      method: 'GET',
+      url: '/api/v1/sprzedaz?od=2026-07-10&do=2026-07-10',
+      headers: naglowek,
+    });
+    expect(odp.statusCode).toBe(200);
+    expect(odp.json().zamowienia).toMatchObject([
+      { numer: 'Z-1', kwotaBrutto: '100.00', waluta: 'PLN' },
+      { numer: 'Z-2', kwotaBrutto: '25.00', waluta },
+    ]);
+  });
+
   // ── Usterka 1: anulowanie RĘCZNE ──────────────────────────────────────────────────────
   // Zamówienia zbiorcze są ręczne, więc żaden sklep ich nie anuluje — anuluje je operator,
   // a to osobna kolumna. Warunek o samym `anulowane` wliczał anulowane zamówienie do

@@ -163,7 +163,7 @@ i tylko po „Obejmij stany”; ich treść i cena zostają w Allegro.
 - **Wznowienie:** gdy karta znów ma stan > 0, OMS sam ustawia ilość i **aktywuje** ofertę pod tym samym numerem.
   Dla przejętej oferty to dwa polecenia po kolei (najpierw ilość, potem aktywacja), bo Allegro nie pozwala
   aktywować zakończonej oferty z zerem.
-- **Bez sprawdzania opłat dla żadnej oferty** (decyzja właściciela, 14.11.2026): OMS nie pyta Allegro o koszt wystawienia
+- **Bez sprawdzania opłat dla żadnej oferty**: OMS nie pyta Allegro o koszt wystawienia
   ani przed wznowieniem, ani przed zakończeniem. Wznowienie zakończonej oferty **może być w Allegro płatne**, zależnie
   od Twojego cennika, liczby wystawień w miesiącu i kategorii. Przy kartach, które często schodzą do zera
   i wracają, sprawdź cennik. Zwiększ bufor, żeby oferty nie kończyły się przy ostatniej sztuce.
@@ -178,7 +178,7 @@ i wznowienia pod tym samym numerem (cykl sprawdzono na atrapie). Zacznij od kilk
 
 ### Wznowienie bez sprawdzania opłat
 
-Od 14.11.2026 (decyzja właściciela) OMS nie pyta Allegro o koszt wystawienia przed wznowieniem.
+OMS nie pyta Allegro o koszt wystawienia przed wznowieniem.
 
 - **Wyprzedana (zakończona przy 0 sztukach):** w następnym przebiegu OMS wysyła jedno polecenie „ilość z ustawień
   konta + aktywna” i sprawdza, czy oferta wróciła. Nie trzeba nic klikać.

@@ -3,6 +3,8 @@ import { pluginApiV1 } from './plugin.js';
 import { wyczyscDziennikApi } from '../../core/bezpieczenstwo/klucze-api.js';
 import { wyczyscIdempotencje } from './idempotencja.js';
 import { kanalIndywidualnyWlaczony } from '../kanaly/klasyfikacja.ts';
+import { wyczyscDziennikMcp } from './mcp/dziennik.js';
+import { migracjaMcpDziennik } from './migracje/0001-mcp-dziennik.ts';
 
 const DOBA_MS = 86_400_000;
 const GODZINA_MS = 3_600_000;
@@ -17,7 +19,7 @@ export const modulApi: ModulOms<{ kanalIndywidualny: boolean }> = {
   wersja: '1.0.0',
   wymaga: ['rdzen', 'web', 'kanaly', 'faktury', 'zamowienia'],
   konfiguracja: (env) => ({ kanalIndywidualny: kanalIndywidualnyWlaczony(env) }),
-  migracje: [],
+  migracje: [migracjaMcpDziennik],
   uprawnienia: [],
   menu: [],
   zbuduj: (ctx) => ({
@@ -34,17 +36,22 @@ export const modulApi: ModulOms<{ kanalIndywidualny: boolean }> = {
         },
       });
     },
-    // Raz na dobę; wyjątek ląduje w logu i nie wywraca procesu.
+    // Błąd sprzątania jednego dziennika nie blokuje drugiego.
     zegary: [
       {
         nazwa: 'api-dziennik',
         odstepMs: GODZINA_MS,
         przebieg: async () => {
+          const starszeNiz = new Date(ctx.teraz().getTime() - DNI_DZIENNIKA_API * DOBA_MS).toISOString();
           try {
-            const starszeNiz = new Date(ctx.teraz().getTime() - DNI_DZIENNIKA_API * DOBA_MS).toISOString();
             wyczyscDziennikApi(ctx.db, { starszeNiz });
           } catch (e) {
             ctx.log(`api: sprzątanie dziennika — ${e instanceof Error ? e.message : String(e)}`);
+          }
+          try {
+            wyczyscDziennikMcp(ctx.db, { starszeNiz });
+          } catch (e) {
+            ctx.log(`api: sprzątanie dziennika MCP — ${e instanceof Error ? e.message : String(e)}`);
           }
         },
       },

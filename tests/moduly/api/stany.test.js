@@ -95,6 +95,28 @@ describe('stany API v1', () => {
     for (const q of ['?sku=A&sku=B', '?ile=0', '?ile=201', '?ile=1.5']) expect((await get(q)).statusCode).toBe(400);
   });
 
+  it('filtruje stan ściśle poniżej progu i łączy filtr z SKU i kursorem', async () => {
+    const rowny = utworzKarte(db, { nazwa: 'Kinkiet mosiężny', sku: 'LUM-5' });
+    const ostatnia = utworzKarte(db, { nazwa: 'Abażur lniany', sku: 'LUM-0' });
+    expect((await post({ karta_id: karta, rodzaj: 'przyjecie', ilosc: 4 })).statusCode).toBe(201);
+    expect((await post({ karta_id: rowny, rodzaj: 'przyjecie', ilosc: 5 })).statusCode).toBe(201);
+    const a = (await get('?ponizej=5&ile=1')).json();
+    expect(a.pozycje).toEqual([{ karta_id: karta, sku: 'ŻÓŁĆ-1', stan: 4, od: OD }]);
+    expect(a.nastepny).toBe(karta);
+    const b = (await get(`?ponizej=5&ile=2&po=${a.nastepny}`)).json();
+    expect(b).toEqual({ pozycje: [{ karta_id: ostatnia, sku: 'LUM-0', stan: 0, od: OD }], nastepny: null });
+    expect((await get('?ponizej=5&sku=LUM-5')).json().pozycje).toEqual([]);
+    expect((await get('?ponizej=5&sku=LUM-0')).json().pozycje.map((p) => p.karta_id)).toEqual([ostatnia]);
+  });
+
+  it('odrzuca próg stanu, który nie jest pojedynczą liczbą całkowitą', async () => {
+    for (const q of ['abc', '1.5', '5&ponizej=4', '']) {
+      const r = await get(`?ponizej=${q}`);
+      expect(r.statusCode).toBe(400);
+      expect(r.json().kod).toBe('filtr');
+    }
+  });
+
   it('stan GET i POST zgodny ze stanyKart także po zamówieniu; przyjęcie 5 i korekta -2 dają +3', async () => {
     powiazProdukt(
       db,

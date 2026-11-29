@@ -1,0 +1,77 @@
+<div class="klucze-api">
+  <%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: 'Agenci AI'}) %>
+  <p>Połącz agenta AI z OMS-em, aby pytać o zamówienia, produkty, stany magazynowe i sprzedaż.</p>
+  <% if (adresSerwera) { %>
+    <p class="klucze-api-dane">Adres serwera MCP <code><%= adresSerwera %></code></p>
+  <% } else { %>
+    <p role="status">Nie udało się ustalić adresu serwera MCP z tego żądania.</p>
+  <% } %>
+
+  <section class="ust-sekcja">
+    <h2>Klucz agenta</h2>
+    <p>Załóż osobny klucz dla agenta — nie dawaj mu klucza sklepu ani integracji.</p>
+    <a class="btn btn--glowny" href="/ustawienia/klucze-api?agent=1">Załóż klucz dla agenta</a>
+    <div class="ust-akcje">
+      <details>
+        <summary>Narzędzia i zakresy dostępu</summary>
+        <p>Połączenie wymaga zakresu <code>mcp:odczyt</code>. Agent widzi tylko narzędzia objęte zakresami klucza.</p>
+        <ul class="klucze-api-dane">
+          <% for (const narzedzie of narzedzia) { %>
+            <li><code><%= narzedzie.name %></code> · <code><%= narzedzie.zakres %></code></li>
+          <% } %>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <section class="ust-sekcja">
+    <h2>Konfiguracja programów</h2>
+    <% if (konfiguracje.length) { %>
+      <p>Ustaw <code>TWOJ_OMS_KLUCZ</code> w środowisku używanego programu. VS Code poprosi o klucz przy łączeniu.</p>
+      <% for (const { nazwa, plik, kod } of konfiguracje) { %>
+        <details>
+          <summary><%= nazwa %><% if (plik) { %> · <code><%= plik %></code><% } %></summary>
+          <% if (nazwa === 'Claude Desktop') { %>
+            <p>Zainstaluj Node.js 20 lub nowszy. W pliku konfiguracji podaj pełną ścieżkę do pobranego pomostu i wpisz klucz w polu <code>TWOJ_OMS_KLUCZ</code>.</p>
+          <% } %>
+          <pre class="podglad-maila klucze-api-dane"><code><%= kod %></code></pre>
+        </details>
+      <% } %>
+    <% } %>
+    <div class="ust-akcje"><a class="btn" href="/ustawienia/agenci-ai/pomost.mjs">Pobierz pomost</a></div>
+    <p>Nie zapisuj klucza w pliku, który trafia do repozytorium.</p>
+  </section>
+
+  <section class="ust-sekcja">
+    <h2>Czego agent nie dostanie</h2>
+    <p>Agent nie dostanie imion, nazwisk, adresów, e-maili, telefonów ani NIP-ów klientów. Agent niczego nie zmienia.</p>
+    <p>Treść zamówień i produktów trafia do dostawcy AI, z którego korzysta agent.</p>
+  </section>
+
+  <section class="ust-sekcja">
+    <h2 id="ostatnie-wywolania-ai">Ostatnie wywołania</h2>
+    <% if (!wywolania.length) { %>
+      <p>Agent jeszcze nie łączył się z OMS-em.</p>
+    <% } else { %>
+      <div class="przewijak-tabeli" tabindex="0" role="region" aria-labelledby="ostatnie-wywolania-ai">
+        <table class="tab-pozycje">
+          <thead>
+            <tr><th scope="col">Kiedy</th><th scope="col">Klucz</th><th scope="col">Narzędzie</th><th scope="col">Wynik</th><th scope="col">Czas</th><th scope="col">Liczba pozycji</th></tr>
+          </thead>
+          <tbody>
+            <% for (const wpis of wywolania) { %>
+              <tr>
+                <td><%= fmtDataCzas(wpis.at) %></td>
+                <td><%= wpis.klucz_nazwa ?? '—' %></td>
+                <td><%= wpis.narzedzie %></td>
+                <td><%= wpis.wynik %></td>
+                <td><%= wpis.czas_ms %> ms</td>
+                <td><%= wpis.pozycji ?? '—' %></td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>

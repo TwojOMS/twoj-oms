@@ -7,7 +7,7 @@ describe('rzeczywisty transport Allegro Sandbox', () => {
     'http://api.allegro.pl.allegrosandbox.pl/me',
     'https://api.allegro.pl.allegrosandbox.pl:444/me',
     'https://api.allegro.pl.allegrosandbox.pl.obcy.invalid/me',
-    'http://192.168.0.31:3001',
+    'http://192.168.1.20:3001',
     'https://api.allegro.pl.allegrosandbox.pl@obcy.invalid/me',
   ])('odrzuca cel %s przed siecią', async (adres) => {
     let calls = 0;
@@ -43,7 +43,7 @@ describe('rzeczywisty transport Allegro Sandbox', () => {
     expect(() => transportAllegroSandbox({ tryb: 'demo' })).toThrow();
   });
   it.each([
-    'http://192.168.0.33:3005/powrot',
+    'http://192.168.1.20:3005/powrot',
     'http://[::1]:3005/powrot',
     'https://konto:haslo@oms.test/powrot',
     'http://oms.test/powrot#fragment',

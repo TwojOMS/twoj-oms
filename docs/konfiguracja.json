@@ -745,7 +745,7 @@
       "wymagalnoscPoLudzku": "opcjonalna; bez wpisanych kanałów OMS niczego nie pobiera",
       "skutekBraku": "Pusta lista definicji i brak pobierania zamówień w tle. W produkcji /health jest czerwony, jeżeli w DB są zamówienia nieobsługiwanego kanału z ostatnich 30 dni; proba pomija ten alarm. Kod wskazuje nazwę kanału i OMS_KANALY bez wartości. Pusty tekst nie uruchamia wartości domyślnej: JSON.parse('') odmawia startu jako niepoprawny JSON. PRZ-053: lista i powroty korzystają z jawnych definicji, kanał bez zamówień pozostaje widoczny. Bez definicji brak nazw i kanałów firmy.",
       "skutekBrakuPoLudzku": "Bez niej OMS nie ma kanałów i niczego nie pobiera. Pusta wartość to błąd — wpisz [] albo listę. Gdy w bazie są zamówienia kanału spoza listy z ostatnich 30 dni, /health świeci na czerwono.",
-      "walidacja": "JSON tablica obiektów; klucz/prefiks/typ wymagają string, bez konwersji tablic do tekstu; typ woo/allegro; klucz /^[a-z][a-z0-9_-]*$/; prefiks /^[A-Z][A-Z0-9_]*$/; klucze i prefiksy unikalne. Błąd podaje nazwę zmiennej, numer znaku (zły JSON) albo numer pozycji listy od 1 i pole do poprawy; wartości z wejścia nie przepisuje. Polityka D09 zatwierdzona przez właściciela 02.10.2026; niezależne PRZYJĘTE pozostaje osobną bramką. PRZ-053: klucze reczne/indywidualne/__proto__/constructor/prototype zastrzeżone; opcjonalna etykieta musi być niepustym string. Opcjonalny raport /^[A-Z][A-Z0-9_]*$/ ma być unikalny i spoza wbudowanych RECZNE/B2B/DROPSHIPPING/GDD/INDYWIDUALNE oraz kategorii endpointu SKLEP/SKLEP_INDYWIDUALNE/ALLEGRO.",
+      "walidacja": "JSON tablica obiektów; klucz/prefiks/typ wymagają string, bez konwersji tablic do tekstu; typ woo/allegro; klucz /^[a-z][a-z0-9_-]*$/; prefiks /^[A-Z][A-Z0-9_]*$/; klucze i prefiksy unikalne. Błąd podaje nazwę zmiennej, numer znaku (zły JSON) albo numer pozycji listy od 1 i pole do poprawy; wartości z wejścia nie przepisuje. Polityka D09 przyjęta; niezależne PRZYJĘTE pozostaje osobną bramką. PRZ-053: klucze reczne/indywidualne/__proto__/constructor/prototype zastrzeżone; opcjonalna etykieta musi być niepustym string. Opcjonalny raport /^[A-Z][A-Z0-9_]*$/ ma być unikalny i spoza wbudowanych RECZNE/B2B/DROPSHIPPING/GDD/INDYWIDUALNE oraz kategorii endpointu SKLEP/SKLEP_INDYWIDUALNE/ALLEGRO.",
       "decyzja": "D01, D09",
       "odczyty": [
         {
@@ -1693,7 +1693,7 @@
       "wymagalnoscPoLudzku": "opcjonalna; czytana tylko jednorazowo przy przenoszeniu starych danych",
       "skutekBraku": "Brak wpisów do przeniesienia; migracja nie stawia znacznika i nie zmienia warunków klientów. Domyślna kompozycja nie wywołuje tej funkcji.",
       "skutekBrakuPoLudzku": "Bez niej nic się nie zmienia: warunki takich klientów trzyma baza, a zmienna służyła tylko do jednorazowego przeniesienia starych wpisów.",
-      "walidacja": "CSV wpisów z7 polami oddzielonymi dwukropkiem; parser nazw/NIP/liczb. Błędy wskazują numer wpisu bez danych klientów. Polityka D06 zatwierdzona przez właściciela 02.10.2026; niezależne PRZYJĘTE pozostaje osobną bramką.",
+      "walidacja": "CSV wpisów z7 polami oddzielonymi dwukropkiem; parser nazw/NIP/liczb. Błędy wskazują numer wpisu bez danych klientów. Polityka D06 przyjęta; niezależne PRZYJĘTE pozostaje osobną bramką.",
       "aktywacja": "legacy_helper",
       "decyzja": "D06",
       "odczyty": [
@@ -4705,7 +4705,7 @@
       "skutekBraku": "PRZ-102.09: bez wartości env używany jest zapis z Finanse → Kompletność danych (tabela ustawienia), czytany na bieżąco bez restartu. Wartość env wygrywa i blokuje zapis w panelu (409). Gdy również w panelu brak daty: Finanse odmawiają rachunku i wskazują formularz; dane miesięczne działają.",
       "skutekBrakuPoLudzku": "Datę może ustawić administrator w Finanse → Kompletność danych, bez restartu. Plik konfiguracji ma pierwszeństwo. Bez daty w obu miejscach: Finanse odmawiają rachunku i wskazują formularz; dane miesięczne działają.",
       "walidacja": "trim; ścisły miesiąc RRRR-MM, 01–12.",
-      "decyzja": "PRZ-027F — decyzja Tomka07.10",
+      "decyzja": "PRZ-027F",
       "odczyty": [
         {
           "id": "AST-PRZ027F-001",
@@ -4921,7 +4921,7 @@
       "domyslna": "",
       "skutekBraku": "Pasek demo bez licznika („dane wracają do stanu początkowego co godzinę”), bez nakładki restartu. Poza demo publicznym zmienna nie ma znaczenia.",
       "walidacja": "Chwila ISO 8601 UTC (resetPlanowyDemo) — inaczej odmowa startu demo. Nie wpisuje jej operator: ustawia ją deploy/demo/cykl.mjs przed każdym złożeniem aplikacji demo.",
-      "decyzja": "PRZ-083 (pasek z licznikiem i nakładka restartu, decyzja właściciela 15.10)",
+      "decyzja": "PRZ-083 (pasek z licznikiem i nakładka restartu)",
       "odczyty": [
         {
           "id": "AST-134",
@@ -4938,7 +4938,7 @@
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
-      "sourceReviewCommit": "PRZ-083 (pasek z licznikiem i nakładka restartu, decyzja właściciela 15.10)"
+      "sourceReviewCommit": "PRZ-083 (pasek z licznikiem i nakładka restartu)"
     },
     {
       "nazwa": "OMS_KANAL_INDYWIDUALNY",
@@ -4952,7 +4952,7 @@
       "skutekBraku": "Czysta instalacja bez kanału INDYWIDUALNE: brak granicy raportu, brak „Indywidualne” w filtrze listy, POST /api/zamowienia-z-karty → 503. Produkcja z prefiksami indywidualnymi działa jak przed PRZ-089.",
       "skutekBrakuPoLudzku": "Na czystej instalacji kanał „Indywidualne” jest wyłączony: nie ma go w filtrze listy i w raportach, a zewnętrzny panel zamówień dostaje odmowę. Instalacja z prefiksami indywidualnymi w historii działa jak dotąd.",
       "walidacja": "1 albo 0 (po trim); inna wartość odmawia startu. 0 przy niepustych prefiksyIndywidualne odmawia startu (sprzeczność).",
-      "decyzja": "PRZ-089 — decyzja właściciela 16.10.2026: GDD i INDYWIDUALNE warunkowo",
+      "decyzja": "PRZ-089 — GDD i INDYWIDUALNE warunkowo",
       "odczyty": [
         {
           "id": "AST-PRZ089-1",
@@ -4985,7 +4985,7 @@
       "skutekBrakuPoLudzku": "TwojeFaktury pozostaje niedostępne; inFakt i Brak działają normalnie.",
       "walidacja": "Nie ustawiaj tej zmiennej. Próba włączenia nieobecnego modułu zatrzymuje start aplikacji.",
       "sekret": false,
-      "decyzja": "PRZ-122, decyzja właściciela 28.10.2026",
+      "decyzja": "PRZ-122",
       "odczyty": [
         {
           "id": "ZGODA-TF-1",
@@ -7560,7 +7560,7 @@
     },
     {
       "path": "src/moduly/api/modul.ts",
-      "line": 19,
+      "line": 21,
       "expression": "env",
       "callee": "kanalIndywidualnyWlaczony",
       "call": "kanalIndywidualnyWlaczony(env)"
@@ -7693,7 +7693,7 @@
     },
     {
       "path": "src/moduly/ustawienia/modul.ts",
-      "line": 56,
+      "line": 57,
       "expression": "env",
       "callee": "adresFirmyZEnv",
       "call": "adresFirmyZEnv(env)"
@@ -8308,7 +8308,7 @@
     },
     {
       "path": "src/moduly/ustawienia/modul.ts",
-      "sha256": "8406909f1636896e85fefa5379d46ad3f4a9d37c371e62379fe81f9ef493e3bc",
+      "sha256": "549378ab5b2607ff0423617806eab7e3574d4897a16ba043e29ff871dc3aa3fc",
       "normalizacja": "LF"
     },
     {
@@ -8390,7 +8390,7 @@
     },
     {
       "path": "src/moduly/ustawienia/modul.ts",
-      "sha256": "8406909f1636896e85fefa5379d46ad3f4a9d37c371e62379fe81f9ef493e3bc",
+      "sha256": "549378ab5b2607ff0423617806eab7e3574d4897a16ba043e29ff871dc3aa3fc",
       "normalizacja": "LF"
     },
     {
@@ -8855,7 +8855,7 @@
         "src/oms/bootstrap.ts"
       ],
       "readerNamesExpressionsUnchanged": true,
-      "note": "Historyczny review wymagalności i skutków braku na pinie e4eb3296, przed zgodą właściciela 02.10.2026: pełne 14 modułów; D01 skip+health; D02 raw credentials przed DB; D07 granice/URL; lazy diagnostyka gotowych configów. Sanitacja JSON, kontrole string oraz opcjonalne wymagane(n,false) dla obecnego mapowania Woo przed fullskip bez nowych readerów. Wymagalność domyślna true; false tylko dla MAPOWANIE full Woo, zamknięta mapa names bez zmian. Ówczesny zapis COD i D03–D06/D08–D09 nie opisuje bieżącego stanu po zgodzie."
+      "note": "Historyczny review wymagalności i skutków braku na pinie e4eb3296: pełne 14 modułów; D01 skip+health; D02 raw credentials przed DB; D07 granice/URL; lazy diagnostyka gotowych configów. Sanitacja JSON, kontrole string oraz opcjonalne wymagane(n,false) dla obecnego mapowania Woo przed fullskip bez nowych readerów. Wymagalność domyślna true; false tylko dla MAPOWANIE full Woo, zamknięta mapa names bez zmian. Ówczesny zapis COD i D03–D06/D08–D09 nie opisuje bieżącego stanu po zgodzie."
     },
     "reviewPoOpus": {
       "commit": "4e6680cee60f142519c28166742e4274ea77af3f",
@@ -8865,7 +8865,7 @@
       ],
       "sourceSha256": "2e3ecf4e79af1561bb14c8c95ef32a3cf11529f52a55a65ab66f9104791e0993",
       "readerSetUnchanged": true,
-      "note": "Ręczny review W2 helpera wartości; żadnego nowego env readera. W1emptyURL pending decyzja właściciela, guardkandydata nie jest odebranym zachowaniem."
+      "note": "Ręczny review W2 helpera wartości; żadnego nowego env readera. W1emptyURL otwarte, guardkandydata nie jest odebranym zachowaniem."
     },
     "reviewW5": {
       "commit": "1b891ffff83de44f669292076404469e894133e1",

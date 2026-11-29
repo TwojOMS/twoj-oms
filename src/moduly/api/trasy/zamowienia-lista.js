@@ -4,6 +4,7 @@ import { dzienWarszawa } from '../../../domena/format-daty.js';
 import { ETYKIETY, wyliczStatus } from '../../../domena/status.js';
 import { chceFakture, daneFaktury } from '../../../domena/dane-faktury.js';
 import { grosze } from '../../../domena/kwoty.js';
+import { walutaZamowienia } from '../../../domena/mapowanie.js';
 import { pobierzZamowienie } from '../../../oms/db/zamowienia.js';
 import { statusyWKolejnosci } from '../../../oms/db/statusy.js';
 import { dostawaZamowienia } from '../../api-panelu/trasy/api-zamowienia-z-karty.js';
@@ -32,7 +33,6 @@ function dataUtc(s) {
 }
 
 function pozycja(z) {
-  const surowe = z.surowe_json ? JSON.parse(z.surowe_json) : {};
   return {
     id: z.id,
     numer: z.numer,
@@ -45,7 +45,7 @@ function pozycja(z) {
       email: z.klient?.email ?? null,
     },
     suma_gr: grosze(z.kwota_brutto, 'zamówienie'),
-    waluta: surowe.currency ?? 'PLN',
+    waluta: walutaZamowienia(z.surowe_json),
   };
 }
 
@@ -57,6 +57,7 @@ export function trasaZamowieniaLista(app, { db }) {
     const wlasny = q.status && statusyWKolejnosci(db).some((s) => s.klucz === q.status);
     if (
       (q.status && !Object.hasOwn(ETYKIETY, q.status) && !wlasny) ||
+      (q.oplacone !== undefined && !['tak', 'nie'].includes(q.oplacone)) ||
       (q.od !== undefined && !poprawnaData(q.od)) ||
       (q.do !== undefined && !poprawnaData(q.do))
     ) {
@@ -91,6 +92,7 @@ export function trasaZamowieniaLista(app, { db }) {
     );
     const wynik = [];
     let ostatnie = po;
+    const filtrOplacone = q.oplacone === undefined ? null : q.oplacone === 'tak';
     while (wynik.length < ile) {
       const kandydaci = zapytanie.all(ostatnie, ...parametry);
       if (!kandydaci.length) break;
@@ -100,7 +102,9 @@ export function trasaZamowieniaLista(app, { db }) {
         if ((q.od && (!dzien || dzien < q.od)) || (q.do && (!dzien || dzien > q.do))) continue;
         const z = pobierzZamowienie(db, w.id);
         if (q.status && wyliczStatus(z) !== q.status) continue;
-        wynik.push(pozycja(z));
+        const oplacone = Boolean(z.oplacone_at);
+        if (filtrOplacone !== null && oplacone !== filtrOplacone) continue;
+        wynik.push({ ...pozycja(z), oplacone });
         if (wynik.length === ile) break;
       }
       if (kandydaci.length < 200) break;

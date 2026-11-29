@@ -11,6 +11,10 @@ import { KOMUNIKAT_PODGLADU } from '../../../core/bezpieczenstwo/podglad-demo.js
 import { nawigacjaUstawien } from '../nawigacja.js';
 
 const ADRES = '/ustawienia/klucze-api';
+const DANE_KLUCZA_AGENTA = {
+  nazwa: 'Agent AI',
+  zakresy: ['mcp:odczyt', 'zamowienia:odczyt', 'produkty:odczyt', 'stany:odczyt', 'sprzedaz:odczyt'],
+};
 const NAZWY_ZAKRESOW = {
   'zamowienia:odczyt': { grupa: 'Zamówienia', rodzaj: 'Odczyt' },
   'zamowienia:zapis': { grupa: 'Zamówienia', rodzaj: 'Zapis' },
@@ -22,6 +26,7 @@ const NAZWY_ZAKRESOW = {
   'zdjecia:zapis': { grupa: 'Zdjęcia', rodzaj: 'Zapis' },
   'sprzedaz:odczyt': { grupa: 'Sprzedaż', rodzaj: 'Odczyt' },
   druk: { grupa: 'Druk', rodzaj: 'Kolejka druku' },
+  'mcp:odczyt': { grupa: 'Agent AI (MCP)', rodzaj: 'Odczyt' },
 };
 const opisZakresu = (zakres) =>
   Object.hasOwn(NAZWY_ZAKRESOW, zakres) ? NAZWY_ZAKRESOW[zakres] : { grupa: zakres, rodzaj: zakres };
@@ -39,7 +44,7 @@ const grupyZakresow = grupy.map((nazwa) => ({
   zakresy: ZAKRESY_API.filter((z) => opisZakresu(z).grupa === nazwa),
 }));
 
-function tylkoAdmin(req, reply) {
+export function tylkoAdmin(req, reply) {
   if (req.konto?.admin) return null;
   return reply.code(403).view('brak-dostepu.ejs', { title: 'Brak dostępu', wlasnyUklad: true });
 }
@@ -78,9 +83,11 @@ export function registerKluczeApiRoutes(app, { db, teraz = () => new Date() }) {
       })),
     });
   }
-  app.get(ADRES, async (req, reply) =>
-    req.konto?.podgladDemo === true ? widok(req, reply) : (tylkoAdmin(req, reply) ?? widok(req, reply)),
-  );
+  app.get(ADRES, async (req, reply) => {
+    if (req.konto?.podgladDemo === true) return widok(req, reply);
+    const dane = req.query?.agent === '1' ? DANE_KLUCZA_AGENTA : {};
+    return tylkoAdmin(req, reply) ?? widok(req, reply, { dane });
+  });
   app.post(ADRES, async (req, reply) => {
     const odmowa = tylkoAdmin(req, reply);
     if (odmowa) return odmowa;

@@ -455,9 +455,9 @@ describe('kategorie kosztow', () => {
     expect(kategoriaDlaNip(db, '1200001134')).toBeNull();
   });
 
-  // Zmiany wlasciciela z 2026-08-13: OVH przechodzi na „Hosting i domeny", a faktury
-  // Plastics Group dostaja od razu wlasna kategorie (material wchodzi w produkt → zmienny).
-  it('operator przypina OVH do „Hosting i domeny", a Plastics Group do „Materiały do produkcji"', () => {
+  // Zmiany kategorii: OVH przechodzi na „Hosting i domeny", a faktury
+  // Tworzywa Przyklad dostaja od razu wlasna kategorie (material wchodzi w produkt → zmienny).
+  it('operator przypina OVH do „Hosting i domeny", a Tworzywa Przyklad do „Materiały do produkcji"', () => {
     const db = openOmsDb();
     przypnijKategorie(db, '1200001140', 'Hosting i domeny', 'staly');
     przypnijKategorie(db, '1200001157', 'Materiały do produkcji', 'zmienny');
@@ -553,7 +553,7 @@ describe('kategorie kosztow', () => {
 //
 // Lista wyboru na ekranie brala sie wczesniej z `DISTINCT` po tabeli PRZYPISAN, wiec kategoria
 // bez ani jednego dostawcy nie miala jak sie na niej pojawic — a bez pojawienia sie nie miala
-// jak zostac wybrana, czyli nie mogla powstac NIGDY. „Sprzęt" i „Reklama" (wlasciciel, 13.08)
+// jak zostac wybrana, czyli nie mogla powstac NIGDY. „Sprzęt" i „Reklama"
 // nie maja z gory znanego NIP-u i sa dokladnie tym przypadkiem.
 describe('slownik kategorii kosztow', () => {
   it('⚠️ kategoria BEZ ani jednego NIP-u stoi na liscie wyboru', () => {
@@ -567,7 +567,7 @@ describe('slownik kategorii kosztow', () => {
     );
   });
 
-  it('typy nowych kategorii sa takie, jak zdecydowal wlasciciel', () => {
+  it('typy nowych kategorii sa zgodne ze slownikiem', () => {
     const lista = wszystkieKategorie(openOmsDb());
     expect(lista).toContainEqual({ kategoria: 'Sprzęt', typ: 'staly' });
     expect(lista).toContainEqual({ kategoria: 'Reklama', typ: 'zmienny' });

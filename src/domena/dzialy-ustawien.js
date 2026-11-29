@@ -72,6 +72,7 @@ export const DZIALY_USTAWIEN = [
       z('konta', 'Użytkownicy', '/ustawienia/konta', true),
       z('role', 'Role i uprawnienia', '/ustawienia/role', true),
       z('klucze-api', 'Klucze API', '/ustawienia/klucze-api', true),
+      z('agenci-ai', 'Agenci AI', '/ustawienia/agenci-ai', true),
       z('logowania', 'Historia logowań', '/ustawienia/zespol/logowania', true),
     ],
   },

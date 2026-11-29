@@ -137,8 +137,8 @@ describe('dziennik logowan', () => {
 
   it('ZAPISUJE TAKZE PROBY NIEUDANE — bez nich dziennik pokazuje tylko to, co sie udalo', () => {
     const db = swiezaBaza();
-    dopiszLogowanie(db, { login: 'ewa', usluga: 'oms', ip: '192.168.0.7', wynik: 'zle-haslo' });
-    dopiszLogowanie(db, { login: 'ewa', usluga: 'oms', ip: '192.168.0.7', wynik: 'udane' });
+    dopiszLogowanie(db, { login: 'ewa', usluga: 'oms', ip: '192.168.1.7', wynik: 'zle-haslo' });
+    dopiszLogowanie(db, { login: 'ewa', usluga: 'oms', ip: '192.168.1.7', wynik: 'udane' });
     const wpisy = ostatnieLogowania(db, 10);
     expect(wpisy).toHaveLength(2);
     expect(wpisy.map((w) => w.wynik)).toContain('zle-haslo');

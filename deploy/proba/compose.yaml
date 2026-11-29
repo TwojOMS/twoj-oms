@@ -18,8 +18,8 @@ services:
         PROBA_UID: ${PROBA_UID:?PROBA_UID z cel.env}
     container_name: oms-proba
     restart: unless-stopped
-    # Użytkownik = właściciel katalogu celu (np. 1000:1000): pułapka ACL
-    # Synology nie dotyczy właściciela, a sesja może skasować bazę przy resecie bez sudo.
+    # Użytkownik = właściciel katalogu celu (np. 1000:1000): uprawnienia ACL
+    # dziedziczone z katalogu nadrzędnego nie dotyczą właściciela, a sesja może skasować bazę przy resecie bez sudo.
     user: "${PROBA_UID}"
     read_only: true
     tmpfs:

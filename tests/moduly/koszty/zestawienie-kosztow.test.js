@@ -76,7 +76,7 @@ function zasiej(db) {
     ksef({
       ksefNumber: 'K-B',
       numerDokumentu: 'FV-KSEF-B',
-      sprzedawcaNazwa: 'Plastics Group',
+      sprzedawcaNazwa: 'Tworzywa Przyklad',
       dataTrwalegoZapisu: '2026-08-06T10:00:00Z',
       netto: '200.00',
       vat: '46.00',

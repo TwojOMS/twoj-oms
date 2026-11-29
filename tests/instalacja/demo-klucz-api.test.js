@@ -14,7 +14,7 @@ import { rozbierzNaglowek } from '../../src/domena/klucze-api.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DZIS = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
 const ADMIN = { login: 'admin-demo-testu', imie: 'Admin testu', haslo: 'haslo-testu-demo-1' };
-const ODCZYT = ['zamowienia:odczyt', 'produkty:odczyt', 'stany:odczyt', 'sprzedaz:odczyt'];
+const ODCZYT = ['zamowienia:odczyt', 'produkty:odczyt', 'stany:odczyt', 'sprzedaz:odczyt', 'mcp:odczyt'];
 const katalogi = [];
 let live, url;
 
@@ -54,7 +54,7 @@ describe('klucz API demo tylko do odczytu', () => {
     expect([...KLUCZ_DEMO.zakresy]).toEqual(ODCZYT);
   });
 
-  it('GET /api/v1/ja zwraca klucz demo z czterema zakresami odczytu', async () => {
+  it('GET /api/v1/ja zwraca klucz demo z pięcioma zakresami odczytu', async () => {
     const r = await zKluczem('/api/v1/ja');
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ nazwa: KLUCZ_DEMO.nazwa, prefiks: 'demodemo', zakresy: ODCZYT });

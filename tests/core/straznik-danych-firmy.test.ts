@@ -308,7 +308,7 @@ describe('paczka klienta bez danych firmy właściciela', () => {
     const kod = [{ wzor: String.raw`\b\d{2}-\d{3}\b`, skrot: sha('12-345'), bezWielkosci: false }];
     expect(zawieraNazwe('kod 12-345', kod)).toBe(true);
     expect(zawieraNazwe('kod 12-346', kod)).toBe(false);
-    for (const tekst of ['C:\\Users\\adam\\x', '\\\\serwer\\indyw', '192.168.0.10', 'rola Ewa', '/root/monitoring.sh'])
+    for (const tekst of ['C:\\Users\\adam\\x', '\\\\serwer\\indyw', '192.168.0.200', 'rola Ewa', '/root/monitoring.sh'])
       expect(naruszenia('src/x.js', tekst)).not.toEqual([]);
     const probka = new Set([sha('918273645')]);
     expect(zawieraIdentyfikator('bdo 918273645 x', probka)).toBe(true);

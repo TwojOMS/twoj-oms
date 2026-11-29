@@ -1,5 +1,5 @@
 // Produkcja (:3001) i piaskownica (:3005, OMS_TRYB=proba) stoją na TYM SAMYM gospodarzu
-// 192.168.0.10. Przeglądarka nie dzieli ciasteczek po porcie (RFC 6265 §8.5), więc przy wspólnej
+// 192.168.1.20. Przeglądarka nie dzieli ciasteczek po porcie (RFC 6265 §8.5), więc przy wspólnej
 // nazwie `sesja_oms` zalogowanie do piaskownicy nadpisywało ciasteczko produkcji, a produkcja
 // (inny sekret, inna baza) odsyłała operatora na /login. Test odgrywa przeglądarkę z JEDNYM
 // słoikiem na gospodarza, tak jak robi to Chrome, i chodzi między dwiema kompozycjami.

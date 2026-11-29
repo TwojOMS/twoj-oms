@@ -4,7 +4,7 @@ import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';
 
 /* ============================================================================
-   DANE DOSTAWY DLA STRONY AKCEPTACJI PROJEKTU (zgłoszenie właściciela 20.08.2026).
+   DANE DOSTAWY DLA STRONY AKCEPTACJI PROJEKTU.
 
    Klient po zaakceptowaniu projektu ma zobaczyć, DOKĄD to jedzie i na co dostanie
    dokument — zanim paczka pojedzie pod zły adres. Panel tych danych nie ma: przy torze
