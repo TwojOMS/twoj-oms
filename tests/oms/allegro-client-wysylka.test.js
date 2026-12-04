@@ -177,7 +177,8 @@ describe('biała lista rośnie o cztery metody — świadomie', () => {
         'pobierzPropozycjeWysylki',
         // ⚠️ `pobierzWatki` i `pobierzWiadomosci` — Centrum wiadomości,
         // wyłącznie odczyt (`GET /messaging/threads…`).
-        // `pobierzSprawy` tylko CZYTA `GET /sale/issues` — bariera zapisu bez zmian.
+        // Sprawy: odczyt listy i czatu, odpowiedź operatora oraz zapis jej załączników.
+        'pobierzCzatSprawy',
         'pobierzPrzesylkeWza',
         'pobierzPrzesylki',
         'pobierzSledzenie',
@@ -185,6 +186,8 @@ describe('biała lista rośnie o cztery metody — świadomie', () => {
         'pobierzStanRealizacji',
         'pobierzWatki',
         'pobierzWiadomosci',
+        // Pobranie pliku kupującego to odczyt (`GET /messaging/message-attachments/{id}`).
+        'pobierzZalacznikWiadomosci',
         'pobierzZamowienia',
         'sprawdzZakresZamowien',
         'stanTworzeniaPrzesylki',
@@ -197,6 +200,7 @@ describe('biała lista rośnie o cztery metody — świadomie', () => {
         'wgrajZalacznikWiadomosci',
         'wyslijPlikFaktury',
         'wyslijWiadomosc',
+        'wyslijWiadomoscWSprawie',
         'zglosFakture',
         'zlecPodjazd',
         // Wystawianie ofert — zapisy wylicza tests/oms/allegro-client-zapis.test.js.

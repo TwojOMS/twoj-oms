@@ -6,11 +6,24 @@ import { wzorzecNazw } from '../pomoc/skroty-nazw-firmy.js';
 // w ZNACZNIKI łamie test, zanim demo pokaże gościowi pusty ekran.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { uruchomPiaskownice } from '../../deploy/proba/atrapy/index.mjs';
-import { createAtrapaWoo, stanyKanalowAtrapy, zbudujAtrapyKanalow } from '../../deploy/proba/atrapy/kanaly.mjs';
+import {
+  createAtrapaAllegro,
+  createAtrapaWoo,
+  stanyKanalowAtrapy,
+  zbudujAtrapyKanalow,
+} from '../../deploy/proba/atrapy/kanaly.mjs';
+import { katalogZalacznikow } from '../../src/moduly/wiadomosci/services/pobieranie-zalacznikow.js';
+import { kontekstRozmowy } from '../../src/moduly/wiadomosci/services/kontekst-rozmowy.js';
+import { rozmowyAllegro } from '../../src/moduly/wiadomosci/services/rozmowy-allegro.js';
+import { rozmowySpraw } from '../../src/moduly/wiadomosci/services/rozmowy-spraw.js';
+import { createOdswiezanieSpraw, ID_METADANYCH_CZATU } from '../../src/moduly/wiadomosci/services/dyskusje.js';
+import { createPollerWiadomosci } from '../../src/moduly/wiadomosci/services/poller-wiadomosci.js';
+import { rozpoznajTyp } from '../../src/moduly/wiadomosci/zalaczniki.js';
 import { createAtrapaErli } from '../../deploy/proba/atrapy/erli.mjs';
 import { idProduktuErli } from '../../src/moduly/magazyn/services/petla-ofert.js';
 import { kontoPoLoginie, zalozKonto } from '../../src/core/bezpieczenstwo/konta.js';
@@ -76,7 +89,7 @@ const ZNACZNIKI = {
   '/faktury': ['FV '], // Na początku miesiąca stoi tu pojedyncza faktura, później kilkanaście — nic pewniejszego od „FV ”
   '/okresy': ['Kawiarnie Dzbanuszek'],
   '/klienci': ['Hotel Zaciszny Brzeg', 'Wohnlicht Nordstrand GmbH (demo)'],
-  '/wiadomosci': ['demo-watek-1', 'oprawka jest E27'],
+  '/wiadomosci': ['demo-watek-zdjecie', 'Na zdjęciu widać odcień klosza'],
   '/magazyn': ['Lampa stołowa Gliwka', 'LMP-STO-001', 'LMP-KAT-001'],
   '/analityka': ['Nowe zamówienia', 'W realizacji'],
   '/raporty': ['Sprzedaż brutto', 'Lampa'],
@@ -151,6 +164,113 @@ describe('generator danych demo na świeżej bazie', () => {
     if (r.status === 302) r = await fetch(url + r.headers.get('location'), { headers: { cookie }, redirect: 'manual' });
     return { status: r.status, html: await r.text() };
   };
+
+  it('ma rozmowy dwóch czynnych osób, jednej wyłączonej i ze zdjętym przypisaniem', () => {
+    const db = new DatabaseSync(env.OMS_DB_PATH, { readOnly: true });
+    try {
+      const teraz = new Date();
+      const rozmowy = [...rozmowyAllegro(db, { teraz }), ...rozmowySpraw(db, { teraz })];
+      const przypisania = rozmowy.map((r) => r.przypisanie);
+      const czynne = przypisania.filter((p) => p?.czynne);
+      const liczby = [...Map.groupBy(czynne, (p) => p.kontoId).values()].map((p) => p.length);
+      expect(liczby).toHaveLength(2);
+      expect(liczby.every((n) => n >= 2)).toBe(true);
+      expect(przypisania.filter((p) => p === null).length).toBeGreaterThanOrEqual(2);
+      expect(przypisania.filter((p) => p && p.kontoId !== null && !p.czynne)).toHaveLength(1);
+      expect(przypisania.filter((p) => p && p.kontoId === null)).toHaveLength(1);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('ma rozmowy z prośbą o fakturę i zamówieniami bez zaznaczonej prośby', () => {
+    const db = new DatabaseSync(env.OMS_DB_PATH, { readOnly: true });
+    try {
+      const rozmowy = rozmowyAllegro(db, { teraz: new Date() }).filter((r) =>
+        r.ostatniaTresc?.includes('Proszę o fakturę'),
+      );
+      expect(rozmowy).toHaveLength(2);
+      const faktury = rozmowy.map((r) => kontekstRozmowy(db, r).zamowienie?.faktura);
+      expect(faktury).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ chce: false, maPdf: true, allegro: expect.stringContaining('Wysłana do Allegro') }),
+          null,
+        ]),
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  it('ma rozmowy obu kont we wszystkich zakładkach, z czasem oczekiwania i dostawą', () => {
+    const teraz = new Date();
+    const db = new DatabaseSync(env.OMS_DB_PATH, { readOnly: true });
+    try {
+      const watki = rozmowyAllegro(db, { teraz });
+      const sprawy = rozmowySpraw(db, { teraz });
+      expect([...watki, ...sprawy].every((r) => Date.parse(r.ostatniaAt) <= teraz.getTime())).toBe(true);
+      expect(new Set(watki.map((r) => r.konto))).toEqual(new Set(['allegro', 'allegro-outlet']));
+      expect(new Set(watki.map((r) => r.zakladka))).toEqual(
+        new Set(['do-odpowiedzi', 'zalatwione', 'po-autoresponderze']),
+      );
+      expect(new Set(sprawy.map((r) => r.zakladka))).toEqual(new Set(['do-odpowiedzi', 'zalatwione']));
+      const nieaktywny = sprawy.find((r) => !r.mozeOdpisac);
+      expect(nieaktywny).toMatchObject({ zakladka: 'zalatwione', mozeZamknac: false });
+      for (const [rodzaj, od, do_] of [
+        ['dyskusja', 42, 54],
+        ['reklamacja', 1, 36],
+      ]) {
+        const rozmowa = sprawy.find((r) => r.rodzaj === rodzaj && r.mozeOdpisac);
+        expect(rozmowa).toMatchObject({ zakladka: 'do-odpowiedzi' });
+        const godzinyDoTerminu = (Date.parse(rozmowa.termin) - teraz) / 3600000;
+        expect(godzinyDoTerminu).toBeGreaterThan(od);
+        expect(godzinyDoTerminu).toBeLessThan(do_);
+      }
+      const dziekuje = watki.find((r) => r.ostatniaTresc === 'Dziękuję');
+      expect(dziekuje).toMatchObject({ zakladka: 'do-odpowiedzi', mozeZamknac: true });
+      expect(watki.some((r) => r.zakladka === 'zalatwione' && r.zamknietaAt)).toBe(true);
+      const czekaja = watki.filter((r) => r.zakladka === 'do-odpowiedzi' && r.czekaOd);
+      const minuty = czekaja.map((r) => (teraz - Date.parse(r.czekaOd)) / 60000);
+      expect(minuty.some((m) => m > 0 && m < 60)).toBe(true);
+      expect(minuty.some((m) => m > 4 * 60 && m < 24 * 60)).toBe(true);
+      expect(minuty.some((m) => m > 24 * 60)).toBe(true);
+      const zZalacznikami = watki.filter((r) => r.maZalaczniki);
+      expect(zZalacznikami).toHaveLength(2);
+      expect(new Set(zZalacznikami.map((r) => r.konto))).toEqual(new Set(['allegro', 'allegro-outlet']));
+      for (const rozmowa of [...sprawy, ...watki]) {
+        const { zamowienie, dostawa } = kontekstRozmowy(db, rozmowa);
+        expect(zamowienie?.numer, rozmowa.id).toBeTruthy();
+        expect(dostawa?.numer, rozmowa.id).toBeTruthy();
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  it('ma przychodzące JPEG i PDF na dysku, status odrzucenia i znacznik dalszych załączników', () => {
+    const db = new DatabaseSync(env.OMS_DB_PATH, { readOnly: true });
+    try {
+      const pliki = db
+        .prepare(
+          `SELECT a.*, m.od_kupujacego FROM allegro_wiadomosci_zalaczniki a
+        JOIN allegro_wiadomosci m USING (kanal, thread_id, message_id)`,
+        )
+        .all();
+      expect(pliki.every((p) => p.od_kupujacego === 1)).toBe(true);
+      expect(pliki.filter((p) => p.stan === 'odrzucony')).toHaveLength(1);
+      const pobrane = pliki.filter((p) => p.stan === 'pobrany');
+      expect(pobrane.map((p) => p.mime).sort()).toEqual(['application/pdf', 'image/jpeg']);
+      for (const p of pobrane) {
+        const bajty = fs.readFileSync(path.join(katalogZalacznikow(env), p.sha256));
+        expect(bajty.length).toBe(p.rozmiar);
+        expect(rozpoznajTyp(bajty)?.mime).toBe(p.mime);
+        expect(createHash('sha256').update(bajty).digest('hex')).toBe(p.sha256);
+      }
+      expect(db.prepare('SELECT count(*) AS n FROM allegro_wiadomosci WHERE wiecej_zalacznikow = 1').get().n).toBe(1);
+    } finally {
+      db.close();
+    }
+  });
 
   it('ma 150 kart z ceną, VAT 23%, marką i obowiązującą ceną zakupu', () => {
     const db = new DatabaseSync(env.OMS_DB_PATH, { readOnly: true });
@@ -459,7 +579,7 @@ describe('generator danych demo na świeżej bazie', () => {
       const najpozniej = db
         .prepare(
           `SELECT MAX(t) t FROM (SELECT MAX(wyslane_at) t FROM zamowienia UNION ALL
-        SELECT MAX(oplacone_at) FROM zamowienia UNION ALL SELECT MAX(last_message_date_time) FROM allegro_watki
+        SELECT MAX(oplacone_at) FROM zamowienia
         UNION ALL SELECT MAX(wyslana_at) FROM wiadomosci UNION ALL SELECT MAX(status_kuriera_at) FROM przesylki)`,
         )
         .get().t;
@@ -867,6 +987,120 @@ describe('generator danych demo — determinizm i odmowy', () => {
     await expect(utworzBazeDemo({ baza: plik, dzis: DZIS, env: envDla(k) })).rejects.toThrow('DEMO_ODMOWA_NADPISANIA');
     expect(fs.readFileSync(plik, 'utf8')).toBe('cudza-baza');
   });
+
+  it('ponowne demo nie dubluje rozmów, a atrapy zachowują je podczas odświeżania i dopisują odpowiedzi', async () => {
+    const env = envDla(katalog());
+    env.OMS_KATALOG_ZALACZNIKOW = path.join(path.dirname(env.OMS_DB_PATH), 'pliki-wiadomosci');
+    const teraz = () => new Date(`${DZIS}T12:00:00.000Z`);
+    const opcje = { baza: env.OMS_DB_PATH, dzis: DZIS, teraz: teraz().toISOString(), env };
+    await utworzBazeDemo(opcje);
+    const db = new DatabaseSync(env.OMS_DB_PATH);
+    try {
+      const migawka = () => ({
+        watki: rozmowyAllegro(db, { teraz: teraz() }),
+        sprawy: rozmowySpraw(db, { teraz: teraz() }),
+        rekordySpraw: db.prepare('SELECT * FROM allegro_sprawy ORDER BY rowid').all(),
+        wiadomosci: db.prepare('SELECT * FROM allegro_wiadomosci ORDER BY rowid').all(),
+        czat: db.prepare('SELECT * FROM allegro_sprawy_czat ORDER BY rowid').all(),
+        zalaczniki: db.prepare('SELECT * FROM allegro_wiadomosci_zalaczniki ORDER BY id').all(),
+        dowody: db.prepare('SELECT * FROM allegro_odpowiedzi ORDER BY id').all(),
+        zamkniecia: db.prepare('SELECT * FROM allegro_zamkniecia ORDER BY rowid').all(),
+      });
+      const przed = migawka();
+      const pliki = fs.readdirSync(katalogZalacznikow(env)).sort();
+      await expect(utworzBazeDemo(opcje)).rejects.toThrow('DEMO_ODMOWA_NADPISANIA');
+      expect(migawka()).toEqual(przed);
+      expect(fs.readdirSync(katalogZalacznikow(env)).sort()).toEqual(pliki);
+
+      const klienci = Object.fromEntries(
+        ['allegro', 'allegro-outlet'].map((kanal) => [
+          kanal,
+          createAtrapaAllegro({ db, kanal, env, teraz, log: () => {} }),
+        ]),
+      );
+      const watek = przed.watki.find(
+        (r) => r.maZalaczniki && przed.zalaczniki.some((a) => a.thread_id === r.id && a.mime === 'application/pdf'),
+      );
+      const klientWatku = klienci[watek.konto];
+      const { wiadomosci } = await klientWatku.pobierzWiadomosci(watek.id);
+      const a = przed.zalaczniki.find((p) => p.thread_id === watek.id && p.stan === 'pobrany');
+      expect(wiadomosci[0]).toMatchObject({
+        relatesTo: { order: { id: watek.zamowienieId } },
+        attachments: expect.arrayContaining([expect.objectContaining({ fileName: a.nazwa, status: 'SAFE' })]),
+      });
+      expect(await klientWatku.pobierzZalacznikWiadomosci(a.allegro_id)).toEqual({
+        bajty: fs.readFileSync(path.join(katalogZalacznikow(env), a.sha256)),
+        mime: a.mime,
+      });
+      const odrzucony = przed.zalaczniki.find((p) => p.stan === 'odrzucony');
+      const { wiadomosci: zeZdjeciem } = await klienci[odrzucony.kanal].pobierzWiadomosci(odrzucony.thread_id);
+      expect(zeZdjeciem[0]).toMatchObject({
+        hasAdditionalAttachments: true,
+        attachments: expect.arrayContaining([expect.objectContaining({ fileName: odrzucony.nazwa, status: 'UNSAFE' })]),
+      });
+      await expect(klienci[odrzucony.kanal].pobierzZalacznikWiadomosci(odrzucony.allegro_id)).rejects.toMatchObject({
+        status: 404,
+      });
+      const sprawa = przed.sprawy.find((r) => r.mozeOdpisac);
+      const issueId = sprawa.id.slice('sprawa:'.length);
+      const klientSprawy = klienci[sprawa.konto];
+      expect((await klientSprawy.pobierzSprawy()).sprawy).toContainEqual(
+        expect.objectContaining({
+          id: issueId,
+          checkoutForm: { id: sprawa.zamowienieId },
+          currentState: expect.objectContaining({ statusDueDate: sprawa.termin, chatActive: true }),
+        }),
+      );
+      expect(await klientSprawy.pobierzCzatSprawy(issueId)).toContainEqual(
+        expect.objectContaining({ text: sprawa.ostatniaTresc }),
+      );
+      const zamknieta = przed.sprawy.find((r) => !r.mozeOdpisac);
+      await expect(
+        klienci[zamknieta.konto].wyslijWiadomoscWSprawie(zamknieta.id.slice('sprawa:'.length), 'Próba odpowiedzi'),
+      ).rejects.toMatchObject({ status: 409 });
+      const sprawy = createOdswiezanieSpraw({ db, klienci, teraz });
+      const poller = createPollerWiadomosci({ db, klienci, sprawy, teraz, katalog: katalogZalacznikow(env) });
+      expect(await sprawy.przebieg()).toEqual({ zapisane: przed.sprawy.length, bledy: [] });
+      expect(await poller.przebieg()).toMatchObject({ watkow: przed.watki.length, bledy: [] });
+      expect(migawka()).toEqual(przed);
+      expect((await klientSprawy.pobierzSprawy()).sprawy.find((s) => s.id === issueId).chat.lastMessage).toEqual({
+        status: 'ALLEGRO_ADVISOR_REPLIED',
+        createdAt: sprawa.ostatniaAt,
+      });
+      expect(await klientSprawy.pobierzCzatSprawy(issueId)).not.toContainEqual(
+        expect.objectContaining({ id: ID_METADANYCH_CZATU }),
+      );
+
+      const wyslana = await klientWatku.wyslijWiadomosc(watek.id, 'Doślemy oprawkę.');
+      const wyslanaWSprawie = await klientSprawy.wyslijWiadomoscWSprawie(issueId, 'Dosyłamy brakujące śruby.');
+      expect((await klientWatku.pobierzWiadomosci(watek.id)).wiadomosci[0]).toMatchObject({
+        id: wyslana.id,
+        text: wyslana.text,
+      });
+      expect((await klientSprawy.pobierzCzatSprawy(issueId)).at(-1)).toMatchObject({
+        id: wyslanaWSprawie.id,
+        text: wyslanaWSprawie.text,
+      });
+      expect((await klientSprawy.pobierzSprawy()).sprawy.find((s) => s.id === issueId).chat.lastMessage).toEqual({
+        status: 'SELLER_REPLIED',
+        createdAt: wyslanaWSprawie.createdAt,
+      });
+      expect(await poller.przebieg()).toMatchObject({ bledy: [] });
+      const po = migawka();
+      expect(po.watki.find((r) => r.id === watek.id)).toMatchObject({
+        ostatniaTresc: wyslana.text,
+        zakladka: 'zalatwione',
+      });
+      expect(po.sprawy.find((r) => r.id === sprawa.id)).toMatchObject({
+        ostatniaTresc: wyslanaWSprawie.text,
+        zakladka: 'zalatwione',
+      });
+      expect(po.wiadomosci).toHaveLength(przed.wiadomosci.length + 1);
+      expect(po.czat).toHaveLength(przed.czat.length + 1);
+    } finally {
+      db.close();
+    }
+  }, 30000);
 
   it('baza z zamówieniem: odmowa przed jakimkolwiek zapisem', async () => {
     const k = katalog();

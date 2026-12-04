@@ -19,6 +19,8 @@ import { MAKS_STRON_WATKOW, LIMIT_STRONY_WATKOW } from '../../../oms/allegro/cli
 import { zapiszWatek, watek, zapiszWiadomosci } from '../../../oms/db/allegro-watki.js';
 import { najnowszaWiadomosc } from '../../../domena/najnowsza-wiadomosc.js';
 import { kanalZWiadomosciami } from '../../../domena/moduly-kanalow.ts';
+import { createPobieranieZalacznikow, katalogZalacznikow } from './pobieranie-zalacznikow.js';
+import { rozstrzygnijNiepotwierdzone } from './wysylka-odroczona.js';
 
 // ⚠️ `sprawy` (dyskusje i reklamacje) jedzie NA TYM SAMYM ZEGARZE, a nie na wlasnym — jeden
 // zegar, dwa zrodla. Osobny znaczylby drugiego straznika „jeden przebieg naraz" i druga rzecz
@@ -29,6 +31,8 @@ export function createPollerWiadomosci({
   sprawy = null,
   brakiKanalu = () => [],
   teraz = () => new Date(),
+  katalog = katalogZalacznikow({}),
+  log = () => {},
 }) {
   let trwa = false;
 
@@ -40,7 +44,7 @@ export function createPollerWiadomosci({
 
     for (let strona = 0; strona < MAKS_STRON_WATKOW; strona += 1) {
       const { watki, razem } = await klient.pobierzWatki({ offset: strona * LIMIT_STRONY_WATKOW });
-      if (watki.length === 0) return;
+      if (watki.length === 0) return widziane >= (razem ?? widziane);
       widziane += watki.length;
 
       for (const t of watki) {
@@ -85,20 +89,26 @@ export function createPollerWiadomosci({
       // czlowieka), a przerwanie za wczesnie kosztuje NIEWIDZIANE wiadomosci kupujacych —
       // i wyglada wtedy na cisze, nie na usterke.
       if (razem === null || razem === undefined) {
-        if (watki.length < LIMIT_STRONY_WATKOW) return;
+        if (watki.length < LIMIT_STRONY_WATKOW) return true;
       } else if (widziane >= razem) {
-        return;
+        return true;
       }
     }
+    // Po dojściu do sufitu stron brak wiadomości w lustrze nie jest rozstrzygający.
+    return false;
   }
 
   async function przebieg() {
     if (trwa) return { pominiety: true };
     trwa = true;
     try {
-      const pobranyAt = teraz().toISOString();
+      const poczatekPrzebiegu = teraz();
+      const pobranyAt = poczatekPrzebiegu.toISOString();
       const licznik = { watkow: 0, odswiezonych: 0 };
       const bledy = [];
+      const klienciZalacznikow = Object.create(null);
+      const kanalyOdswiezone = new Set();
+      const sprawyOdswiezone = new Map();
       for (const [nazwa, klient] of Object.entries(klienci)) {
         // Mapa kanałów niesie też klientów ERLI — oni nie mają wątków Allegro.
         if (!kanalZWiadomosciami(nazwa)) continue;
@@ -109,24 +119,38 @@ export function createPollerWiadomosci({
         // ⚠️ Pusta lista brakow znaczy „nie wiem" i przepuszcza — nie wnioskujemy z niewiedzy
         // (ta sama zasada, co w domena/uprawnienia-kanalu.js).
         if (brakiKanalu(nazwa).includes('allegro:api:messaging')) continue;
+        if (typeof klient?.pobierzZalacznikWiadomosci === 'function') klienciZalacznikow[nazwa] = klient;
         try {
-          await kanal(nazwa, klient, pobranyAt, licznik);
+          if (await kanal(nazwa, klient, pobranyAt, licznik)) kanalyOdswiezone.add(nazwa);
         } catch (e) {
           // ⚠️ Komunikat niesie kod i sciezke (klient juz o to zadbal) — nigdy tokenu.
           bledy.push(`${nazwa}: ${e.message}`);
         }
+      }
+      if (Object.keys(klienciZalacznikow).length) {
+        const zalaczniki = createPobieranieZalacznikow({ db, klienci: klienciZalacznikow, katalog, teraz });
+        const wynikZalacznikow = await zalaczniki.przebieg();
+        for (const blad of wynikZalacznikow.bledy) log('załącznik wiadomości', blad);
+        bledy.push(...wynikZalacznikow.bledy);
       }
       // ⚠️ SPRAWY W OSOBNYM `try` — przed przewiazaniem kanalow o `allegro:api:disputes`
       // `/sale/issues` odda 403 na obu kontach. Bez tej izolacji brak JEDNEGO uprawnienia
       // kasowalby wynik pobrania wiadomosci, ktore poszlo poprawnie.
       if (sprawy) {
         try {
-          const wynikSpraw = await sprawy.przebieg();
+          const wynikSpraw = await sprawy.przebieg({
+            poOdswiezeniuCzatu(nazwa, issueId) {
+              const czaty = sprawyOdswiezone.get(nazwa) ?? new Set();
+              czaty.add(issueId);
+              sprawyOdswiezone.set(nazwa, czaty);
+            },
+          });
           bledy.push(...(wynikSpraw?.bledy ?? []));
         } catch (e) {
           bledy.push(`sprawy: ${e.message}`);
         }
       }
+      rozstrzygnijNiepotwierdzone(db, { teraz: poczatekPrzebiegu, kanalyOdswiezone, sprawyOdswiezone });
       return { ...licznik, bledy };
     } finally {
       trwa = false;

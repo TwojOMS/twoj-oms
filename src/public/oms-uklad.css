@@ -2211,10 +2211,11 @@
     /* jednej kolumny same — bez ani jednego progu wpisanego z reki.                      */
     .kafelki { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; margin-top: 1rem; align-items: start; }
     .kafel { background: var(--powierzchnia); border: 1px solid var(--ramka); border-radius: .4rem; padding: .7rem .8rem; }
-    .kafel-etykieta { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--tekst-przygaszony); font-weight: 700; }
+    .kafel-etykieta, .statystyki-teraz > h3 { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--tekst-przygaszony); font-weight: 700; }
     /* ⚠️ `tabular-nums` — ten sam powod, co przy `.liczba` wyzej: bez rownej szerokosci   */
     /* cyfr sasiednie kafelki maja wartosci o roznej dlugosci optycznej i rzad faluje.     */
     .kafel-wartosc { font-size: 1.35rem; font-weight: 600; margin-top: .2rem; font-variant-numeric: tabular-nums; }
+    .kafel-wartosc.zle { color: var(--blad-tekst); }
     .kafel-dopisek { font-size: .78rem; color: var(--tekst-przygaszony); font-variant-numeric: tabular-nums; }
     .kafel-delta { display: inline-block; margin-top: .35rem; font-size: .82rem; color: var(--tekst-przygaszony); font-variant-numeric: tabular-nums; }
     .kafel-delta--wzrost { color: var(--ok-tekst); }

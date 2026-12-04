@@ -1,6 +1,6 @@
 import { czyKanalAllegro } from './wysylka.js';
 import { idDokumentu } from './dokument-programu.js';
-import { dzienWarszawa } from './format-daty.js';
+import { dzienWarszawa, fmtDzienKrotko } from './format-daty.js';
 
 // Brzmienia zdań o stanie D (niżej) w JEDNYM miejscu.
 export const ODMOWA_ALLEGRO_PO_ZAMIANIE_NIP =
@@ -32,6 +32,23 @@ export function zdanieKartyPoZamianieNip(f) {
     `Kupujący ma w Allegro poprzednią fakturę (sprzed zamiany NIP-u), wysłaną ${dd}.${mm}. ` +
     `Nowej ${f.numer} panel nie wysyła sam.`
   );
+}
+
+/** Plakietka w tabeli dokumentów karty zamówienia. */
+export function plakietkaFakturyAllegro(f) {
+  if (f?.allegro_weryfikacja === 'REJECTED') {
+    return { tekst: 'Allegro odrzuciło plik', klasa: 'blokada', tytul: null };
+  }
+  if (!f?.allegro_wyslana_at || poZamianieNipWAllegro(f)) return null;
+  const weryfikacja =
+    f.allegro_weryfikacja === 'WAITING'
+      ? 'Allegro nie podaje jej wyniku — panel nie wie, czy plik przeszedł'
+      : f.allegro_weryfikacja || 'nieznana';
+  return {
+    tekst: `Wysłana do Allegro ${fmtDzienKrotko(f.allegro_wyslana_at)}`,
+    klasa: 'ok',
+    tytul: `Weryfikacja pliku: ${weryfikacja}.`,
+  };
 }
 
 /**

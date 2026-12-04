@@ -32,7 +32,10 @@
   <link rel="stylesheet" href="<%= zasob('oms-logowanie.css') %>"><% } %>
   <script src="<%= zasob('oms-podmenu.js') %>"></script>
 </head>
-<body>
+<body<% if (locals.progiWiadomosci) { %>
+  data-uwaga-h="<%= progiWiadomosci.uwagaH %>"
+  data-pilna-h="<%= progiWiadomosci.pilnaH %>"
+  data-termin-pilny-h="<%= progiWiadomosci.terminPilnyH %>"<% } %>>
   <%# Ekran bez własnego `panelStatusow` bierze liczby z pipeline'u (`licznikiStatusow`); `locals.`, bo
       układ renderują też testy menu bez kontekstu pipeline.js. %>
   <% const licznikiWspolne = locals.licznikiStatusow ?? null;

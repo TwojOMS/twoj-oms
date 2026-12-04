@@ -13,3 +13,5 @@ export function bezpiecznaNazwa(tekst, zastepnik = 'bez-numeru') {
     .replace(/^[_-]+|[_-]+$/g, '');
   return oczyszczone || zastepnik;
 }
+
+export const nazwaPlikuPdf = (przedrostek, numer) => `${przedrostek}_${bezpiecznaNazwa(numer)}.pdf`;

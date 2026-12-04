@@ -1533,13 +1533,8 @@
               <td title="<%= fmtDataCzas(z.faktura.utworzona_at) %>"><%= fmtDzien(z.faktura.utworzona_at) %></td>
               <td><%= kwotaFaktury ?? '—' %></td>
               <td>
-                <% if (pokazFakture && kanalAllegro) { %>
-                  <% if (z.faktura.allegro_weryfikacja === 'REJECTED') { %>
-                    <span class="waga waga--blokada">Allegro odrzuciło plik</span>
-                  <% } else if (z.faktura.allegro_wyslana_at && !zdanieAllegroPoZamianieNip) { %>
-                    <%# Po zamianie NIP-u nowa faktura dziedziczy datę wysłania poprzedniej — plakietka przeczyłaby zdaniu D pod tabelą. %>
-                    <span class="waga waga--ok" title="Weryfikacja pliku: <%= z.faktura.allegro_weryfikacja === 'WAITING' ? 'Allegro nie podaje jej wyniku — panel nie wie, czy plik przeszedł' : z.faktura.allegro_weryfikacja || 'nieznana' %>.">Wysłana do Allegro <%= fmtDzien(z.faktura.allegro_wyslana_at) %></span>
-                  <% } %>
+                <% if (pokazFakture && kanalAllegro && plakietkaAllegro) { %>
+                  <span class="waga waga--<%= plakietkaAllegro.klasa %>"<% if (plakietkaAllegro.tytul) { %> title="<%= plakietkaAllegro.tytul %>"<% } %>><%= plakietkaAllegro.tekst %></span>
                 <% } %>
                 <%# ⚠️ DOWODEM „JEST W KSEF" SA OBIE KOLUMNY. %>
                 <%# `ksef_status` niesie odpowiedz inFaktu Z CHWILI WYSTAWIENIA, a panel %>

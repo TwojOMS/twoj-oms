@@ -1,0 +1,58 @@
+<% if (w?.typ === 'POST_PURCHASE_ISSUE') { %>
+  <div class="pisz-zablokowane"><b>To problem z zakupem — odpowiedz w Allegro.</b></div>
+<% } else if (czySprawa && !rozmowa.mozeOdpisac) { %>
+  <div class="pisz-zablokowane">Allegro zamknęło czat tej sprawy</div>
+<% } else { %>
+  <%
+    // Ostrzegamy tylko w cudzej rozmowie: wolna albo przypisana do wyłączonego konta nie ma kogo uprzedzić.
+    const cudza = rozmowa.przypisanie?.kontoId != null && rozmowa.przypisanie.czynne && rozmowa.przypisanie.kontoId !== locals.kontoId ? rozmowa.przypisanie : null;
+  %>
+  <% if (cudza && locals.kontoId != null) { const imie = cudza.imie || cudza.login || ''; %>
+    <form class="cudza" method="post" action="<%= adres %>/przypisz<%= filtry.suffix %>" data-przypisz data-poprzednie="<%= cudza.kontoId %>">
+      <span class="mini-awatar" aria-hidden="true"><%= imie.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toLocaleUpperCase('pl') %></span>
+      <span>Rozmowę prowadzi <b><%= imie %></b>. Możesz odpowiedzieć — przypisanie się nie zmieni.</span>
+      <button class="btn btn--maly" type="submit" name="konto" value="ja" data-komunikat="Prowadzisz tę rozmowę.">Biorę</button>
+    </form>
+  <% } %>
+  <form class="pisz" method="post" enctype="multipart/form-data" action="<%= adres %>/odpowiedz<%= filtry.suffix %>"
+    data-message-compose data-draft-key="<%= kluczSzkicu %>">
+    <div class="pisz-tryb">
+      <label class="do" for="m-reply"><%= czySprawa
+        ? (rozmowa.rodzaj === 'reklamacja' ? 'W reklamacji' : 'W dyskusji') + ' Allegro — widzi klient i doradca Allegro'
+        : 'Do: ' + (rozmowa.rozmowca || 'kupujący') + ' przez Allegro · ' + rozmowa.konto %></label>
+    </div>
+    <div class="ramka-pisz">
+      <textarea id="m-reply" name="tresc" maxlength="<%= maks %>" rows="3" placeholder="Napisz odpowiedź… (możesz upuścić tu pliki)" required aria-keyshortcuts="R"><%= szkic || '' %></textarea>
+      <ul class="zal-wybrane" id="zal-wybrane" aria-label="Wybrane załączniki"></ul>
+      <div class="pisz-narz">
+        <button class="btn btn--maly narz" type="button" popovertarget="szablony">Szablony</button>
+        <button class="narz" type="button" data-message-attach hidden>Załącz</button>
+        <label for="m-files">Załącz pliki</label>
+        <input id="m-files" type="file" name="zalaczniki" multiple accept=".pdf,.png,.gif,.bmp,.tif,.tiff,.jpg,.jpeg" aria-describedby="m-file-limits">
+        <span class="licznik-znakow" id="m-count"><%= szkic.length %> / <%= maks %></span>
+      </div>
+    </div>
+    <p class="stan-szkicu" id="m-file-limits">PDF, PNG, GIF, BMP, TIFF, JPEG · 5 plików, do 5 MiB na plik i 20 MiB łącznie</p>
+    <p class="stan-szkicu" id="m-draft-status" role="status"></p>
+    <div class="pisz-dol">
+      <label><input type="checkbox" name="nastepna" value="1"> Po wysłaniu otwórz następną</label>
+      <span class="wyslij"><button type="submit" class="btn btn--glowny" aria-keyshortcuts="Control+Enter">Wyślij (Ctrl+Enter)</button></span>
+    </div>
+  </form>
+  <div id="szablony" class="menu kotwica-gora" popover>
+    <% if (szablony.length) { %>
+      <form method="get" action="<%= adres %>" data-wstaw-szablon>
+        <% for (const [nazwa, wartosc] of filtry.parametry) { %><input type="hidden" name="<%= nazwa %>" value="<%= wartosc %>"><% } %>
+        <label for="m-template">Wstaw szablon</label>
+        <select id="m-template" name="szablon">
+          <% szablony.forEach(s => { %><option value="<%= s.id %>"><%= s.nazwa %></option><% }) %>
+        </select>
+        <button class="btn btn--maly" type="submit">Wstaw</button>
+        <p><%= zamowienieSzablonow ? 'Pola z zamówienia nr ' + zamowienieSzablonow.numer + ' tego kupującego.' : 'Nie znaleziono zamówienia tego kupującego — pola z zamówienia zostaną puste.' %></p>
+        <% szablony.forEach(s => { %><template data-szablon="<%= s.id %>"><%= s.tekst %></template><% }) %>
+      </form>
+    <% } else { %>
+      <p>Brak własnych szablonów</p>
+    <% } %>
+  </div>
+<% } %>

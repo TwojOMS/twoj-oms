@@ -1,4 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
+import { wykonajMigracje } from '../../../src/core/baza.ts';
+import { modulWiadomosci } from '../../../src/moduly/wiadomosci/modul.ts';
+import { oznaczWyslane, zapiszDowod, zapiszWiadomosci } from '../../../src/oms/db/allegro-watki.js';
 import { openOmsDb } from '../../pomoc/testowe-dane-miesieczne.js';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 
@@ -55,6 +58,8 @@ beforeEach(() => {
   kolejny = 0;
 });
 
+afterEach(() => vi.useRealTimers());
+
 const wejdz = async (url) => {
   const app = buildOmsServer({ db, config });
   const odp = await app.inject({ method: 'GET', url, headers: naglowek });
@@ -65,13 +70,14 @@ const wejdz = async (url) => {
 const SIERPIEN = '/statystyki?od=2026-08-01&do=2026-08-31';
 
 describe('ekran /statystyki', () => {
-  it('odpowiada 200 i niesie trzy nagłówki sekcji', async () => {
+  it('odpowiada 200 i niesie cztery nagłówki sekcji', async () => {
     wstaw();
     const odp = await wejdz(SIERPIEN);
     expect(odp.statusCode).toBe(200);
     expect(odp.body).toContain('Rozkład przewoźników');
     expect(odp.body).toContain('Terminowość wysyłki');
     expect(odp.body).toContain('Metody płatności');
+    expect(odp.body).toContain('<h2>Wiadomości</h2>');
   });
 
   // ⚠️⚠️ UKŁAD SEKCJI TO KONWENCJA DOMU, KTÓREJ NIC NIE PILNOWAŁO. Pierwsza wersja ekranu
@@ -84,15 +90,66 @@ describe('ekran /statystyki', () => {
     wstaw();
     const odp = await wejdz(SIERPIEN);
     const sekcje = odp.body.split('<section class="panel">').slice(1);
-    // Trzy sekcje treści; pas zakresu ma własną klasę `panel--zakres`, więc tu nie wpada.
-    expect(sekcje).toHaveLength(3);
-    for (const s of sekcje) {
+    expect(sekcje).toHaveLength(4);
+    for (const [i, s] of sekcje.entries()) {
       const cialo = s.slice(0, s.indexOf('</section>'));
       expect(cialo).toContain('<div class="panel-glowa">');
       expect(cialo).toContain('<div class="panel-cialo">');
-      // Tabela MUSI stać w ciele, nie przed nim — inaczej padding jej nie obejmuje.
-      expect(cialo.indexOf('<div class="panel-cialo">')).toBeLessThan(cialo.indexOf('<table'));
+      const zawartosc = i === 3 ? '<div class="kafel">' : '<table';
+      expect(cialo.indexOf('<div class="panel-cialo">')).toBeLessThan(cialo.indexOf(zawartosc));
     }
+  });
+
+  it('pokazuje stan kolejki i medianę pierwszej odpowiedzi w sekcji Wiadomości na końcu', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-08-03T08:00:00Z'));
+    wykonajMigracje(db, [modulWiadomosci]);
+    const kanal = 'allegro_polcien';
+    db.prepare(
+      `INSERT INTO allegro_sprawy(kanal, issue_id, typ, status, buyer_login, pobrany_at, termin, czat_aktywny)
+       VALUES (?, 'sprawa-lniana', 'CLAIM', 'CLAIM_SUBMITTED', 'cma-w-sprawie', ?, ?, 1)`,
+    ).run(kanal, '2026-08-02T03:00:00Z', '2026-08-04T08:00:00Z');
+    db.prepare(
+      `INSERT INTO allegro_sprawy_czat(kanal, issue_id, message_id, rola, tresc, utworzona_at)
+       VALUES (?, 'sprawa-lniana', 'm', 'BUYER', 'Uszkodzony abażur', ?)`,
+    ).run(kanal, '2026-08-02T02:00:00Z');
+    for (const [id, koniec] of [
+      ['cma-szara', '03:00:00'],
+      ['cma-lniana', '05:00:00'],
+    ]) {
+      zapiszWiadomosci(db, kanal, id, [
+        { id: 'pytanie', createdAt: '2026-08-01T02:00:00Z', author: { isInterlocutor: true } },
+        { id: 'odpowiedz', createdAt: `2026-08-01T${koniec}Z`, author: { isInterlocutor: false } },
+      ]);
+    }
+    const dowod = zapiszDowod(
+      db,
+      { kanal, threadId: 'cma-lniana', rodzaj: 'formulka', tresc: 'Wr&oacute;cimy rano.' },
+      '2026-08-01T02:29:59Z',
+    );
+    oznaczWyslane(db, dowod.id, '2026-08-01T02:30:01Z');
+    zapiszWiadomosci(db, kanal, 'cma-lniana', [
+      { id: 'auto', createdAt: '2026-08-01T02:30:00Z', author: { isInterlocutor: false }, text: 'Wrócimy rano.' },
+    ]);
+
+    const odp = await wejdz('/statystyki?od=2026-08-01&do=2026-08-01');
+    expect(odp.statusCode).toBe(200);
+    const sekcja = odp.body.split('<section class="panel">').at(-1).split('</section>')[0];
+    expect(sekcja).toContain('<h2>Wiadomości</h2>');
+    expect(sekcja).toContain('<h3>Teraz</h3>');
+    expect(sekcja).toContain('Stan kolejki w tej chwili — nie zależy od wybranego okresu.');
+    expect(sekcja).toMatch(/Najdłużej czeka<\/div>\s*<div class="kafel-wartosc">1 d 6 h<\/div>/);
+    expect(sekcja).toMatch(/Ponad dobę<\/div>\s*<div class="kafel-wartosc zle">1<\/div>/);
+    expect(sekcja).toMatch(/Z terminem Allegro<\/div>\s*<div class="kafel-wartosc zle">1<\/div>/);
+    expect(sekcja).toMatch(
+      /<div class="kafelki kafelki--cztery">\s*<div class="kafel">\s*<div class="kafel-etykieta">Mediana pierwszej odpowiedzi<\/div>/,
+    );
+    expect(sekcja).toMatch(/Mediana pierwszej odpowiedzi<\/div>\s*<div class="kafel-wartosc">2 h<\/div>/);
+    expect(sekcja).toContain('<div class="kafel-dopisek">2026-08-01</div>');
+
+    const innyOkres = await wejdz('/statystyki?od=2026-08-02&do=2026-08-02');
+    expect(innyOkres.body).toMatch(/Mediana pierwszej odpowiedzi<\/div>\s*<div class="kafel-wartosc">—<\/div>/);
+    expect(innyOkres.body).toMatch(/Ponad dobę<\/div>\s*<div class="kafel-wartosc zle">1<\/div>/);
   });
 
   // ⚠️ ASERCJA CELUJE W WIERSZ TABELI, NIE W GOŁE SŁOWO. Gołe „Kurier DPD" trafiłoby też
@@ -168,6 +225,7 @@ describe('ekran /statystyki', () => {
     expect(odp.statusCode).toBe(200);
     expect(odp.body).toMatch(/Niepoprawna data/);
     expect(odp.body).not.toContain('Rozkład przewoźników');
+    expect(odp.body).not.toContain('<h2>Wiadomości</h2>');
   });
 
   // ⚠️ ODWRÓCONY zakres (od > do) to TEN SAM rodzaj błędu, nie osobny przypadek, który

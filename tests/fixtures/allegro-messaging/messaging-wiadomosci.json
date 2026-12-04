@@ -1,0 +1,59 @@
+{
+  "messages": [
+    {
+      "id": "6f1c2a90-0d3e-4b7a-9c11-5e2f7a8b9c01",
+      "status": "DELIVERED",
+      "type": "MESSAGE_CENTER",
+      "createdAt": "2026-11-17T12:36:38.386Z",
+      "thread": { "id": "Qm9va2luZ1RocmVhZC1wb2xjaWVuLTAwMDAwMDAwMDAx" },
+      "author": { "login": "polcien", "isInterlocutor": false },
+      "text": "Dzień dobry, przesyłamy instrukcję montażu w załączniku. Pozdrawiamy, Pracownia Półcień",
+      "subject": null,
+      "relatesTo": { "offer": null, "order": null },
+      "hasAdditionalAttachments": false,
+      "attachments": [
+        {
+          "fileName": "instrukcja-montazu.pdf",
+          "mimeType": "application/pdf",
+          "url": "https://upload.allegro.pl/message-center/message-attachments/0b7e5d41-2f6a-4c38-8e90-1a2b3c4d5e6f",
+          "status": "SAFE"
+        }
+      ]
+    },
+    {
+      "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "status": "DELIVERED",
+      "type": "MESSAGE_CENTER",
+      "createdAt": "2026-11-17T12:20:53.821Z",
+      "thread": { "id": "Qm9va2luZ1RocmVhZC1wb2xjaWVuLTAwMDAwMDAwMDAx" },
+      "author": { "login": "anna_k_lampy", "isInterlocutor": true },
+      "text": "Abażur przyszedł pęknięty, zdjęcie w załączniku.",
+      "subject": null,
+      "relatesTo": { "offer": null, "order": null },
+      "hasAdditionalAttachments": false,
+      "attachments": [
+        {
+          "fileName": "IMG_20261117_131902_abazur.jpg",
+          "mimeType": "image/jpeg",
+          "url": "https://upload.allegro.pl/message-center/message-attachments/9c8b7a65-4d3e-4f21-a0b9-c8d7e6f5a4b3",
+          "status": "SAFE"
+        }
+      ]
+    },
+    {
+      "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+      "status": "DELIVERED",
+      "type": "ASK_QUESTION",
+      "createdAt": "2026-11-17T09:54:02.629Z",
+      "thread": { "id": "Qm9va2luZ1RocmVhZC1wb2xjaWVuLTAwMDAwMDAwMDAx" },
+      "author": { "login": "anna_k_lampy", "isInterlocutor": true },
+      "text": "Czy do lampy wiszącej Emalia jest w zestawie żarówka?",
+      "subject": null,
+      "relatesTo": { "offer": null, "order": { "id": "29a8b7c6-d5e4-4f3a-b2c1-d0e9f8a7b6c5" } },
+      "hasAdditionalAttachments": false,
+      "attachments": []
+    }
+  ],
+  "offset": 0,
+  "limit": 20
+}

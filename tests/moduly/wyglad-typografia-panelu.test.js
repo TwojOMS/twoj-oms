@@ -57,7 +57,7 @@ describe('kolory', () => {
       'src/public/oms-uklad.css',
       'src/public/oms-design.css',
       'src/public/tabele-prz065.css',
-      'src/public/messages-prz065.css',
+      'src/public/wiadomosci.css',
     ])
       expect(czytaj(p)).not.toMatch(/#1f6b45|#19583a|#78c99e/i);
   });

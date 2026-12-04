@@ -246,7 +246,7 @@ describe('klient Allegro — faktura', () => {
   // w jednym pliku zostawiłoby drugi z listą, która milczy o połowie metod.
   // Podjazdy (22.09): trzy odczyty i jedno nieodwracalne zlecenie, z osobnym
   // kontraktem i blokadą w tests/oms/allegro-podjazdy-klient.test.js.
-  it('biała lista metod obejmuje teraz DOKŁADNIE pięćdziesiąt (dwadzieścia metod ofert)', () => {
+  it('klient ma dokładnie metody z białej listy', () => {
     const { k } = klient();
     expect(Object.keys(k).sort()).toEqual(
       [
@@ -265,7 +265,8 @@ describe('klient Allegro — faktura', () => {
         'pobierzPropozycjeWysylki',
         // ⚠️ `pobierzWatki` i `pobierzWiadomosci` — Centrum wiadomości (spec 2026-08-28),
         // wyłącznie odczyt (`GET /messaging/threads…`).
-        // `pobierzSprawy` tylko CZYTA `GET /sale/issues` — bariera zapisu bez zmian.
+        // Sprawy: odczyt listy i czatu, odpowiedź operatora oraz zapis jej załączników.
+        'pobierzCzatSprawy',
         'pobierzPrzesylkeWza',
         'pobierzPrzesylki',
         'pobierzSledzenie',
@@ -273,6 +274,8 @@ describe('klient Allegro — faktura', () => {
         'pobierzStanRealizacji',
         'pobierzWatki',
         'pobierzWiadomosci',
+        // Pobranie pliku kupującego to odczyt (`GET /messaging/message-attachments/{id}`).
+        'pobierzZalacznikWiadomosci',
         'pobierzZamowienia',
         'sprawdzZakresZamowien',
         'stanTworzeniaPrzesylki',
@@ -285,6 +288,7 @@ describe('klient Allegro — faktura', () => {
         'wgrajZalacznikWiadomosci',
         'wyslijPlikFaktury',
         'wyslijWiadomosc',
+        'wyslijWiadomoscWSprawie',
         'zglosFakture',
         'zlecPodjazd',
         // Wystawianie ofert — zapisy wylicza tests/oms/allegro-client-zapis.test.js.

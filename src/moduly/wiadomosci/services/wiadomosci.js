@@ -9,7 +9,7 @@ import { wczytajSzablonyWiadomosci } from '../../../oms/db/szablony-wiadomosci.j
 import { mailPotwierdzenia, mailPlatniczy, mailWlasny, mailWyslane } from '../szablony.js';
 import { DOMYSLNE } from '../../../domena/szablony-wiadomosci.js';
 import { bladOperatora } from '../../../domena/bledy.js';
-import { bezpiecznaNazwa } from '../../../domena/pliki.js';
+import { nazwaPlikuPdf } from '../../../domena/pliki.js';
 import { idDokumentuDla } from '../../../domena/dokument-programu.js';
 import { zdanieBrakuProgramu } from '../../../domena/wybor-programu.js';
 import { dzienWarszawa } from '../../../domena/format-daty.js';
@@ -90,9 +90,6 @@ export function createWiadomosci({
       dzis: dzienWarszawa(teraz()),
     };
   }
-
-  /** Nazwa pliku załącznika — ukośniki numeru dokumentu zamienia `bezpiecznaNazwa`. */
-  const nazwaPliku = (przedrostek, numer) => `${przedrostek}_${bezpiecznaNazwa(numer)}.pdf`;
 
   /**
    * Treść i załącznik gotowe do pokazania albo do wysłania.
@@ -184,7 +181,7 @@ export function createWiadomosci({
         throw bladOperatora('Panel nie ma usługi proform — PDF-u do załącznika nie ma skąd wziąć.');
       }
       const { bajty, numer } = proforma.pdf(k.proforma.id);
-      zalaczniki.push({ filename: nazwaPliku('Proforma', numer), content: bajty });
+      zalaczniki.push({ filename: nazwaPlikuPdf('Proforma', numer), content: bajty });
     } else if (temat_id === 'faktura') {
       // ⚠️ TEN SAM STRAŻNIK, DRUGA USŁUGA. Panel z pocztą, BEZ `INFAKT_*`, ale ze starą
       // fakturą w bazie pokazuje temat „Faktura" jako dostępny (bariera domeny pyta
@@ -216,7 +213,7 @@ export function createWiadomosci({
         });
       }
       const bajty = podglad && program.podgladPdf ? await program.podgladPdf(idPdf) : await program.pobierzPdf(idPdf);
-      zalaczniki.push({ filename: nazwaPliku('Faktura', k.faktura.numer), content: bajty });
+      zalaczniki.push({ filename: nazwaPlikuPdf('Faktura', k.faktura.numer), content: bajty });
       // WDT: do koperty dochodzi „Potwierdzenie wywozu towarów" do podpisu przez nabywcę.
       // Awaria składania NIE jest cicha i NIE wysyła faktury bez dokumentu wywozu:
       // odmowa z powodem (np. brak adresu sprzedawcy w konfiguracji) idzie tą samą drogą,
@@ -231,7 +228,7 @@ export function createWiadomosci({
             dzis: k.dzis,
           }),
         );
-        zalaczniki.push({ filename: nazwaPliku('Potwierdzenie_wywozu', k.faktura.numer), content: oswiadczenie });
+        zalaczniki.push({ filename: nazwaPlikuPdf('Potwierdzenie_wywozu', k.faktura.numer), content: oswiadczenie });
       }
     } else if (k.proforma?.plik_sciezka && proforma) {
       // PRZYPOMNIENIE dokłada aktualną proformę, gdy taka jest — klient dostaje razem
@@ -240,7 +237,7 @@ export function createWiadomosci({
       // ⚠️ Faktury do przypomnienia NIE dokładamy: klient dostał ją już własnym mailem,
       // a drugi egzemplarz tego samego dokumentu księgowego tylko myli.
       const { bajty, numer } = proforma.pdf(k.proforma.id);
-      zalaczniki.push({ filename: nazwaPliku('Proforma', numer), content: bajty });
+      zalaczniki.push({ filename: nazwaPlikuPdf('Proforma', numer), content: bajty });
       zalacznikProformy = numer;
     }
 

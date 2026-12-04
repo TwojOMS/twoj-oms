@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 export const MAKS_PLIK = 5 * 1024 * 1024;
 export const MAKS_RAZEM = 20 * 1024 * 1024;
 export const MAKS_PLIKOW = 5;
+export const MAKS_PRZYCHODZACY = 20 * 1024 * 1024;
 export function sprawdzNazwe(nazwa) {
   if (
     typeof nazwa !== 'string' ||
@@ -16,10 +17,7 @@ export function sprawdzNazwe(nazwa) {
     throw Error('Nieprawidłowa nazwa załącznika. Użyj nazwy bez ścieżki i znaków sterujących.');
   return nazwa;
 }
-export function sprawdzPlik(nazwa, bajty) {
-  sprawdzNazwe(nazwa);
-  if (!Buffer.isBuffer(bajty) || !bajty.length || bajty.length > MAKS_PLIK)
-    throw Error('Załącznik musi mieć rozmiar od 1 B do 5 MiB.');
+export function rozpoznajTyp(bajty) {
   const start = bajty.subarray(0, 8),
     ascii = start.toString('ascii');
   let mime, rozszerzenia;
@@ -45,14 +43,31 @@ export function sprawdzPlik(nazwa, bajty) {
     mime = 'image/tiff';
     rozszerzenia = ['tif', 'tiff'];
   }
+  return mime ? { mime, rozszerzenia } : null;
+}
+export function sprawdzPlik(nazwa, bajty) {
+  sprawdzNazwe(nazwa);
+  if (!Buffer.isBuffer(bajty) || !bajty.length || bajty.length > MAKS_PLIK)
+    throw Error('Załącznik musi mieć rozmiar od 1 B do 5 MiB.');
+  const typ = rozpoznajTyp(bajty);
   const extension = nazwa.split('.').at(-1).toLowerCase();
-  if (!mime || !rozszerzenia.includes(extension))
+  if (!typ?.rozszerzenia.includes(extension))
     throw Error('Dozwolone są pliki PDF, PNG, GIF, BMP, TIFF i JPEG z rozszerzeniem zgodnym z zawartością.');
-  return { nazwa, mime, rozmiar: bajty.length, sha256: createHash('sha256').update(bajty).digest('hex'), bajty };
+  return {
+    nazwa,
+    mime: typ.mime,
+    rozmiar: bajty.length,
+    sha256: createHash('sha256').update(bajty).digest('hex'),
+    bajty,
+  };
 }
 export async function odczytajOdpowiedz(req) {
   if (!req.isMultipart())
-    return { tresc: String(req.body?.tresc ?? ''), potwierdzam: req.body?.potwierdzam, pliki: [] };
+    return {
+      tresc: String(req.body?.tresc ?? ''),
+      nastepna: req.body?.nastepna,
+      pliki: [],
+    };
   const fields = {};
   const pliki = [];
   let razem = 0;
@@ -70,7 +85,7 @@ export async function odczytajOdpowiedz(req) {
         if (pliki.length > MAKS_PLIKOW) throw Error('Limit OMS: 5 załączników w jednej wiadomości.');
       } else {
         if (
-          !['tresc', 'potwierdzam'].includes(part.fieldname) ||
+          !['tresc', 'nastepna'].includes(part.fieldname) ||
           Object.hasOwn(fields, part.fieldname) ||
           part.valueTruncated
         )
@@ -82,5 +97,5 @@ export async function odczytajOdpowiedz(req) {
     error.szkic = String(fields.tresc ?? '');
     throw error;
   }
-  return { tresc: String(fields.tresc ?? ''), potwierdzam: fields.potwierdzam, pliki };
+  return { tresc: String(fields.tresc ?? ''), nastepna: fields.nastepna, pliki };
 }

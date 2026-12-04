@@ -30,11 +30,10 @@ const SKROTY = [
 
 // ⚠️ CZAS WARSZAWSKI, nie UTC — ta sama funkcja, co przy /raporty. Pierwszego dnia miesiaca
 // o 01:30 czasu polskiego `new Date().toISOString()` pokazuje jeszcze miesiac POPRZEDNI.
-const dzisiaj = () => dzienWarszawa(new Date().toISOString());
-
-export function zarejestrujTrasyStatystyk(app, { db, config }) {
+export function zarejestrujTrasyStatystyk(app, { db, config, statystykiRozmow, teraz }) {
   app.get('/statystyki', async (req, reply) => {
-    const dzien = dzisiaj();
+    const chwila = teraz();
+    const dzien = dzienWarszawa(chwila.toISOString());
     const { zakres, blad } = zakresZZapytania(req.query ?? {}, dzien);
     const skroty = SKROTY.map((klucz) => ({ klucz, etykieta: nazwaSkrotu(klucz, dzien) }));
     if (blad) {
@@ -59,6 +58,7 @@ export function zarejestrujTrasyStatystyk(app, { db, config }) {
       nazwa: nazwaOkresu(zakres),
       skroty,
       ...statystyki,
+      wiadomosci: statystykiRozmow({ teraz: chwila, od: zakres.od, do: zakres.do }),
       // Pasek zastrzezenia zalezy WYLACZNIE od zakresu, nie od tego, czy cos znaleziono:
       // pusty styczen ma ten sam powod pustki, co styczen z jednym zamowieniem.
       przedOmsem: !pierwszyDzien || zakres.od < pierwszyDzien,

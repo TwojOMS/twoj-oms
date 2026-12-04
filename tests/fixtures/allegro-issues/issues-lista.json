@@ -1,0 +1,72 @@
+{
+  "issues": [
+    {
+      "id": "7d6c5b4a-3928-4171-8e6f-5d4c3b2a1908",
+      "type": "CLAIM",
+      "referenceNumber": "RK-00012345",
+      "decisionDueDate": "2026-12-17T22:59:59Z",
+      "openedDate": "2026-12-03T06:39:43.147Z",
+      "subject": "Brak elementu montażowego",
+      "checkoutForm": { "id": "29a8b7c6-d5e4-4f3a-b2c1-d0e9f8a7b6c5", "createdAt": "2026-11-28T12:41:32.008Z" },
+      "buyer": { "id": "51234567", "login": "robert_w82" },
+      "currentState": {
+        "status": "CLAIM_SUBMITTED",
+        "statusDueDate": "2026-12-17T22:59:59Z",
+        "chatActive": true,
+        "returnRequired": false
+      },
+      "chat": {
+        "lastMessage": { "status": "BUYER_REPLIED", "createdAt": "2026-12-03T11:49:44.881Z" },
+        "messagesCount": 4,
+        "initialMessage": {
+          "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+          "text": "W paczce brakuje rozety sufitowej do lampy wiszącej.",
+          "attachments": [],
+          "createdAt": "2026-12-03T06:39:43.170Z",
+          "author": { "login": "robert_w82", "role": "BUYER" }
+        }
+      },
+      "expectations": [{ "name": "REPAIR", "refund": null }],
+      "description": null,
+      "product": { "id": "c0ffee00-1111-4222-8333-444455556666" },
+      "offer": { "id": "17654321098", "quantity": 1 },
+      "reason": { "description": "W paczce brakuje rozety sufitowej.", "type": "MISSING_PRODUCT_ELEMENT" },
+      "right": "COMPLAINT",
+      "attachments": []
+    },
+    {
+      "id": "8e7d6c5b-4a39-4282-9f70-6e5d4c3b2a19",
+      "type": "DISPUTE",
+      "referenceNumber": null,
+      "decisionDueDate": null,
+      "openedDate": "2026-05-23T19:05:14.958Z",
+      "subject": "Nie otrzymałem przedmiotu",
+      "checkoutForm": { "id": "3ab9c8d7-e6f5-4a4b-c3d2-e1f0a9b8c7d6", "createdAt": "2026-05-13T17:37:32.169Z" },
+      "buyer": { "id": "52345678", "login": "kasia_m_1990" },
+      "currentState": {
+        "status": "DISPUTE_CLOSED",
+        "statusDueDate": "2026-05-25T22:00:00Z",
+        "chatActive": false,
+        "returnRequired": null
+      },
+      "chat": {
+        "lastMessage": { "status": "ALLEGRO_ADVISOR_REPLIED", "createdAt": "2026-05-26T05:48:47.336Z" },
+        "messagesCount": 8,
+        "initialMessage": {
+          "id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+          "text": "Paczka nie dotarła.",
+          "attachments": [],
+          "createdAt": "2026-05-23T19:05:14.958Z",
+          "author": { "login": "kasia_m_1990", "role": "BUYER" }
+        }
+      },
+      "expectations": null,
+      "description": null,
+      "product": null,
+      "offer": null,
+      "reason": null,
+      "right": null,
+      "attachments": []
+    }
+  ]
+}

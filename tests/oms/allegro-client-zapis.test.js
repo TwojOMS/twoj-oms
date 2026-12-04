@@ -16,6 +16,9 @@ const ustawienia = {
 };
 const tokeny = { waznyToken: async () => 'TOKEN' };
 const ID = 'ID';
+const ID_SPRAWY = 'c0ffee00-1111-4222-8333-444455556666';
+const ID_PLIKU_SPRAWY = '33333333-aaaa-4bbb-8ccc-dddddddddddd';
+const UPLOAD_SPRAWY = 'https://upload.allegro.pl.allegrosandbox.pl/sale/issues/attachments/' + ID_PLIKU_SPRAWY;
 const PDF = Buffer.from('%PDF-1.4 przykład');
 
 // Argumenty dla KAŻDEJ metody klienta — takie, żeby przeszła kontrole przed siecią.
@@ -51,10 +54,14 @@ const ARGUMENTY = {
   pobierzPodjazd: [ID],
   pobierzWatki: [],
   pobierzWiadomosci: [ID],
+  // Pobranie pliku kupującego to GET, bez zapisu po stronie Allegro.
+  pobierzZalacznikWiadomosci: [ID],
   wyslijWiadomosc: [ID, 'Dzień dobry'],
   deklarujZalacznikWiadomosci: ['faktura.pdf', 100],
   wgrajZalacznikWiadomosci: [ID, PDF, 'application/pdf'],
   pobierzSprawy: [],
+  pobierzCzatSprawy: [ID_SPRAWY],
+  wyslijWiadomoscWSprawie: [ID_SPRAWY, 'Dzień dobry', [{ nazwa: 'instrukcja.pdf', bajty: PDF }]],
   utworzOferte: [{ name: 'Lampa', external: { id: 'oms-1' } }],
   edytujOferte: [ID, { publication: { status: 'ACTIVE' } }],
   stanOperacji: [`/sale/product-offers/${ID}/operations/${ID}`],
@@ -94,6 +101,10 @@ const ZAPISY = [
   'POST /messaging/message-attachments',
   'PUT /messaging/message-attachments/{id}',
   'POST /messaging/threads/{id}/messages',
+  // Sprawy: odpowiedź operatora z plikiem wgranym na adres z deklaracji.
+  'POST /sale/issues/attachments',
+  'PUT upload:/sale/issues/attachments/{id}',
+  'POST /sale/issues/{id}/message',
   // Wystawianie ofert (bez kasowania).
   'POST /sale/product-offers',
   'PATCH /sale/product-offers/{id}',
@@ -135,6 +146,10 @@ function szpieg() {
   const wolania = [];
   const fetchImpl = async (url, opcje = {}) => {
     wolania.push({ url, metoda: opcje.method ?? 'GET' });
+    if (url === ustawienia.api + '/sale/issues/attachments') {
+      return Response.json({ id: ID_PLIKU_SPRAWY }, { status: 201, headers: { Location: UPLOAD_SPRAWY } });
+    }
+    if (url === UPLOAD_SPRAWY) return Response.json({ id: ID_PLIKU_SPRAWY });
     return {
       ok: true,
       status: 200,
@@ -151,7 +166,7 @@ function znormalizuj({ url, metoda }) {
   const host = u.host.startsWith('upload.') ? 'upload:' : '';
   const sciezka = u.pathname
     .split('/')
-    .map((s) => (s === ID ? '{id}' : s))
+    .map((s) => ([ID, ID_SPRAWY, ID_PLIKU_SPRAWY].includes(s) ? '{id}' : s))
     .join('/');
   return `${metoda} ${host}${sciezka}`;
 }

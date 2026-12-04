@@ -1,5 +1,13 @@
-import { MAKS_PLIK, sprawdzNazwe } from '../../moduly/wiadomosci/zalaczniki.js';
+import {
+  MAKS_PLIK,
+  MAKS_PLIKOW,
+  MAKS_PRZYCHODZACY,
+  MAKS_RAZEM,
+  sprawdzNazwe,
+  sprawdzPlik,
+} from '../../moduly/wiadomosci/zalaczniki.js';
 import { transport } from '../../integracje/transport.js';
+import { HOSTY_ALLEGRO } from './dcr.ts';
 // Jedyne miejsce w OMS, ktore robi HTTP do Allegro.
 //
 // ⚠️ ZAPIS JEST BIAŁĄ LISTĄ, NIE ZAKAZEM: zamiast „ten klient wyłącznie czyta" stoi tu
@@ -18,6 +26,11 @@ import { transport } from '../../integracje/transport.js';
 //   POST /messaging/threads/{threadId}/messages                (WIADOMOSC DO KUPUJACEGO)
 // To zapis NIEODWRACALNY — nie wydaje pieniedzy, ale po drugiej stronie jest czlowiek,
 // ktory dostaje powiadomienie. Limit 2000 znakow sprawdzamy PRZED wyjsciem do sieci.
+//
+// ⚠️ W DYSKUSJI LUB REKLAMACJI OPERATOR ODPOWIADA PRZEZ:
+//   POST /sale/issues/{issueId}/message
+//   POST /sale/issues/attachments                            (deklaracja pliku)
+//   PUT  <Location z deklaracji>                             (bajty pliku)
 //
 // ⚠️ `POST /order/checkout-forms/{id}/shipments` JEST DALEJ ZAKAZANE — i to NIE JEST to samo,
 // co wywolania wyzej. Tamto DOPISUJE do zamowienia numer listu paczki nadanej GDZIE INDZIEJ,
@@ -69,6 +82,21 @@ const AKCEPTUJEMY = 'application/vnd.allegro.public.v1+json';
 // `public.v1` i ma tak zostac — `beta.v1` na zasobie stabilnym to proszenie sie o 406
 // w druga strone.
 const AKCEPTUJEMY_BETA = 'application/vnd.allegro.beta.v1+json';
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function sciezkaSprawy(issueId) {
+  if (typeof issueId !== 'string' || !UUID.test(issueId)) throw Error('Nieprawidłowy identyfikator sprawy.');
+  return '/sale/issues/' + issueId;
+}
+
+function trescWiadomosci(tekst) {
+  const tresc = String(tekst ?? '');
+  if (tresc.trim() === '') throw new Error('Allegro: pusta wiadomość — nie wysyłam.');
+  if (tresc.length > MAKS_ZNAKOW_WIADOMOSCI) {
+    throw new Error(`Allegro: wiadomość ma ${tresc.length} znaków, limit to ${MAKS_ZNAKOW_WIADOMOSCI}.`);
+  }
+  return tresc;
+}
 
 // ⚠️ ALLEGRO WYMAGA STREFY W DATACH FILTRA, A KONFIGURACJA JEJ NIE MA.
 //
@@ -169,6 +197,8 @@ export const LIMIT_ZAPYTANIA_WIADOMOSCI_MS = 15 * 1000;
 // wiadomo, czy kupujacy ja dostal. A powtorka nie jest darmowa — to druga wiadomosc
 // u czlowieka.
 export const LIMIT_WYSYLKI_WIADOMOSCI_MS = 20 * 1000;
+export const LIMIT_DEKLARACJI_ZALACZNIKA_MS = 30 * 1000;
+export const LIMIT_WGRANIA_ZALACZNIKA_MS = 30 * 1000;
 
 // ⚠️ `/sale/issues` pozwala na `limit` do 100 — inaczej niz `/messaging/threads` (20). To dwa
 // rozne zasoby i dwa rozne sufity; sklejenie ich w jedna stala urwaloby strone spraw albo
@@ -283,7 +313,7 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
   // glosno i przy pierwszym uruchomieniu, a nie dopiero przy milczacym Allegro.
   // ⚠️ `akceptuj` Z WARTOSCIA DOMYSLNA — dopisanie parametru nie ma prawa cicho zmienic
   // naglowka na kilkunastu istniejacych wywolaniach. Podaje go WYLACZNIE ten, kto musi.
-  async function get(sciezka, limitMs, akceptuj = AKCEPTUJEMY, { zRetryAfter = false, jezyk = null } = {}) {
+  async function odpowiedzGet(sciezka, limitMs, akceptuj, jezyk) {
     // Token bierzemy PRZY KAZDYM ZADANIU, nie raz na zycie klienta: przebieg pollera chodzi
     // po wielu stronach i potrafi przekroczyc waznosc tokenu w polowie. `waznyToken()` samo
     // pilnuje terminu i odswieza.
@@ -312,6 +342,11 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
       // inaczej twardy limit dalby sie zgubic po cichu w jednym miejscu uzycia.
       signal: AbortSignal.timeout(limitMs),
     });
+    return { r, token };
+  }
+
+  async function get(sciezka, limitMs, akceptuj = AKCEPTUJEMY, { zRetryAfter = false, jezyk = null } = {}) {
+    const { r, token } = await odpowiedzGet(sciezka, limitMs, akceptuj, jezyk);
     // Kod HTTP, ścieżka bez parametrów i ograniczony opis z białej listy bladHttp.
     // Komunikat ląduje w bazie i na ekranie (reguła: sekrety nie wychodzą).
     if (!r.ok) throw await bladHttp(r, sciezka, token);
@@ -351,10 +386,10 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
   // w `Location` i `Retry-After`, a `303` (przy `redirect: 'manual'`) znaczy „gotowe".
   // `wyslijJson` zostaje bez zmian: kilkanaście wywołań czeka tam wyłącznie na ciało.
   // `cialo === undefined` = bez ciała i bez Content-Type (odczyt stanu operacji).
-  async function wyslijJsonPelne(sciezka, metoda, cialo, limitMs, { redirect } = {}) {
+  async function wyslijJsonPelne(sciezka, metoda, cialo, limitMs, { redirect, typ = AKCEPTUJEMY } = {}) {
     const token = await tokeny.waznyToken();
-    const headers = { Authorization: `Bearer ${token}`, Accept: AKCEPTUJEMY, 'User-Agent': ustawienia.userAgent };
-    if (cialo !== undefined) headers['Content-Type'] = AKCEPTUJEMY;
+    const headers = { Authorization: `Bearer ${token}`, Accept: typ, 'User-Agent': ustawienia.userAgent };
+    if (cialo !== undefined) headers['Content-Type'] = typ;
     const r = await http(`${ustawienia.api}${sciezka}`, {
       method: metoda,
       headers,
@@ -1276,6 +1311,39 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
     return { wiadomosci: Array.isArray(d?.messages) ? d.messages : [] };
   }
 
+  async function pobierzZalacznikWiadomosci(id) {
+    if (typeof id !== 'string' || !id.length || id.length > 128 || /[^A-Za-z0-9_-]/.test(id))
+      throw new Error('Nieprawidłowy identyfikator załącznika.');
+    const sciezka = `/messaging/message-attachments/${id}`;
+    const { r } = await odpowiedzGet(sciezka, LIMIT_ZAPYTANIA_WIADOMOSCI_MS, '*/*');
+    if (!r.ok) {
+      // Odpowiedź błędu także może mieć nieograniczoną treść.
+      await r.body?.cancel().catch(() => {});
+      throw Object.assign(new Error(`Allegro: HTTP ${r.status} przy pobieraniu załącznika`), { status: r.status });
+    }
+
+    const czytnik = r.body?.getReader();
+    const fragmenty = [];
+    let rozmiar = 0;
+    if (czytnik) {
+      try {
+        while (true) {
+          const { done, value } = await czytnik.read();
+          if (done) break;
+          rozmiar += value.byteLength;
+          if (rozmiar > MAKS_PRZYCHODZACY) {
+            await czytnik.cancel().catch(() => {});
+            throw Object.assign(new Error('Plik za duży.'), { code: 'ZA_DUZY' });
+          }
+          fragmenty.push(value);
+        }
+      } finally {
+        czytnik.releaseLock();
+      }
+    }
+    return { bajty: Buffer.concat(fragmenty, rozmiar), mime: r.headers.get('content-type') ?? '' };
+  }
+
   // ⚠️⚠️ WYWOLANIE NIEODWRACALNE — po drugiej stronie jest czlowiek, ktory dostaje
   // powiadomienie. Walidacja idzie PRZED wyjsciem do sieci z dwoch powodow:
   //   • przekroczenie limitu Allegro odbilo by jako „HTTP 400", a z tego komunikatu nikt nie
@@ -1289,7 +1357,12 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
     sprawdzNazwe(nazwa);
     if (!Number.isInteger(rozmiar) || rozmiar < 1 || rozmiar > MAKS_PLIK)
       throw Error('Allegro: rozmiar załącznika musi mieścić się w 5 MiB.');
-    const wynik = await wyslijJson('/messaging/message-attachments', 'POST', { filename: nazwa, size: rozmiar }, 30000);
+    const wynik = await wyslijJson(
+      '/messaging/message-attachments',
+      'POST',
+      { filename: nazwa, size: rozmiar },
+      LIMIT_DEKLARACJI_ZALACZNIKA_MS,
+    );
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(wynik?.id || ''))
       throw Error('Allegro nie zwróciło identyfikatora deklaracji załącznika.');
     return wynik;
@@ -1312,7 +1385,7 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
         'User-Agent': ustawienia.userAgent,
       },
       body: bajty,
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(LIMIT_WGRANIA_ZALACZNIKA_MS),
     });
     if (!r.ok) throw await bladHttp(r, sciezka, token);
     const wynik = await r.json();
@@ -1320,11 +1393,7 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
     return wynik;
   }
   async function wyslijWiadomosc(threadId, tekst, zalaczniki = []) {
-    const tresc = String(tekst ?? '');
-    if (tresc.trim() === '') throw new Error('Allegro: pusta wiadomość — nie wysyłam.');
-    if (tresc.length > MAKS_ZNAKOW_WIADOMOSCI) {
-      throw new Error(`Allegro: wiadomość ma ${tresc.length} znaków, limit to ${MAKS_ZNAKOW_WIADOMOSCI}.`);
-    }
+    const tresc = trescWiadomosci(tekst);
     return wyslijJson(
       `/messaging/threads/${encodeURIComponent(threadId)}/messages`,
       'POST',
@@ -1333,10 +1402,8 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
     );
   }
 
-  // Dyskusje i reklamacje. ⚠️⚠️ RUSZTOWANIE TYMCZASOWE: `/sale/disputes` Allegro usunęło,
-  // a te sprawy przechodzą do Centrum wiadomości jako wątki POST_PURCHASE_ISSUE i mają być
-  // obsługiwane WYŁĄCZNIE przez `/messaging`. Gdy to nastąpi, ta metoda ma ZNIKNĄĆ razem
-  // z moduly/wiadomosci/services/dyskusje.js, a nie zostac „na wszelki wypadek".
+  // `/sale/issues` jest źródłem dyskusji i reklamacji. Panel odświeża z niego lustro spraw,
+  // a odpowiedzi operatora wysyła do czatu sprawy w tym samym zasobie.
   //
   // ⚠️ KSZTAŁT ODPOWIEDZI. Odpowiedz ma
   // DOKLADNIE JEDNO pole najwyzszego poziomu: `issues` (tablica).
@@ -1354,6 +1421,84 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
       sprawy: Array.isArray(d?.issues) ? d.issues : [],
       razem: Number.isFinite(Number(d?.totalCount)) ? Number(d.totalCount) : null,
     };
+  }
+
+  async function pobierzCzatSprawy(issueId) {
+    const wynik = await get(sciezkaSprawy(issueId) + '/chat', LIMIT_ZAPYTANIA_WIADOMOSCI_MS, AKCEPTUJEMY_BETA);
+    if (!Array.isArray(wynik?.chat)) return [];
+    return wynik.chat.toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  }
+
+  async function wgrajZalacznikSprawy({ nazwa, rozmiar, bajty, mime }) {
+    const { dane, location } = await wyslijJsonPelne(
+      '/sale/issues/attachments',
+      'POST',
+      { fileName: nazwa, size: rozmiar },
+      LIMIT_DEKLARACJI_ZALACZNIKA_MS,
+      { typ: AKCEPTUJEMY_BETA },
+    );
+    const adres = URL.parse(location ?? '');
+    const hostApi = URL.parse(ustawienia.api)?.hostname;
+    const domena =
+      hostApi === new URL(HOSTY_ALLEGRO.sandbox.api).hostname
+        ? 'allegrosandbox.pl'
+        : hostApi === new URL(HOSTY_ALLEGRO.produkcja.api).hostname
+          ? 'allegro.pl'
+          : null;
+    if (
+      !UUID.test(dane?.id ?? '') ||
+      adres?.protocol !== 'https:' ||
+      adres.username ||
+      adres.password ||
+      !domena ||
+      (adres.hostname !== domena && !adres.hostname.endsWith('.' + domena))
+    ) {
+      throw Error('Allegro nie potwierdziło deklaracji załącznika sprawy.');
+    }
+
+    // Location jest jednorazowe i może zawierać poświadczenie. Nie zapisujemy go w błędach.
+    const token = await tokeny.waznyToken();
+    const r = await http(location, {
+      method: 'PUT',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        Accept: AKCEPTUJEMY_BETA,
+        'Content-Type': mime,
+        'User-Agent': ustawienia.userAgent,
+      },
+      body: bajty,
+      redirect: 'error',
+      signal: AbortSignal.timeout(LIMIT_WGRANIA_ZALACZNIKA_MS),
+    }).catch(() => {
+      throw Error('Allegro: nie udało się wgrać załącznika sprawy.');
+    });
+    if (!r.ok) {
+      await r.body?.cancel().catch(() => {});
+      throw Error(`Allegro: HTTP ${r.status} przy wgrywaniu załącznika sprawy.`);
+    }
+    const wynik = await r.json().catch(() => null);
+    if (wynik?.id !== dane.id) throw Error('Allegro nie potwierdziło identyfikatora wgranego załącznika sprawy.');
+    return { id: dane.id };
+  }
+
+  async function wyslijWiadomoscWSprawie(issueId, tekst, zalaczniki = []) {
+    const sciezka = sciezkaSprawy(issueId) + '/message';
+    const text = trescWiadomosci(tekst);
+    if (zalaczniki.length > MAKS_PLIKOW) throw Error('Limit OMS: 5 załączników w jednej wiadomości.');
+    const pliki = zalaczniki.map(({ nazwa, bajty }) => sprawdzPlik(nazwa, bajty));
+    if (pliki.reduce((razem, plik) => razem + plik.rozmiar, 0) > MAKS_RAZEM)
+      throw Error('Limit OMS: 20 MiB załączników w jednej wiadomości.');
+
+    const attachments = [];
+    for (const plik of pliki) attachments.push(await wgrajZalacznikSprawy(plik));
+    const { dane } = await wyslijJsonPelne(
+      sciezka,
+      'POST',
+      { text, type: 'REGULAR', ...(attachments.length ? { attachments } : {}) },
+      LIMIT_WYSYLKI_WIADOMOSCI_MS,
+      { typ: AKCEPTUJEMY_BETA },
+    );
+    return dane;
   }
 
   return {
@@ -1389,8 +1534,11 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
     pobierzWiadomosci,
     wyslijWiadomosc,
     deklarujZalacznikWiadomosci,
+    pobierzZalacznikWiadomosci,
     wgrajZalacznikWiadomosci,
     pobierzSprawy,
+    pobierzCzatSprawy,
+    wyslijWiadomoscWSprawie,
     // Wystawianie ofert (zapisy w nagłówku pliku; bez kasowania).
     utworzOferte,
     edytujOferte,

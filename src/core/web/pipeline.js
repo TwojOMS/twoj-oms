@@ -29,19 +29,28 @@ import { indeksListy } from '../../oms/db/indeks-listy.js';
 import { menuKontaDla } from '../../domena/menu-konta.js';
 import { maDostepDoAdresu, tytulEkranuDlaAdresu } from '../../domena/ekrany.js';
 import { fmtDataCzas, fmtDataCzasKrotko, fmtKiedy } from '../../domena/format-daty.js';
+import { pasTerminu } from '../../domena/rozmowy.js';
 import { etapPrzesylki, etykietaEtapu, dniKalendarzowe } from '../../domena/etap-przesylki.js';
 import { etykietaWysylki, nazwaDostawy } from '../../domena/wysylka.js';
 import { zlotowki } from '../../domena/kwoty.js';
 import { klasaStatusu, modyfikatorStatusu } from './klasa-statusu.js';
 // Licznik przy „Wiadomości” jest dodatkiem do menu — jego awaria nie może
 // wywalić strony (jak liczniki statusów niżej), menu pokazuje się wtedy bez plakietki.
-function licznikWiadomosciDlaMenu(db, req) {
+function licznikWiadomosciDlaMenu(db, req, policzMojeWiadomosci) {
+  let licznikWiadomosci = 0;
+  let mojeWiadomosci = 0;
   try {
-    return liczbaWatkowCzekajacych(db);
+    licznikWiadomosci = liczbaWatkowCzekajacych(db);
   } catch (e) {
     req.log?.error?.(e, 'menu: licznik wiadomości niepoliczony');
-    return 0;
   }
+  try {
+    const kontoId = req.konto?.id;
+    if (kontoId != null) mojeWiadomosci = policzMojeWiadomosci?.(kontoId) ?? 0;
+  } catch (e) {
+    req.log?.error?.(e, 'menu: licznik moich wiadomości niepoliczony');
+  }
+  return { licznikWiadomosci, mojeWiadomosci };
 }
 
 // Liczniki statusów zamówień do bocznego menu na ekranach, które nie niosą własnego `panelStatusow`
@@ -136,7 +145,12 @@ function dzwonekDlaKonta(req, odczytDzwonka) {
   }
 }
 
-export function registerWeb(app, { db, config, odczytDzwonka = undefined }) {
+/**
+ * @param {any} app
+ * @param {{db: any, config: any, odczytDzwonka?: (konto: any) => object,
+ *   policzMojeWiadomosci?: (kontoId: number) => number}} opcje
+ */
+export function registerWeb(app, { db, config, odczytDzwonka, policzMojeWiadomosci }) {
   // Ten sam znak w belce i na karcie; bez konfiguracji karta używa PNG 32 px z paczki.
   const logo = config.marka?.logoPlik ? wczytajLogo(config.marka.logoPlik) : null;
   const znak = logoInstalacji(db, {
@@ -200,6 +214,7 @@ export function registerWeb(app, { db, config, odczytDzwonka = undefined }) {
       fmtDataCzas,
       fmtDataCzasKrotko,
       fmtKiedy,
+      pasTerminu,
       klasaStatusu,
       modyfikatorStatusu,
       etykietaStatusu: (klucz) => klucz,
@@ -344,12 +359,11 @@ export function registerWeb(app, { db, config, odczytDzwonka = undefined }) {
         // oraz tych samych praw co strażnik. Lista i karta nadpisują wyłącznie
         // `panelStatusow`, bo jako jedyne znają rzeczywiste liczniki i aktywny filtr.
         nawigacja,
-        licznikWiadomosci: nawigacja.boczne?.some((g) => g.pozycje.some((p) => p.klucz === 'wiadomosci'))
-          ? // W trybie próby (piaskownica, demo) wątki są z atrapy — plakietka „czeka na odpowiedź” byłaby szumem.
-            config.proba === true
-            ? 0
-            : licznikWiadomosciDlaMenu(db, req)
-          : 0,
+        ...(nawigacja.boczne?.some((g) => g.pozycje.some((p) => p.klucz === 'wiadomosci')) &&
+        // W trybie próby (piaskownica, demo) wątki są z atrapy — plakietka „czeka na odpowiedź” byłaby szumem.
+        config.proba !== true
+          ? licznikWiadomosciDlaMenu(db, req, policzMojeWiadomosci)
+          : { licznikWiadomosci: 0, mojeWiadomosci: 0 }),
         modulWlaczony: (modul) => !odlozoneEkrany.includes(modul),
         // Kontrolki pytaja o SWOJ adres. Mapowanie adres -> zakres pozostaje jedno,
         // wspolne ze straznikiem; widok nie utrzymuje drugiej listy praw.

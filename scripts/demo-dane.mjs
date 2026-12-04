@@ -26,6 +26,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ustawCzynne, zalozKonto } from '../src/core/bezpieczenstwo/konta.js';
 import { stanyKanalowAtrapy } from '../deploy/proba/atrapy/kanaly.mjs';
 import { skrotKlucza } from '../src/domena/klucze-api.js';
 import { scalMigawke } from '../src/domena/migawka-powiadomien.js';
@@ -38,7 +39,19 @@ import { utworzZamowienieReczne } from '../src/oms/db/zamowienia-reczne.js';
 import { dodajZwrot, oznaczPieniadzeOddane, zarezerwujKorekte, zapiszKorekte } from '../src/oms/db/zwroty.js';
 import { dodajWplateReczna } from '../src/oms/db/platnosci.js';
 import { zapiszWiadomosc } from '../src/oms/db/wiadomosci.js';
-import { zamknijWatek } from '../src/oms/db/allegro-watki.js';
+import {
+  oznaczWyslane,
+  zamknijWatek,
+  zapiszDowod,
+  zapiszWatek,
+  zapiszWiadomosci,
+} from '../src/oms/db/allegro-watki.js';
+import { ID_METADANYCH_CZATU, STATUSY_OTWARTE } from '../src/moduly/wiadomosci/services/dyskusje.js';
+import { przypisz } from '../src/moduly/wiadomosci/services/przypisania.js';
+import {
+  createPobieranieZalacznikow,
+  katalogZalacznikow,
+} from '../src/moduly/wiadomosci/services/pobieranie-zalacznikow.js';
 import { odrzuc } from '../src/oms/db/ostrzezenia.js';
 import { zapiszMigawke } from '../src/oms/db/powiadomienia-migawka.js';
 import { zapiszRecznyKoszt } from '../src/oms/db/koszty.js';
@@ -110,6 +123,111 @@ export const ENV_DEMO = Object.freeze({
 });
 
 const DOBA = 86400000;
+
+const ROZMOWY_DEMO = [
+  {
+    id: 'demo-watek-1',
+    konto: 'allegro',
+    typ: 'ASK_QUESTION',
+    wiadomosci: [
+      [-3100, 'BUYER', WATKI_ALLEGRO[0].pytanie],
+      [-3040, 'SELLER', WATKI_ALLEGRO[0].odpowiedz],
+    ],
+  },
+  {
+    id: 'demo-watek-zdjecie',
+    konto: 'allegro',
+    prowadzi: 'daria',
+    nieprzeczytany: true,
+    wiecejZalacznikow: true,
+    wiadomosci: [[-14, 'BUYER', 'Na zdjęciu widać odcień klosza. Czy macie do niego ciemniejszą podstawę?']],
+    zalaczniki: [
+      { nazwa: 'klosz-z-bliska.jpg', plik: 'stolowa-abazur.jpg', mime: 'image/jpeg' },
+      { nazwa: 'widok-z-boku.jpg' },
+    ],
+  },
+  {
+    id: 'demo-watek-protokol',
+    konto: 'allegro-outlet',
+    prowadzi: 'olaf',
+    nieprzeczytany: true,
+    wiadomosci: [
+      [-1660, 'BUYER', 'Karton był wgnieciony od spodu. Załączam protokół i proszę o informację, jak wymienić klosz.'],
+    ],
+    zalaczniki: [{ nazwa: 'protokol-doreczenia.pdf', mime: 'application/pdf' }],
+  },
+  {
+    id: 'demo-watek-formulka',
+    konto: 'allegro-outlet',
+    prowadzi: 'daria',
+    wiadomosci: [
+      [-380, 'BUYER', 'Czy mogę dokupić drugi lniany abażur do tej samej lampy?'],
+      [-379, 'SELLER', 'Dziękujemy za wiadomość. Pracownia Półcień odpowiada w dni robocze między 8:00 a 16:00.'],
+    ],
+    formulka: true,
+  },
+  {
+    id: 'demo-watek-podziekowanie',
+    konto: 'allegro',
+    prowadzi: null,
+    wiadomosci: [
+      [-1590, 'BUYER', 'Czy mogę umyć matowy klosz wilgotną ściereczką?'],
+      [-1540, 'SELLER', 'Tak, najlepiej miękką ściereczką i samą wodą.'],
+      [-330, 'BUYER', 'Dziękuję'],
+    ],
+  },
+  {
+    id: 'demo-watek-zamkniety',
+    konto: 'allegro-outlet',
+    zamknietyMin: -1120,
+    wiadomosci: [[-1200, 'BUYER', 'Znalazłam instrukcję pod wkładką kartonu. Moje pytanie już nieaktualne.']],
+  },
+  {
+    id: 'demo-sprawa-montaz',
+    konto: 'allegro',
+    prowadzi: 'olaf',
+    sprawa: 'DISPUTE',
+    status: 'DISPUTE_ONGOING',
+    terminH: 48,
+    wiadomosci: [
+      [-1530, 'BUYER', 'W pudełku nie znalazłem mocowania do sufitu. Czy jest w osobnej paczce?'],
+      [-1529, 'SYSTEM', 'Kupujący otworzył dyskusję.'],
+      [-1500, 'ADMIN', 'Proszę Pracownię Półcień o potwierdzenie, czy mocowanie było w zestawie.'],
+    ],
+  },
+  {
+    id: 'demo-sprawa-wlacznik',
+    konto: 'allegro-outlet',
+    prowadzi: 'nadia',
+    sprawa: 'CLAIM',
+    status: 'CLAIM_SUBMITTED',
+    terminH: 28,
+    wiadomosci: [[-18400, 'BUYER', 'Włącznik przy podstawie nie działa. Proszę o wymianę lampki.']],
+  },
+  {
+    id: 'demo-sprawa-zamknieta',
+    konto: 'allegro',
+    sprawa: 'DISPUTE',
+    status: 'DISPUTE_CLOSED',
+    wiadomosci: [
+      [-4250, 'BUYER', 'Nie widzę paczki mimo powiadomienia o odbiorze.'],
+      [-4020, 'SELLER', 'Przewoźnik potwierdził odbiór w punkcie przy ul. Przykładowej.'],
+      [-3920, 'SYSTEM', 'Kupujący potwierdził odbiór. Allegro zamknęło czat.'],
+    ],
+  },
+  {
+    id: 'demo-watek-faktura-ksef',
+    konto: 'allegro',
+    faktura: 'ksef',
+    wiadomosci: [[-18, 'BUYER', 'Proszę o fakturę za abażur. Czy możecie przesłać PDF?']],
+  },
+  {
+    id: 'demo-watek-faktura-niezaznaczona',
+    konto: 'allegro',
+    faktura: 'brak',
+    wiadomosci: [[-22, 'BUYER', 'Proszę o fakturę za lampę. Przy zamówieniu jej nie zaznaczyłam.']],
+  },
+];
 
 // mulberry32 — mały, deterministyczny generator; Math.random byłby różny przy każdym resecie.
 function losowanie(ziarno) {
@@ -363,7 +481,7 @@ export function wygenerujDaneDemo(db, { ziarno = 72, dzis, teraz, env = ENV_DEMO
   return wynik;
 }
 
-function wypelnijPodstaweDemo(db, { ziarno, dzis, koniecDnia, env }) {
+function wypelnijPodstaweDemo(db, { ziarno, dzis, koniecDnia, env, pelneRozmowy = false }) {
   pusta(db);
   const los = losowanie(ziarno);
   licznikFaktur = 0;
@@ -933,7 +1051,21 @@ function wypelnijPodstaweDemo(db, { ziarno, dzis, koniecDnia, env }) {
     }
   }
 
-  // Wiadomości z Allegro: osiem wątków z kupującymi demo, część czeka na odpowiedź.
+  if (!pelneRozmowy) zasiejWatkiBezZalacznikow(db, { loginy, koniecDnia, pobrano });
+
+  // Granica historii kanałów raportu: demo nie ma historii sprzed OMS-u — granica dzień przed pierwszym zamówieniem.
+  const { regulySprzedazy } = wczytajRaporty(env);
+  const dzienPrzed = iso(poczatekDnia(iso(momenty[0]).slice(0, 10)) - 2 * DOBA).slice(0, 10);
+  for (const kanal of regulySprzedazy.klasyfikacja.raporty) {
+    if (db.prepare('SELECT 1 FROM granice_historii WHERE kanal = ?').get(kanal)) continue;
+    inicjalizujGraniceBezHistorii(db, kanal, dzienPrzed, regulySprzedazy.klasyfikacja);
+  }
+
+  return liczniki;
+}
+
+// Generator bywa uruchamiany przez testy na schemacie sprzed migracji modułu wiadomości.
+function zasiejWatkiBezZalacznikow(db, { loginy, koniecDnia, pobrano }) {
   const wstawWatek =
     db.prepare(`INSERT INTO allegro_watki (kanal, thread_id, interlocutor_login, last_message_date_time,
     typ, przeczytany, ostatnia_od_kupujacego, ostatnia_tresc, pobrany_at) VALUES (?,?,?,?,?,?,?,?,?)`);
@@ -963,16 +1095,178 @@ function wypelnijPodstaweDemo(db, { ziarno, dzis, koniecDnia, env }) {
     wstawWiadomosc.run(kanal, watek, `${watek}-1`, 1, pytanie, iso(pytanieMs));
     if (odpowiedz) wstawWiadomosc.run(kanal, watek, `${watek}-2`, 0, odpowiedz, iso(ostatniaMs));
   }
+}
 
-  // Granica historii kanałów raportu: demo nie ma historii sprzed OMS-u — granica dzień przed pierwszym zamówieniem.
-  const { regulySprzedazy } = wczytajRaporty(env);
-  const dzienPrzed = iso(poczatekDnia(iso(momenty[0]).slice(0, 10)) - 2 * DOBA).slice(0, 10);
-  for (const kanal of regulySprzedazy.klasyfikacja.raporty) {
-    if (db.prepare('SELECT 1 FROM granice_historii WHERE kanal = ?').get(kanal)) continue;
-    inicjalizujGraniceBezHistorii(db, kanal, dzienPrzed, regulySprzedazy.klasyfikacja);
+function protokolPdfDemo() {
+  const tresc =
+    'BT /F1 14 Tf 40 95 Td (Protokol doreczenia - Pracownia Polcien) Tj 0 -24 Td (Wgniecenie kartonu przy podstawie.) Tj ET\n';
+  const obiekty = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 150] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${Buffer.byteLength(tresc)} >>\nstream\n${tresc}endstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const pozycje = [`${'0'.repeat(10)} 65535 f `];
+  for (const [i, obiekt] of obiekty.entries()) {
+    pozycje.push(`${String(Buffer.byteLength(pdf)).padStart(10, '0')} 00000 n `);
+    pdf += `${i + 1} 0 obj\n${obiekt}\nendobj\n`;
   }
+  const xref = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${pozycje.length}\n${pozycje.join('\n')}\ntrailer\n<< /Size ${pozycje.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
 
-  return liczniki;
+async function zasiejRozmowyDemo(db, { chwila, katalog }) {
+  const pobranyAt = iso(chwila);
+  const zamowienia = db.prepare(`SELECT id, json_extract(klient_json, '$.login') AS login,
+      (SELECT CASE WHEN f.ksef_numer <> '' THEN 'ksef' ELSE 'wystawiona' END
+        FROM faktury f WHERE f.zamowienie_id = z.id) AS faktura
+    FROM zamowienia z
+    WHERE sklep = ? AND anulowane = 0 AND json_extract(klient_json, '$.login') IS NOT NULL
+      AND EXISTS (SELECT 1 FROM przesylki p WHERE p.zamowienie_id = z.id AND p.numer_listu <> ''
+        AND p.ukryta_at IS NULL AND p.utworzona_at < ?)
+    ORDER BY z.utworzone_at DESC, z.id DESC`);
+  const wolneZamowienia = new Map(
+    KANALY.filter((k) => k.typ === 'allegro').map(({ klucz }) => [
+      klucz,
+      zamowienia.all(klucz, iso(chwila - 14 * DOBA)),
+    ]),
+  );
+  const wstawSprawe = db.prepare(`INSERT INTO allegro_sprawy (kanal, issue_id, typ, status, buyer_login,
+    zamowienie_id, opened_date, pobrany_at, termin, czat_aktywny, aktualizacja_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  const wstawCzat = db.prepare(`INSERT INTO allegro_sprawy_czat (kanal, issue_id, message_id, rola, login,
+    tresc, utworzona_at, zalaczniki_json) VALUES (?,?,?,?,?,?,?,'[]')`);
+  const pliki = new Map();
+  const minuty = (m) => iso(chwila + m * 60000);
+  const konta = Object.fromEntries(
+    [
+      ['daria', 'Daria Jarzębina'],
+      ['olaf', 'Olaf Gajowy'],
+      ['nadia', 'Nadia Świerk'],
+    ].map(([klucz, imie]) => [
+      klucz,
+      zalozKonto(db, { login: `rozmowy-demo-${klucz}`, imie, rola: 'sprzedaz', hashHasla: '' }),
+    ]),
+  );
+
+  for (const r of ROZMOWY_DEMO) {
+    const { id, konto } = r;
+    const pula = wolneZamowienia.get(konto);
+    const indeks = r.faktura ? pula.findIndex((z) => (z.faktura ?? 'brak') === r.faktura) : 0;
+    const z = indeks >= 0 ? pula.splice(indeks, 1)[0] : null;
+    if (!z) throw new Error(`DEMO_ROZMOWY: brakuje zamówienia z przesyłką dla ${id}`);
+    if (r.faktura) db.prepare('UPDATE zamowienia SET chce_fakture = 0, chce_fakture_reczne = 0 WHERE id = ?').run(z.id);
+    if (r.faktura === 'ksef') {
+      db.prepare(
+        "UPDATE faktury SET allegro_wyslana_at = ?, allegro_weryfikacja = 'ACCEPTED' WHERE zamowienie_id = ?",
+      ).run(pobranyAt, z.id);
+    }
+    const zamowienieId = String(z.id);
+    const historia = r.wiadomosci.map(([min, rola, tresc], i) => ({
+      id: `${id}-${i + 1}`,
+      rola,
+      tresc,
+      at: minuty(min),
+    }));
+    const ostatnia = historia.at(-1);
+    if (r.prowadzi !== undefined) {
+      przypisz(db, {
+        kanal: konto,
+        rozmowaId: r.sprawa ? `sprawa:${id}` : id,
+        kontoId: r.prowadzi === null ? null : konta[r.prowadzi],
+        przypisal: konta.daria,
+        teraz: minuty(-4),
+      });
+    }
+    if (r.sprawa) {
+      const termin = r.terminH ? minuty(r.terminH * 60) : null;
+      wstawSprawe.run(
+        konto,
+        id,
+        r.sprawa,
+        r.status,
+        z.login,
+        zamowienieId,
+        historia[0].at,
+        pobranyAt,
+        termin,
+        Number(termin !== null),
+        ostatnia.at,
+      );
+      for (const m of historia) {
+        const login = { BUYER: z.login, SELLER: 'pracownia-polcien-demo', ADMIN: 'doradca-demo' }[m.rola] ?? null;
+        wstawCzat.run(konto, id, m.id, m.rola, login, m.tresc, m.at);
+      }
+      if (STATUSY_OTWARTE.includes(r.status)) {
+        wstawCzat.run(konto, id, ID_METADANYCH_CZATU, ostatnia.rola, null, null, ostatnia.at);
+      }
+      continue;
+    }
+
+    const zalaczniki = (r.zalaczniki ?? []).map(({ nazwa, plik, mime }, i) => {
+      const allegroId = `${id}-plik-${i + 1}`;
+      if (mime) {
+        const bajty = plik
+          ? fs.readFileSync(new URL(`../src/public/demo-produkty/${plik}`, import.meta.url))
+          : protokolPdfDemo();
+        pliki.set(allegroId, { bajty });
+      }
+      return {
+        fileName: nazwa,
+        mimeType: mime,
+        status: mime ? 'SAFE' : 'UNSAFE',
+        url: `https://allegro.example.invalid/attachments/${allegroId}`,
+      };
+    });
+    zapiszWatek(db, {
+      kanal: konto,
+      threadId: id,
+      interlocutorLogin: z.login,
+      lastMessageDateTime: ostatnia.at,
+      typ: 'COMMON',
+      przeczytany: !r.nieprzeczytany,
+      ostatniaOdKupujacego: ostatnia.rola === 'BUYER',
+      ostatniaTresc: ostatnia.tresc,
+      pobranyAt,
+    });
+    zapiszWiadomosci(
+      db,
+      konto,
+      id,
+      historia.map((m, i) => ({
+        id: m.id,
+        text: m.tresc,
+        createdAt: m.at,
+        type: i === 0 && r.typ ? r.typ : 'MESSAGE_CENTER',
+        author: { isInterlocutor: m.rola === 'BUYER' },
+        relatesTo: { order: { id: zamowienieId } },
+        attachments: i === 0 ? zalaczniki : [],
+        hasAdditionalAttachments: i === 0 && r.wiecejZalacznikow,
+      })),
+    );
+    if (r.formulka) {
+      const dowod = zapiszDowod(
+        db,
+        { kanal: konto, threadId: id, rodzaj: 'formulka', tresc: ostatnia.tresc },
+        ostatnia.at,
+      );
+      oznaczWyslane(db, dowod.id, ostatnia.at);
+    }
+    if (r.zamknietyMin != null) zamknijWatek(db, konto, id, ostatnia.at, minuty(r.zamknietyMin));
+  }
+  ustawCzynne(db, konta.nadia, false);
+
+  const klient = { pobierzZalacznikWiadomosci: async (id) => pliki.get(id) };
+  const klienci = Object.fromEntries([...wolneZamowienia.keys()].map((konto) => [konto, klient]));
+  const { pobrane } = await createPobieranieZalacznikow({
+    db,
+    klienci,
+    katalog,
+    teraz: () => new Date(chwila),
+  }).przebieg();
+  if (pobrane !== pliki.size) throw new Error('DEMO_ROZMOWY: nie zapisano wszystkich plików załączników');
 }
 
 /**
@@ -2308,6 +2602,8 @@ async function wypelnijMagazyn(db, { dzis, koniecDnia }) {
 
 export async function utworzBazeDemo({ baza, ziarno = 72, dzis, teraz, env = ENV_DEMO }) {
   const koniecDnia = terazDemo(dzis, teraz);
+  const uruchomiono = Date.now();
+  const chwilaRozmow = teraz == null && dzienWarszawy(uruchomiono) === dzis ? uruchomiono : koniecDnia;
   if ([baza, `${baza}-wal`, `${baza}-shm`].some((p) => fs.existsSync(p))) throw new Error('DEMO_ODMOWA_NADPISANIA');
   const { otworzBazeStartu } = await import('../src/oms/db/db.ts');
   const { modulyDla } = await import('../src/moduly/lista.ts');
@@ -2318,9 +2614,17 @@ export async function utworzBazeDemo({ baza, ziarno = 72, dzis, teraz, env = ENV
   // Baza demo jest jednorazowa — przy awarii w połowie i tak jest kasowana niżej.
   db.exec('PRAGMA synchronous = OFF');
   try {
-    const wynik = wypelnijPodstaweDemo(db, { ziarno, dzis, koniecDnia, env });
+    const pelneRozmowy = Boolean(
+      db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'allegro_wiadomosci_zalaczniki'").get(),
+    );
+    const wynik = wypelnijPodstaweDemo(db, { ziarno, dzis, koniecDnia, env, pelneRozmowy });
     wynik.magazyn = await wypelnijMagazyn(db, { dzis, koniecDnia });
     wynik.rozliczenia = await rozliczeniaPrz160(db, { dzis, koniecDnia, env });
+    if (pelneRozmowy)
+      await zasiejRozmowyDemo(db, {
+        chwila: chwilaRozmow,
+        katalog: katalogZalacznikow({ ...env, OMS_DB_PATH: baza }),
+      });
     zasiejPowiadomieniaDemo(db, koniecDnia);
     if (db.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok') throw new Error('DEMO_INTEGRITY');
     return wynik;

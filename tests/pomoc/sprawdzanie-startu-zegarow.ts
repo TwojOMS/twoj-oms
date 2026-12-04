@@ -17,6 +17,7 @@ export const OCZEKIWANE_ZEGARY = [
   ['czuwaczArchiwumSprzedazy', 3600000],
   ['pollerWiadomosci', 300000],
   ['czuwaczFormulki', 120000],
+  ['wysylkaOdroczona', 15000],
   ['czuwaczPrzesylek', 3600000],
   ['czuwaczPodjazdow', 600000],
   ['czuwaczKosztow', 3600000],

@@ -55,7 +55,13 @@ export function createModulWeb(definicje: readonly DefinicjaKanalu[]): ModulOms<
         } catch {
           // Skład aplikacji może nie mieć modułu Zamówienia.
         }
-        registerWeb(app, { db: ctx.db, config: ctx.usluga('web', 'config'), odczytDzwonka });
+        let policzMojeWiadomosci;
+        try {
+          policzMojeWiadomosci = ctx.usluga<(kontoId: number) => number>('wiadomosci', 'policzMojeWiadomosci');
+        } catch {
+          // Skład aplikacji może nie mieć modułu Wiadomości.
+        }
+        registerWeb(app, { db: ctx.db, config: ctx.usluga('web', 'config'), odczytDzwonka, policzMojeWiadomosci });
       },
     }),
   };

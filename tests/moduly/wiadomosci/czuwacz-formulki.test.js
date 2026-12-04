@@ -1,9 +1,12 @@
 // tests/oms/czuwacz-formulki.test.js
 import { describe, it, expect } from 'vitest';
+import { wykonajMigracje } from '../../../src/core/baza.ts';
+import { modulWiadomosci } from '../../../src/moduly/wiadomosci/modul.ts';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zapiszUstawienia } from '../../../src/oms/db/ustawienia.js';
 import { zapiszWatek, dowody, zapiszDowod, oznaczWyslane, zamknijWatek } from '../../../src/oms/db/allegro-watki.js';
 import { KLUCZE } from '../../../src/domena/ustawienia-formulki.js';
+import { czyjRuch } from '../../../src/domena/czyj-ruch-watku.js';
 import {
   createCzuwaczFormulki,
   MAKS_FORMULEK_NA_GODZINE,
@@ -15,6 +18,7 @@ const teraz = () => TERAZ;
 
 function baza({ wlaczona = '1', dni = '0,1,2,3,4,5,6', karencja = '10' } = {}) {
   const db = openOmsDb(':memory:');
+  wykonajMigracje(db, [modulWiadomosci]);
   zapiszUstawienia(
     db,
     {
@@ -68,6 +72,37 @@ const czuwacz = (db, klient) =>
   });
 
 describe('autoresponder — czuwacz formulki', () => {
+  it('oczekująca odpowiedź wstrzymuje formułkę, a cofnięcie ją odblokowuje', async () => {
+    const db = baza();
+    try {
+      dodajWatek(db);
+      const { id } = zapiszDowod(
+        db,
+        { kanal: 'allegro_swietlik', threadId: 't1', rodzaj: 'reczna', tresc: 'Abażur lniany jest gotowy.' },
+        TERAZ.toISOString(),
+      );
+      db.prepare('UPDATE allegro_odpowiedzi SET wyslij_po = ? WHERE id = ?').run(
+        new Date(TERAZ.getTime() + 3000).toISOString(),
+        id,
+      );
+      const k = klientSzpieg();
+      const c = czuwacz(db, k);
+      expect((await c.przebieg()).wyslane).toBe(0);
+      expect(k.wyslane).toEqual([]);
+      db.prepare('UPDATE allegro_odpowiedzi SET cofnieta_at = ? WHERE id = ?').run(TERAZ.toISOString(), id);
+      expect((await c.przebieg()).wyslane).toBe(1);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('oczekujący dowód nie zmienia ruchu kupującego ani ostatniej wysłanej formułki', () => {
+    const formulka = { rodzaj: 'formulka', wyslany_at: DAWNO };
+    const oczekujaca = { rodzaj: 'reczna', wyslany_at: null, cofnieta_at: null, wyslij_po: TERAZ.toISOString() };
+    expect(czyjRuch({ ostatnia_od_kupujacego: 1 }, [oczekujaca])).toBe('czeka');
+    expect(czyjRuch({ ostatnia_od_kupujacego: 0 }, [formulka, oczekujaca])).toBe('formulka');
+  });
+
   it('blokada po reconnect nie rezerwuje dowodu; dopiero zatwierdzenie pozwala wysłać', async () => {
     const db = baza();
     dodajWatek(db);

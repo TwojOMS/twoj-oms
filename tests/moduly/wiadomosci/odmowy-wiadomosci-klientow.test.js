@@ -81,12 +81,12 @@ describe('szablony', () => {
   });
 });
 
-describe('odpowiedź na wątek i „załatwione"', () => {
+describe('odpowiedź na wątek i zamknięcie', () => {
   const W = '/wiadomosci/allegro_swietlik/t1';
   const op = 'Wróć do wątku';
-  it('nieznany wątek odpowiedzi i „załatwione” wraca na listę wiadomości', async () => {
+  it('po próbie odpowiedzi lub zamknięcia nieznanego wątku wraca na listę wiadomości', async () => {
     sprawdz(
-      await wyslij('/wiadomosci/allegro_swietlik/brak/odpowiedz', 'potwierdzam=tak&tresc=x'),
+      await wyslij('/wiadomosci/allegro_swietlik/brak/odpowiedz', 'tresc=x'),
       404,
       'Nie ma takiego wątku.',
       null,
@@ -94,7 +94,7 @@ describe('odpowiedź na wątek i „załatwione"', () => {
       'Wróć do wiadomości',
     );
     sprawdz(
-      await wyslij('/wiadomosci/allegro_swietlik/brak/zalatwione'),
+      await wyslij('/wiadomosci/allegro_swietlik/brak/zamknij'),
       404,
       'Panel nie zna tego wątku.',
       null,
@@ -102,20 +102,19 @@ describe('odpowiedź na wątek i „załatwione"', () => {
       'Wróć do wiadomości',
     );
   });
-  it('spór, brak potwierdzenia, brak kanału: wątek, nic nie wysłano', async () => {
+  it('spór i brak kanału: wraca do wątku bez wysyłki', async () => {
     zapiszWatek(db, watek({ threadId: 'spor', typ: 'POST_PURCHASE_ISSUE' }));
     sprawdz(
-      await wyslij('/wiadomosci/allegro_swietlik/spor/odpowiedz', 'potwierdzam=tak&tresc=x'),
+      await wyslij('/wiadomosci/allegro_swietlik/spor/odpowiedz', 'tresc=x'),
       400,
       'To problem z zakupem — odpowiedz w Allegro, nie stąd.',
       null,
       '/wiadomosci/allegro_swietlik/spor',
       op,
     );
-    sprawdz(await wyslij(`${W}/odpowiedz`, 'tresc=x'), 400, 'Brak potwierdzenia — nic nie wysłano.', null, W, op);
     zapiszWatek(db, watek({ kanal: 'allegro_inny', threadId: 't2' }));
     sprawdz(
-      await wyslij('/wiadomosci/allegro_inny/t2/odpowiedz', 'potwierdzam=tak&tresc=x'),
+      await wyslij('/wiadomosci/allegro_inny/t2/odpowiedz', 'tresc=x'),
       503,
       'Kanał Allegro nie jest skonfigurowany.',
       null,
@@ -128,7 +127,7 @@ describe('odpowiedź na wątek i „załatwione"', () => {
     db.exec('DROP TABLE allegro_odpowiedzi_zalaczniki');
     db.exec('DROP TABLE allegro_odpowiedzi');
     sprawdz(
-      await wyslij(`${W}/odpowiedz`, 'potwierdzam=tak&tresc=x'),
+      await wyslij(`${W}/odpowiedz`, 'tresc=x'),
       409,
       /<p class="pasek-uwaga" role="alert">Nie zapisano dowodu wysyłki, więc nic nie wysłano: [^<]+<\/p>/,
       null,
@@ -137,10 +136,10 @@ describe('odpowiedź na wątek i „załatwione"', () => {
     );
     expect(wyslane).toEqual([]);
   });
-  it('„załatwione” bez daty ostatniej wiadomości: wątek', async () => {
+  it('odmawia zamknięcia wątku bez daty ostatniej wiadomości', async () => {
     db.prepare('UPDATE allegro_watki SET last_message_date_time = NULL WHERE thread_id = ?').run('t1');
     sprawdz(
-      await wyslij(`${W}/zalatwione`),
+      await wyslij(`${W}/zamknij`),
       409,
       'Wątek nie ma daty ostatniej wiadomości — nie ma czego zamknąć.',
       null,

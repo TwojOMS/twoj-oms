@@ -1483,6 +1483,7 @@ describe('src/oms.js pozostaje cienkim punktem wejścia', () => {
         ['czuwaczKsef', 3600000],
         ['czuwaczArchiwumSprzedazy', 3600000],
         ['pollerWiadomosci', 300000],
+        ['wysylkaOdroczona', 15000],
         ['czuwaczFormulki', 120000],
         ['czuwaczPrzesylek', 3600000],
         ['czuwaczPodjazdow', 600000],
@@ -1510,7 +1511,7 @@ describe('src/oms.js pozostaje cienkim punktem wejścia', () => {
         ['straznikStanow', 30000],
       ].sort(),
     );
-    expect(wynik.liczba).toBe(20);
+    expect(wynik.liczba).toBe(21);
     expect(zrodlo).not.toMatch(/setInterval/);
   });
 });

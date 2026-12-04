@@ -1,0 +1,194 @@
+<%
+  const nazwyRodzajow = { wiadomosc: 'Wiadomość', pytanie: 'Pytanie', dyskusja: 'Dyskusja', reklamacja: 'Reklamacja' };
+  const miniatury = zalaczniki.filter(a => a.stan === 'pobrany');
+  const niedostepne = zalaczniki.filter(a => a.stan === 'blad' || a.stan === 'odrzucony');
+  const wiecej = korespondencja.some(m => m.wiecej_zalacznikow);
+  const pas = pasTerminu(rozmowa, teraz);
+  const nazwaOsoby = (o) => o?.imie || o?.login || '';
+  const inicjaly = (o) => nazwaOsoby(o).split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toLocaleUpperCase('pl');
+  const przyp = rozmowa.przypisanie?.kontoId != null ? rozmowa.przypisanie : null;
+  const mojaRozmowa = przyp?.czynne && przyp.kontoId === kontoId;
+  const klasaAwatara = (o, czynne = true) => 'mini-awatar' + (o.kontoId === kontoId ? ' ja' : '') + (czynne ? '' : ' wyl');
+  // Cofnięcie wraca do poprzedniej osoby; do wyłączonego konta trasa nie przypisze, więc wtedy Cofnij nie ma dokąd wrócić.
+  const poprzednie = !przyp ? '' : przyp.czynne ? String(przyp.kontoId) : null;
+  // Historia trzyma tylko ostatnią zmianę przypisania — wiersz staje w osi czasu w chwili tej zmiany.
+  const historia = korespondencja.slice();
+  if (rozmowa.przypisanie?.at) {
+    const p = rozmowa.przypisanie;
+    const zdarzenie = {
+      rola: 'SYSTEM',
+      tresc: (przyp ? 'Prowadzi: ' + nazwaOsoby(p) : 'Bez przypisania') + ' · zmiana: ' + nazwaOsoby(p.przypisal),
+      utworzona_at: p.at,
+    };
+    const po = historia.findIndex((m) => Date.parse(m.utworzona_at) > Date.parse(p.at));
+    historia.splice(po < 0 ? historia.length : po, 0, zdarzenie);
+  }
+%>
+<header class="rozmowa-glowa">
+  <h2><a class="ikona-btn wstecz" href="/wiadomosci<%= filtry.suffix %>" aria-label="Wróć do listy">←</a><%= rozmowa.rozmowca || 'Nieznany kupujący' %></h2>
+  <div class="akcje">
+    <% if (kontoId != null) { %>
+      <button class="btn btn--maly przypisz<%= !przyp ? ' wolna' : przyp.czynne ? '' : ' wyl' %>" type="button" popovertarget="m-przypisz" title="<%= przyp ? 'Prowadzi: ' + nazwaOsoby(przyp) + (przyp.kontoId === kontoId ? ' (ty)' : '') + (przyp.czynne ? '' : ' — konto wyłączone') + '. Kliknij, aby zmienić.' : 'Nikt nie prowadzi tej rozmowy. Skrót A: biorę.' %>">
+        <% if (przyp) { %><span class="<%= klasaAwatara(przyp, przyp.czynne) %>" aria-hidden="true"><%= inicjaly(przyp) %></span><% } %>
+        <span><%= przyp ? nazwaOsoby(przyp) + (przyp.kontoId === kontoId ? ' (ty)' : '') : 'Nieprzypisana' %></span>
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div id="m-przypisz" class="kotwica" popover>
+        <form class="pozycje-menu" method="post" action="<%= adres %>/przypisz<%= filtry.suffix %>" data-przypisz<% if (poprzednie !== null) { %> data-poprzednie="<%= poprzednie %>"<% } %>>
+          <% if (!mojaRozmowa) { %>
+            <button class="btn" type="submit" name="konto" value="ja" data-biore aria-keyshortcuts="A" data-komunikat="Prowadzisz tę rozmowę.">Biorę<small><kbd>A</kbd></small></button>
+            <hr>
+          <% } %>
+          <p class="naglowek">Prowadzi</p>
+          <% for (const o of kontaDoPrzypisania) { const ja = o.id === kontoId; const obecny = przyp?.kontoId === o.id; %>
+            <button class="btn" type="submit" name="konto" value="<%= o.id %>"<% if (obecny) { %> aria-current="true"<% } %> data-komunikat="<%= ja ? 'Prowadzisz tę rozmowę.' : 'Rozmowę prowadzi teraz: ' + nazwaOsoby(o) + '.' %>"><span class="<%= ja ? 'mini-awatar ja' : 'mini-awatar' %>" aria-hidden="true"><%= inicjaly(o) %></span><%= nazwaOsoby(o) %><%= ja ? ' (ty)' : '' %></button>
+          <% } %>
+          <% if (przyp && !przyp.czynne) { %>
+            <p class="menu-uwaga"><%= nazwaOsoby(przyp) %> ma wyłączone konto — wybierz kogoś innego.</p>
+          <% } %>
+          <% if (przyp) { %>
+            <hr>
+            <button class="btn" type="submit" name="konto" value="" data-komunikat="Rozmowa bez przypisania.">Zdejmij przypisanie</button>
+          <% } %>
+        </form>
+      </div>
+    <% } %>
+    <% if (!czySprawa && rozmowa.mozeZamknac && stan === 'czeka' && w.typ !== 'POST_PURCHASE_ISSUE') { %>
+      <form method="post" action="<%= adres %>/zamknij<%= filtry.suffix %>" data-zamknij-rozmowe>
+        <button class="btn btn--maly" type="submit" aria-keyshortcuts="E">Zamknij bez odpowiedzi</button>
+      </form>
+    <% } %>
+    <button class="kontekst-przycisk kontekst-telefon" type="button" data-pasek-otworz aria-controls="kontekst-panel" aria-expanded="false" aria-label="Klient i zamówienie">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+    </button>
+  </div>
+  <div class="pod"><span class="kanal"><%= rozmowa.konto %></span><span><%= nazwyRodzajow[rozmowa.rodzaj] %></span>
+  </div>
+</header>
+<% if (zamknieta) { %>
+  <div class="pas-zamknieta">
+    <span>Rozmowa zamknięta bez odpowiedzi</span>
+    <form method="post" action="<%= adres %>/otworz<%= filtry.suffix %>">
+      <button class="btn btn--maly" type="submit">Cofnij</button>
+    </form>
+  </div>
+<% } %>
+<% if (pas) { %>
+  <div class="pas-terminu<%= pas.lagodny ? ' lagodny' : '' %>">
+    <span><b><%= nazwyRodzajow[rozmowa.rodzaj] %> Allegro</b> · odpowiedz do
+      <time datetime="<%= rozmowa.termin %>"><%= pas.doKiedy %></time><% if (pas.zostalo === 'termin minął') { %>
+        — <b><%= pas.zostalo %></b><% } else { %> — zostało <b><%= pas.zostalo %></b><% } %></span>
+    <% if (pas.procent !== null) { %>
+      <span class="pasek" aria-hidden="true"><i style="width:<%= pas.procent %>%"></i></span>
+    <% } %>
+    <span class="opis-terminu"><%= pas.opis %></span>
+  </div>
+<% } %>
+<% if (zalaczniki.length || wiecej) { %>
+  <div class="pas-zal">
+    <% if (zalaczniki.length) { %><span>Załączniki w rozmowie (<%= zalaczniki.length %>)</span><% } %>
+    <% if (miniatury.length) { %>
+      <div class="miniatury">
+        <% miniatury.forEach(a => { const url = adres + '/zalacznik/' + a.id; %>
+          <button class="btn btn--maly" type="button" data-podglad="<%= url %>" data-mime="<%= a.mime %>" data-nazwa="<%= a.nazwa %>" aria-label="Podgląd: <%= a.nazwa %>" title="<%= a.nazwa %>">
+            <% if (['image/png', 'image/jpeg', 'image/gif', 'image/bmp'].includes(a.mime)) { %>
+              <img src="<%= url %>" alt="" loading="lazy">
+            <% } else { %>
+              <b><%= a.mime === 'application/pdf' ? 'PDF' : 'TIFF' %></b>
+            <% } %>
+          </button>
+        <% }) %>
+      </div>
+    <% } %>
+    <% for (const a of niedostepne) { %>
+      <a href="<%= adresAllegro %>" title="<%= a.nazwa %>">Nie udało się pobrać — otwórz w Allegro</a>
+    <% } %>
+    <% if (wiecej) { %><a href="<%= adresAllegro %>">Więcej załączników w Allegro</a><% } %>
+  </div>
+<% } %>
+<div class="historia" id="historia" tabindex="0" aria-label="Historia rozmowy">
+  <% if (blad) { %>
+    <p class="pisz-zablokowane" role="alert"><strong>Nie wysłano:</strong> <%= blad %></p>
+  <% } %>
+  <% if (!korespondencja.length) { %>
+    <p class="pusto">Treści tego wątku jeszcze nie pobrano.</p>
+  <% } %>
+  <% let poprzedniDzien = '';
+  historia.forEach(m => {
+    const dzien = dzienWarszawa(m.utworzona_at);
+    const czas = fmtDataCzasKrotko(m.utworzona_at).slice(11);
+    const odstep = Date.parse(m.utworzona_at);
+    const uplynelo = Number.isFinite(odstep) ? trwanie(teraz.getTime() - odstep) : '';
+    const temu = uplynelo && uplynelo !== 'przed chwilą' ? uplynelo + ' temu' : uplynelo;
+    const klasa = m.od_kupujacego ? 'k' : m.rola === 'ADMIN' ? 'allegro' : m.auto ? 'my auto' : 'my';
+    const kto = m.od_kupujacego ? rozmowa.rozmowca || 'Kupujący' : m.rola === 'ADMIN' ? 'Doradca Allegro' : m.auto ? 'Autoresponder' : 'My';
+  %>
+    <% if (dzien && dzien !== poprzedniDzien) { poprzedniDzien = dzien; %>
+      <div class="dzien"><%= fmtKiedy(m.utworzona_at, teraz).slice(0, -6) %></div>
+    <% } %>
+    <% if (m.rola === 'SYSTEM') { %>
+      <div class="zdarzenie"><span><%= m.tresc %><%= czas ? ' · ' + czas : '' %></span></div>
+    <% } else { %>
+      <article class="msg <%= klasa %>">
+        <div class="dymek"><%= m.tresc %><% if (m.zalaczniki?.length) { %> <a href="<%= adresAllegro %>">Załączniki w Allegro (<%= m.zalaczniki.length %>)</a><% } %></div>
+        <div class="podpis"><b><%= kto %></b>
+          <% if (czas) { %><time class="temu" datetime="<%= m.utworzona_at %>" title="<%= fmtDataCzasKrotko(m.utworzona_at) %>"><%= czas %><%= temu ? ' · ' + temu : '' %></time><% } %>
+        </div>
+      </article>
+    <% } %>
+  <% }) %>
+  <% if (lista.length) { %>
+    <details class="m-proofs" <% if (lista.some(d => d.wynik)) { %>open<% } %>>
+      <summary>Historia prób wysyłki (<%= lista.length %>)</summary>
+      <% lista.forEach(d => { const nieznany = d.wynik && !d.wynik.niewyslana && d.wynik.status !== 409; %>
+        <article class="msg my">
+          <div class="dymek"><%
+            // W dymku pre-wrap zachowuje też odstępy szablonu, więc znaczniki stykają się z blokami EJS.
+            if (d.wynik?.wToku) {
+              %><strong>Wysyłanie…</strong><%
+            } else if (d.wynik) {
+              %><p role="alert"><% if (d.wynik.niewyslana) { %><strong>Nie wysłano:</strong> <% } %><%= d.wynik.komunikat %></p><%
+            } else if (d.cofnieta_at) {
+              %><strong>Cofnięta</strong><%
+            } else if (d.wyslij_po && !d.wyslany_at) {
+              %><strong>Oczekuje na wysyłkę</strong><%
+            }
+            %><p><%= d.tresc %></p><%
+            if (d.zalaczniki.length) {
+              %><ul aria-label="Załączniki tej próby"><%
+                d.zalaczniki.forEach(a => {
+                  %><li><%= a.nazwa %> · <%= d.wyslany_at ? 'Wysłany' : a.stan === 'wgrany' ? (nieznany ? 'Wgrany do Allegro, wynik wysyłki wiadomości nieznany' : 'Wgrany do Allegro, wiadomość niewysłana') : a.stan === 'blad' ? 'Błąd uploadu' : a.stan === 'zadeklarowany' ? 'Zadeklarowany, brak potwierdzenia uploadu' : 'Upload nie rozpoczął się' %></li><%
+                })
+              %></ul><%
+            }
+            if (d.adresPonowienia) {
+              %><a class="btn btn--maly" href="<%= d.adresPonowienia %>"<% if (d.zalaczniki.length) { %> aria-describedby="ponow-zalaczniki-<%= d.id %>"<% } %>>Wyślij ponownie</a><%
+              if (d.zalaczniki.length) {
+                %><p id="ponow-zalaczniki-<%= d.id %>">Dodaj załączniki ponownie.</p><%
+              }
+            }
+          %></div>
+          <div class="podpis"><b><%= d.rodzaj === 'formulka' ? 'Formułka' : 'Odpowiedź' %></b><time><%= fmtDataCzasKrotko(d.wyslany_at || d.zapisany_at) %></time></div>
+        </article>
+      <% }) %>
+    </details>
+  <% } %>
+</div>
+<% if (miniatury.length) { %>
+  <dialog id="podglad" aria-labelledby="podglad-nazwa">
+    <header>
+      <div><b id="podglad-nazwa"></b> <small id="podglad-info" role="status"></small></div>
+      <div class="prawo">
+        <a class="btn btn--maly" id="podglad-pobierz">Pobierz</a>
+        <form method="dialog"><button class="btn btn--maly" autofocus>Zamknij</button></form>
+      </div>
+    </header>
+    <div class="scena">
+      <div id="podglad-plik"></div>
+      <% if (miniatury.length > 1) { %>
+        <button class="btn btn--maly nawig l" type="button" data-podglad-krok="-1" aria-label="Poprzedni załącznik">←</button>
+        <button class="btn btn--maly nawig p" type="button" data-podglad-krok="1" aria-label="Następny załącznik">→</button>
+      <% } %>
+    </div>
+  </dialog>
+<% } %>

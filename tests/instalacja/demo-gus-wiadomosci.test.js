@@ -1,7 +1,6 @@
 // Demo: fikcyjne dane GUS i obsługa wiadomości bez powiadomień o nowych wątkach.
-//  1. „Pobierz z GUS” w demo nie było wcale — bez GUS_KLUCZ przycisk znika z karty, nowego zamówienia i Stałych klientów.
-//     Piaskownica dostaje atrapę GUS (jak VIES): przycisk stoi, a kliknięcie mówi wprost, że w demo ta funkcja nie działa.
-//  2. Strona główna demo witała trzema powiadomieniami „Nowa wiadomość z Allegro” — dwa wątki są „Załatwione”, zostaje jedno.
+// Bez GUS_KLUCZ przycisk znika z karty, nowego zamówienia i Stałych klientów.
+// Atrapa GUS pozwala pokazać przycisk i wyświetla komunikat o ograniczeniu demo po kliknięciu.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,8 +9,8 @@ import { createRequire } from 'node:module';
 import { uruchomPiaskownice } from '../../deploy/proba/atrapy/index.mjs';
 import { zalozBazeDemo } from '../../deploy/demo/baza.mjs';
 import { ENV_DEMO } from '../../scripts/demo-dane.mjs';
-import { WATKI_ALLEGRO } from '../../scripts/demo-dane-firma.mjs';
 import { createModulZamowienia } from '../../src/moduly/zamowienia/modul.ts';
+import { czyjRuch, objeteZamknieciem } from '../../src/domena/czyj-ruch-watku.js';
 import { komunikatAwariiGus } from '../../src/domena/gus.js';
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 
@@ -114,26 +113,33 @@ describe('„Pobierz z GUS” w demo — przycisk stoi, kliknięcie mówi, że w
   });
 });
 
-// Dane nadal mają jeden czekający wątek
-// (reklamacja), ale demo nie pokazuje o nim ani wiersza na liście, ani plakietki przy „Wiadomości” w menu.
 describe('strona główna demo — bez powiadomień o wiadomościach z Allegro', () => {
-  it('trzy wątki bez odpowiedzi w danych, dwa „Załatwione” — na liście jedno powiadomienie, o reklamacji', async () => {
-    expect(WATKI_ALLEGRO.filter((w) => !w.odpowiedz)).toHaveLength(3);
+  it('ma w danych pięć czekających wątków, ręcznie załatwiony wątek i zamkniętą dyskusję', async () => {
     const html = await get('/', admin);
     const powiadomienia = html.match(/Nowa wiadomość z Allegro od/g) ?? [];
     expect(powiadomienia).toHaveLength(0);
     expect(html).not.toContain('oms-wiadomosci-licznik');
     const db = new DatabaseSync(env.OMS_DB_PATH, { readOnly: true });
     try {
-      const czeka = db
+      const watki = db
         .prepare(
-          `SELECT w.ostatnia_tresc FROM allegro_watki w
-        LEFT JOIN allegro_zamkniecia z ON z.kanal = w.kanal AND z.thread_id = w.thread_id
-        WHERE w.ostatnia_od_kupujacego = 1 AND z.zamkniete_do IS NULL`,
+          `SELECT w.thread_id, w.ostatnia_tresc, w.ostatnia_od_kupujacego, w.last_message_date_time, z.zamkniete_do
+          FROM allegro_watki w LEFT JOIN allegro_zamkniecia z USING (kanal, thread_id)
+          ORDER BY w.thread_id`,
         )
         .all();
-      expect(czeka.map((w) => w.ostatnia_tresc)).toEqual([expect.stringContaining('pękniętym kloszem')]);
-      expect(db.prepare('SELECT COUNT(*) n FROM allegro_zamkniecia').get().n).toBe(2);
+      expect(watki.filter((w) => czyjRuch(w) === 'czeka').map((w) => [w.thread_id, w.ostatnia_tresc])).toEqual([
+        ['demo-watek-faktura-ksef', 'Proszę o fakturę za abażur. Czy możecie przesłać PDF?'],
+        ['demo-watek-faktura-niezaznaczona', 'Proszę o fakturę za lampę. Przy zamówieniu jej nie zaznaczyłam.'],
+        ['demo-watek-podziekowanie', 'Dziękuję'],
+        ['demo-watek-protokol', expect.stringContaining('Karton był wgnieciony')],
+        ['demo-watek-zdjecie', expect.stringContaining('Na zdjęciu widać odcień klosza')],
+      ]);
+      expect(watki.filter(objeteZamknieciem).map((w) => w.thread_id)).toEqual(['demo-watek-zamkniety']);
+      const zamknieteDyskusje = db
+        .prepare("SELECT issue_id, czat_aktywny FROM allegro_sprawy WHERE status = 'DISPUTE_CLOSED'")
+        .all();
+      expect(zamknieteDyskusje).toEqual([{ issue_id: 'demo-sprawa-zamknieta', czat_aktywny: 0 }]);
     } finally {
       db.close();
     }

@@ -1,10 +1,13 @@
 import { migracjaZalacznikow } from './migracje/0001-zalaczniki.ts';
+import { migracjaRozmow } from './migracje/0002-rozmowy.ts';
+import { migracjaPrzypisan } from './migracje/0003-przypisania.ts';
 import type { ModulOms, Zegar } from '../../core/kontrakty.ts';
 import type { DaneSprzedawcy } from '../../core/sprzedawca.ts';
 import { konfiguracjaWiadomosci } from './konfiguracja.ts';
 import { utworzUslugiWiadomosci, type FabrykiWiadomosci, type UslugiWiadomosci } from './uslugi.ts';
-import { zegarPolleraWiadomosci, zegarCzuwaczaFormulki } from './zegary.ts';
+import { zegarPolleraWiadomosci, zegarCzuwaczaFormulki, zegarWysylkiOdroczonej } from './zegary.ts';
 import { registerKlienciRoutes } from './trasy/klienci.js';
+import { registerFakturaPdfRoutes } from './trasy/faktura-pdf.js';
 import { registerWiadomosciRoutes } from './trasy/wiadomosci.js';
 import { registerSzablonyWiadomosciRoutes } from './trasy/szablony.js';
 import { utworzPodpisMaili } from './podpis-maili.js';
@@ -12,8 +15,14 @@ import { sprzedawcaZwolniony } from '../faktury/db/zwolnienie-vat.js';
 import { zProgramu } from '../../integracje/program-fakturowy.ts';
 import { kanalZWiadomosciami } from '../../domena/moduly-kanalow.ts';
 import { mapaNaZadanie } from '../kanaly/kolekcje-na-zadanie.ts';
-
+import { katalogZalacznikow } from './services/pobieranie-zalacznikow.js';
+import { liczbaMoichWatkowCzekajacych } from '../../domena/czyj-ruch-watku.js';
+import { statystykiRozmow } from './services/statystyki-rozmow.js';
 export { utworzUslugiWiadomosci } from './uslugi.ts';
+
+function konfiguracjaModulu(env: Parameters<typeof konfiguracjaWiadomosci>[0]) {
+  return { ...konfiguracjaWiadomosci(env), katalogZalacznikow: katalogZalacznikow(env) };
+}
 
 export function createModulWiadomosci({
   fabryki = {},
@@ -21,13 +30,13 @@ export function createModulWiadomosci({
 }: {
   fabryki?: FabrykiWiadomosci;
   uslugi?: UslugiWiadomosci;
-} = {}): ModulOms<ReturnType<typeof konfiguracjaWiadomosci>> {
+} = {}): ModulOms<ReturnType<typeof konfiguracjaModulu>> {
   return {
     nazwa: 'wiadomosci',
     wersja: '1.0.0',
     wymaga: ['rdzen', 'web', 'kanaly', 'faktury'],
-    migracje: [migracjaZalacznikow],
-    konfiguracja: konfiguracjaWiadomosci,
+    migracje: [migracjaZalacznikow, migracjaRozmow, migracjaPrzypisan],
+    konfiguracja: konfiguracjaModulu,
     kluczeIntegracji: ['SMTP_USER', 'SMTP_PASS'],
     uprawnienia: [
       { klucz: 'wiadomosci', etykieta: 'Wiadomości', role: ['administrator', 'sprzedaz'] },
@@ -80,6 +89,7 @@ export function createModulWiadomosci({
             }
           })(),
           teraz: ctx.teraz,
+          log: ctx.log,
           fabryki,
         });
       // Te same dwa argumenty frozen dochodzą do loggera rzeczywistego produktu.
@@ -87,6 +97,7 @@ export function createModulWiadomosci({
       const zegary: Zegar[] = [];
       if (u.pollerWiadomosci) zegary.push(zegarPolleraWiadomosci({ pollerWiadomosci: u.pollerWiadomosci, log }));
       if (u.czuwaczFormulki) zegary.push(zegarCzuwaczaFormulki({ czuwaczFormulki: u.czuwaczFormulki, log }));
+      zegary.push(zegarWysylkiOdroczonej({ wysylkaOdroczona: u.wysylkaOdroczona, log }));
       // Podpis maili (marka, stopka) z Ustawień → Poczta — usługa dla tamtego ekranu i źródło oprawy tras
       // poniżej, liczonej przy każdym żądaniu (zmiana bez restartu; pole z pliku wygrywa).
       const podpisMaili = utworzPodpisMaili({
@@ -95,9 +106,15 @@ export function createModulWiadomosci({
         teraz: ctx.teraz,
       });
       return {
-        uslugi: { ...u, podpisMaili },
+        uslugi: {
+          ...u,
+          podpisMaili,
+          policzMojeWiadomosci: (kontoId: number) => liczbaMoichWatkowCzekajacych(ctx.db, kontoId),
+          statystykiRozmow: (zakres: Parameters<typeof statystykiRozmow>[1]) => statystykiRozmow(ctx.db, zakres),
+        },
         zegary,
         trasy: (app) => {
+          app.addHook('onClose', () => u.wysylkaOdroczona.zatrzymaj());
           const wszyscyKlienci = ctx.usluga<Record<string, any>>('wiadomosci', 'klienciWiadomosci');
           const klienci = mapaNaZadanie(
             () => Object.keys(wszyscyKlienci).filter(kanalZWiadomosciami),
@@ -106,7 +123,14 @@ export function createModulWiadomosci({
           // Szablony wiadomości — ekran w Ustawieniach i „Wstaw szablon" w wątku Allegro. Działają także
           // bez skonfigurowanej poczty (szablon da się przygotować przed podłączeniem SMTP).
           const oprawa = () => podpisMaili.oprawa();
-          registerWiadomosciRoutes(app, { db: ctx.db, klienci, podpis: () => oprawa().podpis });
+          registerWiadomosciRoutes(app, {
+            db: ctx.db,
+            klienci,
+            podpis: () => oprawa().podpis,
+            katalog: ctx.konfiguracja.katalogZalacznikow,
+            wysylkaOdroczona: u.wysylkaOdroczona,
+            teraz: ctx.teraz,
+          });
           registerSzablonyWiadomosciRoutes(app, { db: ctx.db, oprawa, config: u.config, teraz: ctx.teraz });
           const gus = Object.hasOwn(u, 'gus') ? u.gus : ctx.usluga('zamowienia', 'gus');
           // Firma zwolniona z VAT — ta sama reguła co karta zamówienia (`sprzedawcaZwolniony`), czytana
@@ -121,6 +145,7 @@ export function createModulWiadomosci({
             })(),
           });
           const zwolnionaFirma = () => sprzedawcaZwolniony(ctx.db, program?.opis);
+          registerFakturaPdfRoutes(app, { db: ctx.db, program, teraz: ctx.teraz });
           registerKlienciRoutes(app, { db: ctx.db, gus: gus as any, zwolnionaFirma });
         },
       };

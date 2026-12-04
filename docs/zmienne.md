@@ -230,3 +230,9 @@ Sekcja środowiska narzędzi i testów nie jest listą wymaganych ustawień inst
 | Zmienna | Wymagana? | Domyślnie | Do czego | Co się stanie bez niej | Można w panelu? |
 |---|---|---|---|---|---|
 | <code>OMS_ADRES_PANELU</code> | opcjonalna | brak — linki prowadzą pod adres, z którego administrator korzysta przy wysyłce | Publiczny adres panelu (http lub https, host i port, bez ścieżki), który trafia w linki zaproszeń i resetów hasła w mailach. | Linki w zaproszeniach i resetach hasła prowadzą pod adres, z którego administrator je wysyła. Ustaw zmienną, gdy pracownicy czytają pocztę poza Twoją siecią. Adres można wpisać też w panelu, ale ten z pliku wygrywa. | Tak — Ustawienia → Integracje → Poczta wychodząca → Adres panelu |
+
+## Wiadomości
+
+| Zmienna | Wymagana? | Domyślnie | Do czego | Co się stanie bez niej | Można w panelu? |
+|---|---|---|---|---|---|
+| <code>OMS_KATALOG_ZALACZNIKOW</code> | opcjonalna | zalaczniki-wiadomosci obok OMS_DB_PATH | Prywatny katalog plików pobranych z wiadomości Allegro. | Brak lub pusty tekst wybiera katalog obok bazy. Przy domyślnej ścieżce bazy jest to /data-oms/zalaczniki-wiadomosci. | Nie |

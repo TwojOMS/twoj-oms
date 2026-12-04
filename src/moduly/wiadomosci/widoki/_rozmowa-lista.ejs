@@ -1,0 +1,137 @@
+<%
+  const nazwyRodzajow = {
+    wiadomosc: ['Wiadomości', 'Wiadomość'],
+    pytanie: ['Pytania', 'Pytanie'],
+    dyskusja: ['Dyskusje', 'Dyskusja'],
+    reklamacja: ['Reklamacje', 'Reklamacja'],
+  };
+  const etykietyStanu = Object.fromEntries(filtry.zakladki);
+  const terazMs = teraz.getTime();
+  function adresZakladki(id) {
+    const parametry = new URLSearchParams({ zakladka: id });
+    if (filtry.kanal) parametry.set('kanal', filtry.kanal);
+    if (filtry.rodzaj) parametry.set('rodzaj', filtry.rodzaj);
+    if (filtry.zalaczniki) parametry.set('zal', '1');
+    if (filtry.sort !== 'najdluzej') parametry.set('sort', filtry.sort);
+    return '/wiadomosci?' + parametry;
+  }
+  const mojeKonto = locals.kontoId ?? null;
+  const nazwaOsoby = (o) => o?.imie || o?.login || '';
+  const inicjaly = (o) => nazwaOsoby(o).split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toLocaleUpperCase('pl');
+  const opisOsoby = (p) => nazwaOsoby(p) + (p.kontoId === mojeKonto ? ' (ty)' : '') + (p.czynne ? '' : ' — konto wyłączone');
+  const filtryKto = [
+    ['', 'Wszystkie', 'Rozmowy całego zespołu'],
+    ['moje', 'Moje', 'Rozmowy, które prowadzisz'],
+    ['nieprzypisane', 'Nieprzypisane', 'Nikt ich nie prowadzi albo osoba ma wyłączone konto'],
+  ];
+  const adresKto = (kto) => adresZakladki(filtry.zakladka) + '&kto=' + kto;
+%>
+<aside class="lista" aria-label="Rozmowy">
+  <nav class="zakladki" aria-label="Stan rozmowy">
+    <% for (const [id, nazwa] of filtry.zakladki) {
+      const ile = liczniki[id];
+      if (id === 'po-autoresponderze' && !ile && !filtry.autoresponder) continue;
+    %>
+      <a class="zakladka" href="<%= adresZakladki(id) %>"<% if (!filtry.q && filtry.zakladka === id) { %> aria-current="page"<% } %>>
+        <%= nazwa %><% if (ile) { %> <span class="n"><%= ile %></span><% } %>
+      </a>
+    <% } %>
+  </nav>
+  <% if (mojeKonto != null) { %>
+    <nav class="kto-filtr" aria-label="Czyje rozmowy">
+      <% for (const [kto, nazwa, opis] of filtryKto) { const ile = filtry.licznikiKto?.[kto]; %>
+        <a href="<%= adresKto(kto) %>" title="<%= opis %>"<% if (filtry.kto === kto) { %> aria-current="true"<% } %>>
+          <%= nazwa %><% if (ile) { %> <span class="n"><%= ile %></span><% } %>
+        </a>
+      <% } %>
+    </nav>
+  <% } %>
+  <search class="narzedzia-listy" aria-label="Wyszukiwanie rozmów">
+    <form method="get" action="/wiadomosci">
+      <input type="hidden" name="zakladka" value="<%= filtry.zakladka %>">
+      <div class="szukaj">
+        <label for="szukaj-rozmowy">Szukaj rozmowy</label>
+        <input id="szukaj-rozmowy" type="search" name="q" value="<%= filtry.q %>" placeholder="Login, treść lub numer zamówienia" aria-keyshortcuts="/">
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <div class="filtry">
+        <label for="kanal-rozmowy">Kanał
+          <select id="kanal-rozmowy" name="kanal">
+            <option value="">Wszystkie konta</option>
+            <% for (const konto of filtry.konta) { %>
+              <option value="<%= konto %>"<% if (filtry.kanal === konto) { %> selected<% } %>><%= konto %></option>
+            <% } %>
+            <% for (const [id, nazwa] of filtry.wkrotce) { %>
+              <option value="<%= id %>" disabled><%= nazwa %> · Wkrótce</option>
+            <% } %>
+          </select>
+        </label>
+        <label for="rodzaj-rozmowy">Rodzaj
+          <select id="rodzaj-rozmowy" name="rodzaj">
+            <option value="">Wszystkie rodzaje</option>
+            <% for (const [id, [nazwa]] of Object.entries(nazwyRodzajow)) { %>
+              <option value="<%= id %>"<% if (filtry.rodzaj === id) { %> selected<% } %>><%= nazwa %></option>
+            <% } %>
+          </select>
+        </label>
+        <label for="sort-rozmowy">Sortowanie
+          <select id="sort-rozmowy" name="sort">
+            <% for (const [id, nazwa] of [['najdluzej', 'Najdłużej czeka'], ['najnowsze', 'Najnowsze'], ['termin', 'Najbliższy termin Allegro']]) { %>
+              <option value="<%= id %>"<% if (filtry.sort === id) { %> selected<% } %>><%= nazwa %></option>
+            <% } %>
+          </select>
+        </label>
+        <label class="filtr-zal"><input type="checkbox" name="zal" value="1"<% if (filtry.zalaczniki) { %> checked<% } %>> Z załącznikami</label>
+        <button class="btn btn--maly" type="submit">Zastosuj</button>
+      </div>
+    </form>
+  </search>
+  <% if (filtry.q && rozmowy.length) { %><p class="wyniki">Wyniki ze wszystkich zakładek: <%= filtry.liczbaWynikow %></p><% } %>
+  <% if (filtry.przycieto) { %><p class="wyniki">Pokazano 500 najnowszych — starsze znajdziesz wyszukiwaniem</p><% } %>
+  <% if (rozmowy.length) { %>
+    <ul class="watki">
+      <% for (const r of rozmowy) {
+        const czeka = r.zakladka !== 'zalatwione' ? r.czekaOd : null;
+        const znacznik = r.zamknietaAt || czeka || r.ostatniaAt;
+        const uplynelo = znacznik ? filtry.trwanie(terazMs - Date.parse(znacznik)) : '';
+        const przedChwila = uplynelo === 'przed chwilą';
+        const pilnosc = filtry.pilnosc(czeka, r.termin, teraz);
+        const aktywna = filtry.wybrana?.kanal === r.kanal && filtry.wybrana?.id === r.id;
+      %>
+        <li class="watek<%= r.nieprzeczytana ? ' nieprz' : '' %>" data-czeka-od="<%= czeka || '' %>" data-termin="<%= r.termin || '' %>" data-pilnosc="<%= pilnosc %>">
+          <a class="watek-link" href="/wiadomosci/<%= encodeURIComponent(r.kanal) %>/<%= encodeURIComponent(r.id) %><%= filtry.suffix %>"<% if (aktywna) { %> aria-current="page"<% } %>>
+            <span class="kropka" <% if (r.nieprzeczytana) { %>role="img" aria-label="Nieprzeczytana"<% } else { %>aria-hidden="true"<% } %>></span>
+            <strong class="kto"><%= r.rozmowca || 'Nieznany kupujący' %></strong>
+            <% if (znacznik && !r.zamknietaAt) { %>
+              <time class="kiedy czas <%= pilnosc %>" datetime="<%= znacznik %>" data-czas="<%= czeka ? 'czeka' : 'temu' %>"><%= czeka ? (przedChwila ? 'czeka od chwili' : 'czeka ' + uplynelo) : (przedChwila ? uplynelo : uplynelo + ' temu') %></time>
+            <% } %>
+            <span class="zajawka"><%= r.ostatniaTresc || 'Treść jeszcze niepobrana' %></span>
+            <span class="meta">
+              <span class="kanal"><%= r.konto %></span>
+              <span class="rodzaj <%= r.rodzaj %>"><%= nazwyRodzajow[r.rodzaj][1] %></span>
+              <% if (r.maZalaczniki) { %>
+                <svg class="spinacz" role="img" aria-label="Załączniki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9a7 7 0 0 1 10 10l-8 8"/></svg>
+              <% } %>
+              <% if (filtry.q) { %><span class="stan"><%= etykietyStanu[r.zakladka] %></span><% } %>
+              <% if (r.termin) { %>
+                <span class="termin">Termin Allegro <time datetime="<%= r.termin %>" title="<%= filtry.fmtDataCzasKrotko(r.termin) %>" data-czas="termin"><%= Date.parse(r.termin) < terazMs ? 'po terminie' : filtry.trwanie(Date.parse(r.termin) - terazMs) === 'przed chwilą' ? 'za mniej niż minutę' : 'za ' + filtry.trwanie(Date.parse(r.termin) - terazMs) %></time></span>
+              <% } %>
+              <% if (r.zamknietaAt) { %>
+                <time class="czas zamknieta" datetime="<%= r.zamknietaAt %>" data-czas="zamknieta">zamknięta <%= przedChwila ? uplynelo : uplynelo + ' temu' %></time>
+              <% } %>
+              <% if (r.przypisanie?.kontoId != null) { const p = r.przypisanie; %>
+                <span class="przyp" title="Prowadzi: <%= opisOsoby(p) %>"><span class="mini-awatar<%= p.kontoId === mojeKonto && p.czynne ? ' ja' : '' %><%= p.czynne ? '' : ' wyl' %>" aria-hidden="true"><%= inicjaly(p) %></span><span class="sr">Prowadzi: <%= opisOsoby(p) %></span></span>
+              <% } %>
+            </span>
+          </a>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <p class="pusto"><%= !filtry.q && filtry.kto === 'moje' ? 'Nie prowadzisz żadnej rozmowy w tej zakładce.'
+      : !filtry.q && filtry.kto === 'nieprzypisane' ? 'Każda rozmowa w tej zakładce ma osobę.'
+      : !filtry.q && !filtry.kanal && !filtry.rodzaj && !filtry.zalaczniki && filtry.zakladka === 'do-odpowiedzi'
+      ? 'Wszystko odpisane. Nowe wiadomości pojawią się tu same.'
+      : 'Brak rozmów dla tych filtrów.' %></p>
+  <% } %>
+</aside>

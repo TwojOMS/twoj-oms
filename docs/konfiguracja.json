@@ -288,6 +288,13 @@
           "expression": "env.OMS_DB_PATH",
           "kind": "statyczny",
           "via": "bezpośrednio"
+        },
+        {
+          "path": "src/moduly/wiadomosci/services/pobieranie-zalacznikow.js",
+          "line": 12,
+          "expression": "env.OMS_DB_PATH",
+          "kind": "statyczny",
+          "via": "bezpośrednio"
         }
       ],
       "wywolaniaPosrednie": [],
@@ -296,7 +303,8 @@
         "src/oms/bootstrap.ts:21",
         "scripts/oms-import-istniejacy-podjazd-dpd.mjs:22",
         "scripts/oms-import-istniejacy-podjazd-dpd.mjs:40",
-        "src/moduly/magazyn/services/zdjecia-pliki.js:14"
+        "src/moduly/magazyn/services/zdjecia-pliki.js:14",
+        "src/moduly/wiadomosci/services/pobieranie-zalacznikow.js:12"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -5218,6 +5226,33 @@
       "opis": "Katalog lokalnych zdjęć kart magazynowych; można wskazać osobny dysk.",
       "aktywacja": "włączenie modułu magazyn",
       "wlaczoneWMainNaPinie": true
+    },
+    {
+      "nazwa": "OMS_KATALOG_ZALACZNIKOW",
+      "wlasciciel": "wiadomosci",
+      "sekcja": "Wiadomości",
+      "zakres": "produkt",
+      "dynamiczna": false,
+      "wymagalnosc": "opcjonalna",
+      "domyslna": "zalaczniki-wiadomosci obok OMS_DB_PATH",
+      "skutekBraku": "Brak lub pusty tekst wybiera katalog obok bazy. Przy domyślnej ścieżce bazy jest to /data-oms/zalaczniki-wiadomosci.",
+      "walidacja": "Ścieżka z konfiguracji administratora. OMS tworzy katalog przy pierwszym zapisie i odczytuje z niego pliki w trasie wiadomości.",
+      "odczyty": [
+        {
+          "path": "src/moduly/wiadomosci/services/pobieranie-zalacznikow.js",
+          "line": 12,
+          "expression": "env.OMS_KATALOG_ZALACZNIKOW",
+          "kind": "statyczny",
+          "via": "bezpośrednio"
+        }
+      ],
+      "wywolaniaPosrednie": [],
+      "sciezkaOdczytu": [
+        "src/moduly/wiadomosci/services/pobieranie-zalacznikow.js:12"
+      ],
+      "opis": "Prywatny katalog plików pobranych z wiadomości Allegro.",
+      "aktywacja": "włączenie modułu wiadomości",
+      "wlaczoneWMainNaPinie": true
     }
   ],
   "mapowaniaDynamiczne": [
@@ -7210,6 +7245,30 @@
       ],
       "scope": "produkt",
       "kind": "statyczny"
+    },
+    {
+      "path": "src/moduly/wiadomosci/services/pobieranie-zalacznikow.js",
+      "line": 12,
+      "expression": "env.OMS_KATALOG_ZALACZNIKOW",
+      "key": "OMS_KATALOG_ZALACZNIKOW",
+      "access": "read",
+      "names": [
+        "OMS_KATALOG_ZALACZNIKOW"
+      ],
+      "scope": "produkt",
+      "kind": "statyczny"
+    },
+    {
+      "path": "src/moduly/wiadomosci/services/pobieranie-zalacznikow.js",
+      "line": 12,
+      "expression": "env.OMS_DB_PATH",
+      "key": "OMS_DB_PATH",
+      "access": "read",
+      "names": [
+        "OMS_DB_PATH"
+      ],
+      "scope": "produkt",
+      "kind": "statyczny"
     }
   ],
   "aliasyEnv": [
@@ -7886,6 +7945,20 @@
       "expression": "env",
       "callee": "brakujaceKluczeKanalu",
       "call": "brakujaceKluczeKanalu(d, env)"
+    },
+    {
+      "path": "src/moduly/wiadomosci/modul.ts",
+      "line": 24,
+      "expression": "env",
+      "callee": "konfiguracjaWiadomosci",
+      "call": "konfiguracjaWiadomosci(env)"
+    },
+    {
+      "path": "src/moduly/wiadomosci/modul.ts",
+      "line": 24,
+      "expression": "env",
+      "callee": "katalogZalacznikow",
+      "call": "katalogZalacznikow(env)"
     }
   ],
   "prefiksy": {
@@ -8218,7 +8291,7 @@
     },
     {
       "path": "src/core/web/modul.ts",
-      "sha256": "b5419c50f54dd8fc95fb55e40ded3d105f4e9a02d2f890c0a00360dcc90ea5f3",
+      "sha256": "01a0f8132693a025cb2ad4582185d15295defcb30e894660ada1c4ac98e7a28f",
       "normalizacja": "LF"
     },
     {

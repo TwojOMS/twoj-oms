@@ -17,7 +17,7 @@
       pole.value = dotad.slice(0, od) + tekst + dotad.slice(doZnaku);
       pole.focus();
       pole.setSelectionRange(od + tekst.length, od + tekst.length);
-      // Licznik znaków i szkic (messages-prz065.js) słuchają `input`.
+      // Licznik znaków i szkic słuchają zdarzenia `input`.
       pole.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }

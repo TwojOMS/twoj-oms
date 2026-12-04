@@ -67,30 +67,47 @@ export function watek(db, kanal, threadId) {
 /**
  * Zamówienie, którego dotyczy wątek („Wstaw szablon" podstawia jego pola), albo `null`.
  *
- * Wątek Allegro nie niesie numeru zamówienia, więc dopasowanie jest po kupującym: NAJNOWSZE zamówienie z tego
- * samego konta (`sklep` = kanał) i z tym samym loginem. Nowsze zamówienia mają login w `klient_json.login`,
- * starsze tylko w surowej odpowiedzi Allegro (`buyer.login`). `json_valid` przed `json_extract`, bo
- * jeden uszkodzony wiersz wywróciłby całe zapytanie. Kupujący z kilkoma zamówieniami dostaje pola najnowszego —
- * operator widzi numer nad listą szablonów.
+ * Zachowuje numeryczny identyfikator dla dotychczasowych wywołań, np. podstawiania pól w szablonach.
  */
 export function zamowienieWatku(db, kanal, login) {
   if (!kanal || !login) return null;
-  const wiersz =
-    db
-      .prepare(
-        `SELECT id FROM zamowienia WHERE sklep = ?
-      AND (CASE WHEN json_valid(klient_json) THEN json_extract(klient_json, '$.login') END) = ?
-      ORDER BY utworzone_at DESC, id DESC LIMIT 1`,
+  return zamowieniaWatkow(db, [[kanal, login]])[0]?.id ?? null;
+}
+
+/**
+ * Jeden odczyt dla wszystkich szukanych par konto–login. Najpierw dopasowuje login z danych
+ * klienta, a dla starszych zapisów korzysta z surowej odpowiedzi Allegro.
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {[string, string][]} pary
+ * @returns {{kanal: string, login: string, id: number}[]}
+ */
+export function zamowieniaWatkow(db, pary) {
+  if (!pary.length) return [];
+  return db
+    .prepare(
+      `WITH szukane AS (
+        SELECT DISTINCT json_extract(value, '$[0]') AS kanal, json_extract(value, '$[1]') AS login
+        FROM json_each(?)
+      ), zamowienia_kont AS MATERIALIZED (
+        SELECT id, sklep, utworzone_at,
+          CASE WHEN json_valid(klient_json) THEN json_extract(klient_json, '$.login') END AS login_klienta,
+          CASE WHEN json_valid(surowe_json) THEN json_extract(surowe_json, '$.buyer.login') END AS login_surowy
+        FROM zamowienia WHERE sklep IN (SELECT kanal FROM szukane)
+      ), pasujace AS (
+        SELECT s.kanal, s.login, z.id, z.utworzone_at, 0 AS kolejnosc
+        FROM szukane s JOIN zamowienia_kont z ON z.sklep = s.kanal AND z.login_klienta = s.login
+        UNION ALL
+        SELECT s.kanal, s.login, z.id, z.utworzone_at, 1 AS kolejnosc
+        FROM szukane s JOIN zamowienia_kont z ON z.sklep = s.kanal AND z.login_surowy = s.login
+      ), wybrane AS (
+        SELECT kanal, login, id, ROW_NUMBER() OVER (
+          PARTITION BY kanal, login ORDER BY kolejnosc, utworzone_at DESC, id DESC
+        ) AS pozycja
+        FROM pasujace
       )
-      .get(kanal, login) ??
-    db
-      .prepare(
-        `SELECT id FROM zamowienia WHERE sklep = ?
-      AND (CASE WHEN json_valid(surowe_json) THEN json_extract(surowe_json, '$.buyer.login') END) = ?
-      ORDER BY utworzone_at DESC, id DESC LIMIT 1`,
-      )
-      .get(kanal, login);
-  return wiersz?.id ?? null;
+      SELECT kanal, login, id FROM wybrane WHERE pozycja = 1`,
+    )
+    .all(JSON.stringify(pary));
 }
 
 /**
@@ -132,13 +149,19 @@ export function zapiszDowod(db, { kanal, threadId, rodzaj, tresc }, teraz = new 
 }
 
 export function oznaczWyslane(db, id, teraz = new Date().toISOString()) {
-  db.prepare('UPDATE allegro_odpowiedzi SET wyslany_at = ?, blad = NULL WHERE id = ?').run(teraz, id);
+  db.prepare('UPDATE allegro_odpowiedzi SET wyslany_at = ?, blad = NULL WHERE id = ? AND wyslany_at IS NULL').run(
+    teraz,
+    id,
+  );
 }
 
 // ⚠️ BLAD NIE KASUJE WPISU. Skasowanie zwolniloby indeks i przy nastepnym przebiegu
 // formulka poszlaby drugi raz — a nie wiemy, czy pierwsza nie dotarla.
-export function oznaczBlad(db, id, komunikat) {
-  db.prepare('UPDATE allegro_odpowiedzi SET blad = ? WHERE id = ?').run(String(komunikat), id);
+export function oznaczBlad(db, id, komunikat, { tylkoBezWyniku = false } = {}) {
+  db.prepare(
+    `UPDATE allegro_odpowiedzi SET blad = ? WHERE id = ? AND wyslany_at IS NULL
+    ${tylkoBezWyniku ? 'AND blad IS NULL' : ''}`,
+  ).run(String(komunikat), id);
 }
 
 export function dowody(db, kanal, threadId) {
@@ -153,16 +176,60 @@ export function dowody(db, kanal, threadId) {
  */
 export function zapiszWiadomosci(db, kanal, threadId, wiadomosci = []) {
   const wpis = db.prepare(`
-    INSERT INTO allegro_wiadomosci (kanal, thread_id, message_id, od_kupujacego, tresc, utworzona_at)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO allegro_wiadomosci
+      (kanal, thread_id, message_id, od_kupujacego, tresc, utworzona_at, typ, zamowienie_id, oferta_id, wiecej_zalacznikow)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(kanal, thread_id, message_id) DO UPDATE SET
       od_kupujacego = excluded.od_kupujacego, tresc = excluded.tresc,
-      utworzona_at = excluded.utworzona_at
+      utworzona_at = excluded.utworzona_at, typ = excluded.typ,
+      zamowienie_id = excluded.zamowienie_id, oferta_id = excluded.oferta_id,
+      wiecej_zalacznikow = excluded.wiecej_zalacznikow
+  `);
+  const zalacznik = db.prepare(`
+    INSERT INTO allegro_wiadomosci_zalaczniki
+      (kanal, thread_id, message_id, allegro_id, nazwa, mime, status_allegro, stan)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'czeka')
+    ON CONFLICT(kanal, message_id, allegro_id) DO UPDATE SET
+      status_allegro = excluded.status_allegro,
+      stan = CASE
+        WHEN excluded.status_allegro = 'SAFE' AND status_allegro IS NOT 'SAFE'
+          AND stan = 'odrzucony' AND blad = 'STATUS_ALLEGRO' THEN 'czeka'
+        ELSE stan END,
+      blad = CASE
+        WHEN excluded.status_allegro = 'SAFE' AND status_allegro IS NOT 'SAFE'
+          AND stan = 'odrzucony' AND blad = 'STATUS_ALLEGRO' THEN NULL
+        ELSE blad END
   `);
   db.exec('BEGIN IMMEDIATE');
   try {
     for (const m of wiadomosci) {
-      wpis.run(kanal, threadId, m.id, m.author?.isInterlocutor ? 1 : 0, m.text ?? null, m.createdAt ?? null);
+      wpis.run(
+        kanal,
+        threadId,
+        m.id,
+        m.author?.isInterlocutor ? 1 : 0,
+        m.text ?? null,
+        m.createdAt ?? null,
+        m.type ?? null,
+        m.relatesTo?.order?.id ?? null,
+        m.relatesTo?.offer?.id ?? null,
+        m.hasAdditionalAttachments ? 1 : 0,
+      );
+      for (const a of m.attachments ?? []) {
+        const sciezka = a.url ? URL.parse(a.url)?.pathname : null;
+        const allegroId = sciezka?.slice(sciezka.lastIndexOf('/') + 1);
+        if (!allegroId) continue;
+        // Brak nazwy od Allegro nie może zablokować zapisu całego wątku przy każdym przebiegu pollera.
+        zalacznik.run(
+          kanal,
+          threadId,
+          m.id,
+          allegroId,
+          a.fileName || 'zalacznik',
+          a.mimeType ?? null,
+          a.status ?? null,
+        );
+      }
     }
     db.exec('COMMIT');
   } catch (e) {
@@ -181,6 +248,16 @@ export function wiadomosciWatku(db, kanal, threadId) {
     )
     .all(kanal, threadId)
     .map((m) => ({ ...m, tresc: tekstZAllegro(m.tresc) }));
+}
+
+export function zalacznikiWatku(db, kanal, threadId) {
+  return db
+    .prepare(
+      `SELECT id, message_id AS messageId, allegro_id AS allegroId, nazwa, mime, status_allegro AS statusAllegro,
+        rozmiar, sha256, stan, proby, blad, pobrany_at AS pobranyAt
+      FROM allegro_wiadomosci_zalaczniki WHERE kanal = ? AND thread_id = ? ORDER BY id`,
+    )
+    .all(kanal, threadId);
 }
 
 /** Ile formulek FAKTYCZNIE wyszlo od `odIso` — bezpiecznik ilosciowy czuwacza. */

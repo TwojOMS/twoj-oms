@@ -7,7 +7,7 @@
 // zostaje i drugi raz nie pojdzie. Swiadomie wybieramy „moze nie wyslac" zamiast „moze
 // wyslac dwa razy" — kupujacy wybaczy cisze, nie wybaczy bota, ktory dubluje.
 //
-// ⚠️⚠️ FORMULKA NIGDY NIE IDZIE NA SPOR. Watek POST_PURCHASE_ISSUE jest wykluczony twardo:
+// ⚠️⚠️ FORMULKA NIGDY NIE IDZIE NA SPOR. Wykluczamy sprawy i wątki POST_PURCHASE_ISSUE:
 // „dziekujemy, odpiszemy rano" w odpowiedzi na spor to nie neutralny komunikat, tylko dowod
 // w sprawie.
 //
@@ -89,7 +89,7 @@ export function createCzuwaczFormulki({
           continue;
         }
         // 5. Nigdy spor.
-        if (w.typ === 'POST_PURCHASE_ISSUE') {
+        if (w.typ === 'POST_PURCHASE_ISSUE' || w.thread_id.startsWith('sprawa:')) {
           pominiete += 1;
           continue;
         }
@@ -116,8 +116,15 @@ export function createCzuwaczFormulki({
           pominiete += 1;
           continue;
         }
-        // 6. Raz na watek. Liczy sie KAZDY dowod formulki, takze nieudany.
-        if (dowody(db, w.kanal, w.thread_id).some((d) => d.rodzaj === 'formulka')) {
+        // Formułka idzie raz na wątek. Ręczna odpowiedź dotycząca tej wiadomości ma pierwszeństwo.
+        if (
+          dowody(db, w.kanal, w.thread_id).some(
+            (d) =>
+              d.rodzaj === 'formulka' ||
+              (d.cofnieta_at == null &&
+                (Date.parse(d.wyslany_at) >= przyszla.getTime() || (d.wyslij_po != null && d.wyslany_at == null))),
+          )
+        ) {
           pominiete += 1;
           continue;
         }

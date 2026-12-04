@@ -18,7 +18,7 @@ export function createModulRaporty(definicje: readonly DefinicjaKanalu[]): Modul
   return {
     nazwa: 'raporty',
     wersja: '1.0.0',
-    wymaga: ['rdzen', 'web', 'kanaly'],
+    wymaga: ['rdzen', 'web', 'kanaly', 'wiadomosci'],
     konfiguracja: (env) => wczytajRaportyDlaKanalow(env, definicje),
     migracje: [],
     uprawnienia: [
@@ -63,6 +63,7 @@ export function createModulRaporty(definicje: readonly DefinicjaKanalu[]): Modul
     ],
     zbuduj: (ctx) => {
       const kanaly = ctx.usluga<any>('kanaly', 'config');
+      const statystykiRozmow = ctx.usluga('wiadomosci', 'statystykiRozmow');
       const stareReguly = ctx.konfiguracja.regulySprzedazy;
       const stareNazwy = ctx.konfiguracja.nazwyKanalow;
       const stareZrodla = ctx.konfiguracja.zrodlaKanalow;
@@ -162,7 +163,7 @@ export function createModulRaporty(definicje: readonly DefinicjaKanalu[]): Modul
           zarejestrujTrasyPokrycia(app, opcje);
           const naZadanie = { ...opcje, config: konfiguracjaZPokryciem(ctx.db, opcje.config) };
           zarejestrujTrasyRaportow(app, naZadanie);
-          zarejestrujTrasyStatystyk(app, naZadanie);
+          zarejestrujTrasyStatystyk(app, { ...naZadanie, statystykiRozmow, teraz: ctx.teraz });
           zarejestrujTrasyFinansow(app, naZadanie);
           zarejestrujTrasyAnalityki(app, naZadanie);
         },

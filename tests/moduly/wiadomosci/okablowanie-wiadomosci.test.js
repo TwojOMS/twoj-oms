@@ -159,12 +159,15 @@ describe('okablowanie: wiadomości Allegro', () => {
         method: 'POST',
         url: '/wiadomosci/rynek/W-1/odpowiedz',
         headers: { ...auth, origin: 'http://localhost', 'content-type': 'application/x-www-form-urlencoded' },
-        payload: 'potwierdzam=tak&tresc=Dzie%C5%84%20dobry',
+        payload: 'tresc=Dzie%C5%84%20dobry',
       });
       expect({ status: r.statusCode, wywolania: wyslij.mock.calls }).toEqual({
         status: 302,
-        wywolania: [['W-1', 'Dzień dobry']],
+        wywolania: [],
       });
+      a.db.prepare("UPDATE allegro_odpowiedzi SET wyslij_po = zapisany_at WHERE thread_id = 'W-1'").run();
+      await a.usluga('wiadomosci', 'wysylkaOdroczona').przebieg();
+      expect(wyslij).toHaveBeenCalledExactlyOnceWith('W-1', 'Dzień dobry');
     } finally {
       wyslij.mockRestore();
     }

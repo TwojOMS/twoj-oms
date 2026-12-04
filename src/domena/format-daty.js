@@ -140,6 +140,32 @@ export const fmtDataCzasKrotko = (wartosc) => sformatuj(wartosc, false);
  */
 export const dzienWarszawa = (wartosc) => sformatuj(wartosc, false).slice(0, 10);
 
+/**
+ * Początek dnia kalendarzowego w Warszawie jako znacznik UTC.
+ * @param {string} data
+ */
+export function poczatekDniaWarszawa(data) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(data)) return null;
+  const [rok, miesiac, dzien] = data.split('-').map(Number);
+  const polnocUtc = Date.UTC(rok, miesiac - 1, dzien);
+  if (new Date(polnocUtc).toISOString().slice(0, 10) !== data) return null;
+  let chwila = polnocUtc;
+  // Przesunięcie strefy liczymy dla tej daty, także w dniu zmiany czasu.
+  for (let i = 0; i < 3; i++) {
+    const lokalne = skladoweWarszawa(new Date(chwila));
+    const jakoUtc = Date.UTC(
+      Number(lokalne.rok),
+      Number(lokalne.miesiac) - 1,
+      Number(lokalne.dzien),
+      Number(lokalne.godzina),
+      Number(lokalne.minuta),
+      Number(lokalne.sekunda),
+    );
+    chwila = polnocUtc - (jakoUtc - chwila);
+  }
+  return new Date(chwila).toISOString();
+}
+
 /** DD.MM, z rokiem dla dat spoza bieżącego roku w Warszawie. */
 export function fmtDzienKrotko(iso) {
   const dzien = dzienWarszawa(iso);

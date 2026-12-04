@@ -1,0 +1,166 @@
+<%
+  const moznaWstawiac = typeof edycjaOdpowiedzi === 'undefined' || edycjaOdpowiedzi;
+  const faktura = zamowienie?.faktura;
+  const imie = klient.nazwa !== klient.login ? klient.nazwa?.trim().split(/\s+/)[0] : null;
+  function wstaw(wartosc, etykieta, co = etykieta) {
+    if (!moznaWstawiac || !wartosc || wartosc === '—') return;
+    const opis = `Wstaw ${etykieta} do odpowiedzi`;
+    %><button class="wstaw" type="button" data-wstaw="<%= wartosc %>" data-wstaw-co="<%= co %>" aria-label="<%= opis %>" title="<%= opis %>">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path class="wstaw-strzalka" d="M20 4v9a3 3 0 0 1-3 3H6M10 12l-4 4 4 4"/>
+        <path class="wstaw-potwierdzenie" d="m5 12 4 4L19 6"/>
+      </svg>
+    </button><%
+  }
+  const skrotySekcji = [
+    { id: 'klient', nazwa: 'Klient', rysunek: 'M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM5 21v-2a7 7 0 0 1 14 0v2' },
+    ...(zamowienie ? [{ id: 'zamowienie', nazwa: `Zamówienie ${zamowienie.numer} · ${zamowienie.status}`,
+      rysunek: 'm3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v10' }] : []),
+    ...(dostawa ? [{ id: 'dostawa', nazwa: 'Dostawa',
+      rysunek: 'M1 4h14v13H1zM15 9h4l4 4v4h-8M8 18a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM21 18a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z' }] : []),
+    ...(!dostawa && oferta ? [{ id: 'oferta', nazwa: 'Oferta, o którą pyta',
+      rysunek: 'M3 3h7l11 11-7 7L3 10V3Zm4 4h.01' }] : []),
+    { id: 'inne', nazwa: 'Inne rozmowy z klientem', rysunek: 'M3 3h14v11H8l-5 4V3Zm17 5h1v12l-4-3h-5' },
+  ];
+%>
+<aside class="kontekst" id="kontekst" aria-label="Klient i zamówienie">
+  <nav class="kontekst-listwa" aria-label="Sekcje paska klienta i zamówienia">
+    <button class="kontekst-przycisk" type="button" data-pasek-otworz aria-controls="kontekst-panel" aria-expanded="false" aria-label="Pokaż pasek" aria-keyshortcuts="]" title="Pokaż pasek (])">«</button>
+    <hr>
+    <% for (const { id, nazwa, rysunek } of skrotySekcji) { %>
+      <button class="kontekst-przycisk" type="button" data-pasek-otworz data-sekcja="kontekst-<%= id %>" aria-controls="kontekst-panel" aria-expanded="false" aria-label="<%= nazwa %><%= id === 'inne' && inneRozmowy.length ? ': ' + inneRozmowy.length : '' %>" title="<%= nazwa %>">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<%= rysunek %>"/></svg>
+        <% if (id === 'zamowienie' && zamowienie.tonStatusu) { %>
+          <span class="kontekst-kropka <%= zamowienie.tonStatusu %>" aria-hidden="true"></span>
+        <% } %>
+        <% if (id === 'inne' && inneRozmowy.length) { %>
+          <span class="kontekst-licznik" aria-hidden="true"><%= inneRozmowy.length %></span>
+        <% } %>
+      </button>
+    <% } %>
+  </nav>
+  <dialog class="kontekst-szuflada" aria-labelledby="kontekst-tytul"></dialog>
+  <div class="kontekst-panel" id="kontekst-panel">
+    <div class="kontekst-belka">
+      <span id="kontekst-tytul">Klient i zamówienie</span>
+      <button class="btn btn--maly kontekst-schowaj" type="button" data-pasek-zamknij aria-controls="kontekst-panel" aria-expanded="true" aria-keyshortcuts="]" title="Schowaj pasek (])">Schowaj »</button>
+      <button class="btn btn--maly kontekst-schowaj kontekst-telefon" type="button" data-kontekst data-pasek-zamknij aria-controls="kontekst-panel" aria-expanded="true">Zamknij</button>
+    </div>
+
+  <section class="sekcja" id="kontekst-klient" tabindex="-1">
+    <h3>Klient</h3>
+    <div class="klient-nazwa"><%= klient.nazwa || '—' %><% wstaw(imie, 'imię klienta'); %></div>
+    <% if (klient.firma) { %><div><%= klient.firma %></div><% } %>
+    <dl class="dl">
+      <dt>Login</dt><dd><%= klient.login || '—' %><% wstaw(klient.login, 'login'); %></dd>
+      <dt>E-mail</dt><dd><%= klient.email || '—' %></dd>
+      <dt>Telefon</dt><dd><%= klient.telefon || '—' %></dd>
+      <dt>Zamówienia</dt>
+      <dd><%= klient.liczbaZamowien ? `${klient.liczbaZamowien} · ${klient.sumaZamowien}` : 'jeszcze nic nie kupił' %></dd>
+      <% if (klient.od) { %><dt>Klient od</dt><dd><%= klient.od %></dd><% } %>
+    </dl>
+  </section>
+
+  <% if (zamowienie) { %>
+    <section class="sekcja" id="kontekst-zamowienie" tabindex="-1">
+      <h3><span>Zamówienie <%= zamowienie.numer %><% wstaw(zamowienie.numer, 'numer zamówienia'); %></span><span class="prawo"><span class="plakietka <%= zamowienie.tonStatusu %>"><%= zamowienie.status %></span></span></h3>
+      <dl class="dl">
+        <dt>Złożone</dt><dd><%= zamowienie.data || '—' %></dd>
+        <dt>Płatność</dt><dd><%= zamowienie.platnosc %></dd>
+        <dt>Razem</dt><dd><b><%= zamowienie.kwota %></b><% wstaw(zamowienie.kwota, 'kwotę razem', 'kwota razem'); %></dd>
+        <dt>Faktura</dt><dd><%= faktura?.chce ? 'klient chce fakturę' : 'klient nie zaznaczył' %></dd>
+        <% if (faktura?.chce || faktura?.numer) { %>
+          <dt>Numer</dt><dd><%= faktura.numer || 'jeszcze nie wystawiona' %><% wstaw(faktura.numer, 'numer faktury'); %></dd>
+        <% } %>
+        <% if (faktura?.allegro) { %>
+          <dt>Allegro</dt><dd><span class="plakietka"><%= faktura.allegro %></span></dd>
+        <% } %>
+      </dl>
+      <% if (moznaWstawiac && faktura?.maPdf && typeof adresPdfFaktury !== 'undefined' && adresPdfFaktury) { %>
+        <div class="akcje-kontekstu">
+          <button class="btn btn--maly" type="button" data-dolacz-pdf="<%= adresPdfFaktury %>" data-nazwa-pdf="<%= nazwaPdfFaktury %>">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/></svg>
+            Dołącz PDF faktury
+          </button>
+        </div>
+        <p data-stan-pdf role="status"></p>
+      <% } %>
+      <% for (const p of zamowienie.pozycje) { %>
+        <div class="pozycja">
+          <% if (p.zdjecie) { %><img src="<%= p.zdjecie %>" alt=""><% } else { %><span aria-hidden="true"></span><% } %>
+          <span><b><%= p.nazwa %></b><small><% if (p.sku) { %><%= p.sku %> · <% } %><%= p.ilosc %> szt.</small></span>
+          <span class="cena"><%= p.cena %></span>
+        </div>
+      <% } %>
+      <div class="akcje-kontekstu">
+        <a class="btn btn--maly" href="<%= zamowienie.adres %>">Otwórz zamówienie</a>
+        <% if (zamowienie.adresDosylki) { %>
+          <a class="btn btn--maly" href="<%= zamowienie.adresDosylki %>">Wyślij brakujące / nowe</a>
+        <% } %>
+        <a class="btn btn--maly" href="<%= zamowienie.adresZwrotu %>">Zwrot</a>
+      </div>
+    </section>
+  <% } else { %>
+    <section class="sekcja" id="kontekst-zamowienie" tabindex="-1">
+      <h3>Zamówienie</h3>
+      <p>Brak zamówień tego kupującego</p>
+    </section>
+  <% } %>
+
+  <% if (dostawa) { %>
+    <section class="sekcja" id="kontekst-dostawa" tabindex="-1">
+      <h3>Dostawa</h3>
+      <div class="przesylka">
+        <b><%= dostawa.przewoznik %><% wstaw(dostawa.przewoznik, 'przewoźnika', 'przewoźnik'); %></b>
+        <% if (dostawa.gdzie) { %><span><%= dostawa.gdzie %></span><% } %>
+        <% if (dostawa.numer) { %>
+          <span class="nr"><%= dostawa.numer %><% wstaw(dostawa.link, 'link śledzenia'); %></span>
+        <% } else if (dostawa.stan !== 'Jeszcze nie nadana') { %>
+          <span>Jeszcze nie nadana</span>
+        <% } %>
+      </div>
+      <ol class="oś">
+        <% dostawa.os.forEach((etap, i) => { %>
+          <li<% if (i === dostawa.os.length - 1) { %> class="teraz" aria-current="step"<% } %>>
+            <%= etap.stan %><% if (etap.data) { %> <span>· <%= etap.data %></span><% } %>
+          </li>
+        <% }) %>
+      </ol>
+    </section>
+  <% } else if (oferta) { %>
+    <section class="sekcja" id="kontekst-oferta" tabindex="-1">
+      <h3>Oferta, o którą pyta</h3>
+      <div class="pozycja">
+        <% if (oferta.zdjecie) { %><img src="<%= oferta.zdjecie %>" alt=""><% } else { %><span aria-hidden="true"></span><% } %>
+        <span><% if (oferta.nazwa) { %><b><%= oferta.nazwa %></b><% } %><small>nr <%= oferta.id %></small></span>
+        <span class="cena"><%= oferta.cena || '—' %></span>
+      </div>
+      <dl class="dl"><dt>Na stanie</dt><dd><%= oferta.stan ?? '—' %></dd></dl>
+      <% if (oferta.adres || oferta.adresKarty) { %>
+        <div class="akcje-kontekstu">
+          <% if (oferta.adres) { %><a class="btn btn--maly" href="<%= oferta.adres %>">Oferta w Allegro</a><% } %>
+          <% if (oferta.adresKarty) { %><a class="btn btn--maly" href="<%= oferta.adresKarty %>">Karta produktu</a><% } %>
+        </div>
+      <% } %>
+    </section>
+  <% } %>
+
+  <section class="sekcja" id="kontekst-inne" tabindex="-1">
+    <h3>Inne rozmowy z klientem</h3>
+    <% if (inneRozmowy.length) { %>
+      <ul class="inne-rozmowy">
+        <% for (const inna of inneRozmowy) { %>
+          <li>
+            <a data-id="<%= inna.id %>" href="/wiadomosci/<%= encodeURIComponent(inna.kanal) %>/<%= encodeURIComponent(inna.id) %><%= typeof filtry === 'undefined' ? '' : filtry.suffix %>">
+              <%= inna.ostatniaTresc || inna.id %>
+              <% if (inna.ostatniaAt) { %><small><time datetime="<%= inna.ostatniaAt %>"><%= inna.ostatniaAt.slice(0, 10) %></time></small><% } %>
+            </a>
+          </li>
+        <% } %>
+      </ul>
+    <% } else { %>
+      <p>To pierwsza rozmowa.</p>
+    <% } %>
+  </section>
+  </div>
+</aside>

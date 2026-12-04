@@ -1,6 +1,6 @@
-<%# Zakładka STATYSTYKI — wysyłka i płatności.
+<%# Zakładka STATYSTYKI — wysyłka, płatności i wiadomości.
     Pasy w kolejności: zakres · zastrzeżenie · KPI · wysyłka ·
-    terminowość · płatności.
+    terminowość · płatności · wiadomości.
     ⚠️ ZERO KWOT. Pieniądze mieszkają w RAPORTACH i FINANSACH. %>
 <%
   // ⚠️ PROCENT PO POLSKU, Z PRZECINKIEM — i „—" DLA `null`. `null` znaczy „nie ma z czego
@@ -196,6 +196,39 @@
       podają. Zamówienia ręczne zostają w rozkładzie: metodę wpisał operator, ale pieniądze
       naprawdę przyszły tą drogą.
     </p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-glowa">
+      <h2>Wiadomości</h2>
+    </div>
+    <div class="panel-cialo">
+      <div class="kafelki kafelki--cztery">
+        <div class="kafel">
+          <div class="kafel-etykieta">Mediana pierwszej odpowiedzi</div>
+          <div class="kafel-wartosc"><%= wiadomosci.mediana %></div>
+          <div class="kafel-dopisek"><%= nazwa %></div>
+        </div>
+      </div>
+      <div class="statystyki-teraz">
+        <h3>Teraz</h3>
+        <p class="wyjasnienie">Stan kolejki w tej chwili — nie zależy od wybranego okresu.</p>
+      </div>
+      <div class="kafelki">
+        <div class="kafel">
+          <div class="kafel-etykieta">Najdłużej czeka</div>
+          <div class="kafel-wartosc"><%= wiadomosci.teraz.najdluzej %></div>
+        </div>
+        <div class="kafel">
+          <div class="kafel-etykieta">Ponad dobę</div>
+          <div class="kafel-wartosc<%= wiadomosci.teraz.ponadDobe ? ' zle' : '' %>"><%= wiadomosci.teraz.ponadDobe %></div>
+        </div>
+        <div class="kafel">
+          <div class="kafel-etykieta">Z terminem Allegro</div>
+          <div class="kafel-wartosc<%= wiadomosci.teraz.zTerminem ? ' zle' : '' %>"><%= wiadomosci.teraz.zTerminem %></div>
+        </div>
+      </div>
     </div>
   </section>
 <% } %>

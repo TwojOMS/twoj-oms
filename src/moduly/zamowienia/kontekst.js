@@ -128,7 +128,11 @@ import { sprawyKarty } from '../../domena/sprawy-karty.js';
 import { nadanieErliNaKarcie } from '../kanaly/services/kanal-erli.ts';
 import { metodaNadaniaErli } from '../wysylka/services/droga-nadania-erli.js';
 import { zgloszeniaZwrotowErli } from '../../domena/erli-zwroty.js';
-import { wolnoWyslacDoAllegro, zdanieKartyPoZamianieNip } from '../../domena/allegro-faktura.js';
+import {
+  plakietkaFakturyAllegro,
+  wolnoWyslacDoAllegro,
+  zdanieKartyPoZamianieNip,
+} from '../../domena/allegro-faktura.js';
 import {
   PRZY_ODBIORZE,
   BEZ_TERMINU,
@@ -1069,6 +1073,7 @@ export function createKontekstZamowien(opcje) {
       // wyjscia — operator nie wie, czego brakuje, wiec albo grzebie w bazie, albo wysyla
       // fakture reka z inFaktu, poza wiedza panelu.
       zgodaFakturaAllegro: wolnoWyslacDoAllegro(z),
+      plakietkaAllegro: plakietkaFakturyAllegro(z.faktura),
       // Znacznik D po zamianie faktury (zły NIP): karta mówi o POPRZEDNIEJ fakturze u kupującego.
       zdanieAllegroPoZamianieNip: zdanieKartyPoZamianieNip(z.faktura),
       // Czy usluga w ogole jest podpieta. Bez kanalu Allegro albo bez inFaktu przycisk

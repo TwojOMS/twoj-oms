@@ -9,15 +9,20 @@
 //     w bazie demo, więc pollery i czuwacze widzą „bez zmian” i nie nadpisują danych demo;
 //     podjazdy (PRZ-160 P4.02): propozycje, zlecenie i jego stan w tabeli atrapa_allegro_podjazdy;
 //   • OFERTY E3 (PRZ-160.E3.15) — wystawianie ofert: prawdziwy klient Allegro na surowym serwerze ./allegro-oferty.mjs;
-//   • ODMOWA — operacje, których demo nie ma czym udawać (pollery zamówień, załączniki):
+//   • ODMOWA — operacje, których demo nie ma czym udawać (pollery zamówień, wysyłka załączników):
 //     czytelny błąd 4xx zamiast „not a function”; 4xx, bo usługi zwalniają wtedy rezerwacje jak po odmowie API.
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as odczekaj } from 'node:timers/promises';
 import { listaNaZadanie, mapaNaZadanie } from '../../../src/moduly/kanaly/kolekcje-na-zadanie.ts';
 import PDFDocument from 'pdfkit';
 import { METODY_WZA } from '../../../src/domena/allegro-wysylka.js';
 import { stanyKanalowZKolizjami } from '../../../src/domena/kanal-stan.js';
 import { bladOperatora } from '../../../src/domena/bledy.js';
+import { LIMIT_STRONY_SPRAW, LIMIT_STRONY_WATKOW } from '../../../src/oms/allegro/client.js';
+import { ID_METADANYCH_CZATU } from '../../../src/moduly/wiadomosci/services/dyskusje.js';
+import { katalogZalacznikow } from '../../../src/moduly/wiadomosci/services/pobieranie-zalacznikow.js';
 import { KANALY, USTAWIENIA_WOO_DEMO } from '../../../scripts/demo-dane-firma.mjs';
 import {
   katalogWoo,
@@ -34,6 +39,11 @@ import { bladTylkoOdczyt } from '../../../src/domena/woo-uprawnienia.js';
 import { markiWooDemo, polaZapisuWoo, produktWooDemo } from './woo-http.mjs';
 
 const KONTA_ALLEGRO_DEMO = KANALY.filter((k) => k.typ === 'allegro').map((k) => k.klucz);
+const STATUSY_OSTATNIEJ_WIADOMOSCI_SPRAWY = new Map([
+  ['BUYER', 'BUYER_REPLIED'],
+  ['SELLER', 'SELLER_REPLIED'],
+  ['ADMIN', 'ALLEGRO_ADVISOR_REPLIED'],
+]);
 
 const SCHEMAT = `
   CREATE TABLE IF NOT EXISTS atrapa_kanaly_zmiany (kanal TEXT NOT NULL, sciezka TEXT NOT NULL, pola_json TEXT NOT NULL,
@@ -287,6 +297,21 @@ export function createAtrapaAllegro({
   db.exec(SCHEMAT);
   const serwerOfert = createSerwerOfertAllegro({ db, kanal, env, teraz });
   const ślad = (t) => log(`atrapa Allegro ${kanal}: ${t} (piaskownica — nic nie poszło do Allegro)`);
+  const maTabele = (nazwa) => Boolean(db.prepare('SELECT 1 FROM sqlite_schema WHERE name = ?').get(nazwa));
+  const chwilaWysylki = (ostatnia) =>
+    new Date(Math.max(teraz().getTime(), (Date.parse(ostatnia) || 0) + 1)).toISOString();
+  const sprzedawcaDemo = 'pracownia-polcien-demo';
+  const dopiszOdpowiedz = (zapisz) => {
+    db.exec('SAVEPOINT odpowiedz_atrapy');
+    try {
+      zapisz();
+      db.exec('RELEASE odpowiedz_atrapy');
+    } catch (e) {
+      db.exec('ROLLBACK TO odpowiedz_atrapy');
+      db.exec('RELEASE odpowiedz_atrapy');
+      throw e;
+    }
+  };
   const zamowienie = (zrodloId) =>
     db.prepare('SELECT * FROM zamowienia WHERE sklep = ? AND zrodlo_id = ?').get(kanal, String(zrodloId));
   const metodaDostawy = (id) => {
@@ -598,9 +623,10 @@ export function createAtrapaAllegro({
         .prepare('SELECT * FROM allegro_watki WHERE kanal = ? ORDER BY last_message_date_time DESC')
         .all(kanal);
       return {
-        watki: wszystkie.slice(offset, offset + 20).map((t) => ({
+        watki: wszystkie.slice(offset, offset + LIMIT_STRONY_WATKOW).map((t) => ({
           id: t.thread_id,
           lastMessageDateTime: t.last_message_date_time,
+          type: t.typ,
           read: Boolean(t.przeczytany),
           interlocutor: { login: t.interlocutor_login },
         })),
@@ -608,43 +634,183 @@ export function createAtrapaAllegro({
       };
     },
     async pobierzWiadomosci(threadId, { offset = 0 } = {}) {
+      const id = String(threadId);
       const watek = db
         .prepare('SELECT interlocutor_login FROM allegro_watki WHERE kanal = ? AND thread_id = ?')
-        .get(kanal, String(threadId));
+        .get(kanal, id);
+      const zalaczniki = maTabele('allegro_wiadomosci_zalaczniki')
+        ? db
+            .prepare('SELECT * FROM allegro_wiadomosci_zalaczniki WHERE kanal = ? AND thread_id = ? ORDER BY id')
+            .all(kanal, id)
+        : [];
+      const plikiWiadomosci = Map.groupBy(zalaczniki, (a) => a.message_id);
       const wiadomosci = db
-        .prepare('SELECT * FROM allegro_wiadomosci WHERE kanal = ? AND thread_id = ? ORDER BY utworzona_at DESC')
-        .all(kanal, String(threadId))
-        .slice(offset, offset + 20)
+        .prepare(
+          `SELECT * FROM allegro_wiadomosci WHERE kanal = ? AND thread_id = ?
+          ORDER BY julianday(utworzona_at) DESC, rowid DESC LIMIT ? OFFSET ?`,
+        )
+        .all(kanal, id, LIMIT_STRONY_WATKOW, offset)
         .map((m) => ({
           id: m.message_id,
           text: m.tresc,
           createdAt: m.utworzona_at,
-          type: 'MESSAGE',
-          attachments: [],
+          type: m.typ ?? null,
+          relatesTo: {
+            order: m.zamowienie_id ? { id: m.zamowienie_id } : null,
+            offer: m.oferta_id ? { id: m.oferta_id } : null,
+          },
+          hasAdditionalAttachments: Boolean(m.wiecej_zalacznikow),
+          attachments: (plikiWiadomosci.get(m.message_id) ?? []).map((a) => ({
+            fileName: a.nazwa,
+            mimeType: a.mime,
+            status: a.status_allegro,
+            url: `https://allegro.example.invalid/attachments/${encodeURIComponent(a.allegro_id)}`,
+          })),
           author: {
-            login: m.od_kupujacego ? (watek?.interlocutor_login ?? null) : 'pracownia-polcien-demo',
+            login: m.od_kupujacego ? (watek?.interlocutor_login ?? null) : sprzedawcaDemo,
             isInterlocutor: Boolean(m.od_kupujacego),
           },
+          thread: { id },
         }));
       return { wiadomosci };
+    },
+    async pobierzZalacznikWiadomosci(id) {
+      const plik =
+        maTabele('allegro_wiadomosci_zalaczniki') &&
+        db
+          .prepare(
+            `SELECT sha256, mime, stan FROM allegro_wiadomosci_zalaczniki
+          WHERE kanal = ? AND allegro_id = ? AND status_allegro = 'SAFE' AND stan IN ('pobrany', 'czeka')
+          ORDER BY (stan = 'pobrany') DESC, id LIMIT 1`,
+          )
+          .get(kanal, String(id));
+      const brakPliku = () => bladOperatora('Piaskownica: nie ma takiego załącznika.', { status: 404 });
+      // Dla oczekującego zdjęcia bez zapisanej treści atrapa dostarcza przykładowy JPEG.
+      if (plik?.stan === 'czeka' && (plik.mime == null || plik.mime === 'image/jpeg')) {
+        const bajty = await readFile(
+          new URL('../../../src/public/demo-produkty/podlogowa-czasza-150x150.jpg', import.meta.url),
+        );
+        return { bajty, mime: 'image/jpeg' };
+      }
+      if (!/^[a-f0-9]{64}$/.test(plik?.sha256 ?? '')) throw brakPliku();
+      try {
+        const bajty = await readFile(join(katalogZalacznikow(env), plik.sha256));
+        return { bajty, mime: plik.mime };
+      } catch (e) {
+        if (e.code === 'ENOENT') throw brakPliku();
+        throw e;
+      }
     },
     async wyslijWiadomosc(threadId, tekst, zalaczniki = []) {
       const tresc = String(tekst ?? '');
       if (tresc.trim() === '') throw new Error('Allegro: pusta wiadomość — nie wysyłam.');
       if (zalaczniki.length)
         throw bladOperatora('Piaskownica: atrapa Allegro nie przyjmuje załączników.', { status: 400 });
-      ślad(`wiadomość do wątku ${threadId} (${tresc.length} znaków)`);
-      return {
+      const id = String(threadId);
+      const watek = db
+        .prepare('SELECT last_message_date_time FROM allegro_watki WHERE kanal = ? AND thread_id = ?')
+        .get(kanal, id);
+      if (!watek) throw bladOperatora('Piaskownica: nie ma takiego wątku.', { status: 404 });
+      const odpowiedz = {
         id: `atrapa-${randomUUID()}`,
         text: tresc,
-        createdAt: new Date().toISOString(),
-        type: 'MESSAGE',
+        createdAt: chwilaWysylki(watek.last_message_date_time),
+        type: 'MESSAGE_CENTER',
         attachments: [],
-        author: { login: 'pracownia-polcien-demo', isInterlocutor: false },
-        thread: { id: String(threadId) },
+        author: { login: sprzedawcaDemo, isInterlocutor: false },
+        thread: { id },
       };
+      const maTypWiadomosci = maTabele('allegro_wiadomosci_zalaczniki');
+      dopiszOdpowiedz(() => {
+        db.prepare(
+          `INSERT INTO allegro_wiadomosci (kanal, thread_id, message_id, od_kupujacego, tresc, utworzona_at
+          ${maTypWiadomosci ? ', typ' : ''}) VALUES (?,?,?,0,?,?${maTypWiadomosci ? ',?' : ''})`,
+        ).run(kanal, id, odpowiedz.id, tresc, odpowiedz.createdAt, ...(maTypWiadomosci ? [odpowiedz.type] : []));
+        db.prepare(
+          `UPDATE allegro_watki SET ostatnia_tresc = ?, ostatnia_od_kupujacego = 0, last_message_date_time = ?
+          WHERE kanal = ? AND thread_id = ?`,
+        ).run(tresc, odpowiedz.createdAt, kanal, id);
+      });
+      ślad(`wiadomość do wątku ${id} (${tresc.length} znaków)`);
+      return odpowiedz;
     },
-    pobierzSprawy: async () => ({ sprawy: [], razem: 0 }),
+    async pobierzSprawy({ offset = 0 } = {}) {
+      const ostatniaWiadomosc = maTabele('allegro_sprawy_czat')
+        ? db.prepare(`SELECT rola, utworzona_at FROM allegro_sprawy_czat
+          WHERE kanal = ? AND issue_id = ? AND message_id <> ?
+          ORDER BY julianday(utworzona_at) DESC, rowid DESC LIMIT 1`)
+        : null;
+      const sprawy = db
+        .prepare('SELECT * FROM allegro_sprawy WHERE kanal = ? ORDER BY opened_date DESC, issue_id LIMIT ? OFFSET ?')
+        .all(kanal, LIMIT_STRONY_SPRAW, offset)
+        .map((s) => {
+          const ostatnia = ostatniaWiadomosc?.get(kanal, s.issue_id, ID_METADANYCH_CZATU);
+          const createdAt = ostatnia?.utworzona_at ?? s.aktualizacja_at;
+          const status = STATUSY_OSTATNIEJ_WIADOMOSCI_SPRAWY.get(ostatnia?.rola) ?? null;
+          return {
+            id: s.issue_id,
+            type: s.typ,
+            buyer: { login: s.buyer_login },
+            checkoutForm: { id: s.zamowienie_id },
+            openedDate: s.opened_date,
+            currentState: { status: s.status, statusDueDate: s.termin ?? null, chatActive: Boolean(s.czat_aktywny) },
+            chat: { lastMessage: createdAt ? { status, createdAt } : null },
+          };
+        });
+      return { sprawy, razem: null };
+    },
+    async pobierzCzatSprawy(issueId) {
+      if (!maTabele('allegro_sprawy_czat')) return [];
+      return db
+        .prepare(
+          `SELECT * FROM allegro_sprawy_czat WHERE kanal = ? AND issue_id = ? AND message_id <> ?
+        ORDER BY julianday(utworzona_at), rowid`,
+        )
+        .all(kanal, String(issueId), ID_METADANYCH_CZATU)
+        .map((m) => ({
+          id: m.message_id,
+          text: m.tresc,
+          createdAt: m.utworzona_at,
+          attachments: JSON.parse(m.zalaczniki_json ?? '[]'),
+          author: { login: m.login, role: m.rola },
+        }));
+    },
+    async wyslijWiadomoscWSprawie(issueId, tekst, zalaczniki = []) {
+      const tresc = String(tekst ?? '');
+      if (tresc.trim() === '') throw new Error('Allegro: pusta wiadomość — nie wysyłam.');
+      const id = String(issueId);
+      const sprawa = db.prepare('SELECT * FROM allegro_sprawy WHERE kanal = ? AND issue_id = ?').get(kanal, id);
+      if (!sprawa) throw bladOperatora('Piaskownica: nie ma takiej sprawy.', { status: 404 });
+      if (!sprawa.czat_aktywny) throw bladOperatora('Piaskownica: czat tej sprawy jest zamknięty.', { status: 409 });
+      const odpowiedz = {
+        id: `atrapa-${randomUUID()}`,
+        text: tresc,
+        createdAt: chwilaWysylki(sprawa.aktualizacja_at),
+        attachments: zalaczniki.map(({ nazwa }) => ({ fileName: nazwa })),
+        author: { login: sprzedawcaDemo, role: 'SELLER' },
+      };
+      dopiszOdpowiedz(() => {
+        db.prepare(
+          `INSERT INTO allegro_sprawy_czat (kanal, issue_id, message_id, rola, login, tresc, utworzona_at, zalaczniki_json)
+          VALUES (?,?,?,'SELLER',?,?,?,?)`,
+        ).run(
+          kanal,
+          id,
+          odpowiedz.id,
+          sprzedawcaDemo,
+          tresc,
+          odpowiedz.createdAt,
+          JSON.stringify(odpowiedz.attachments),
+        );
+        db.prepare('UPDATE allegro_sprawy SET aktualizacja_at = ? WHERE kanal = ? AND issue_id = ?').run(
+          odpowiedz.createdAt,
+          kanal,
+          id,
+        );
+      });
+      ślad(`wiadomość w sprawie ${id} (${tresc.length} znaków)`);
+      return odpowiedz;
+    },
     atrapa: true,
   };
 }

@@ -42,6 +42,15 @@ describe('adresZasobu', () => {
 });
 
 describe('widoki i serwer', () => {
+  it('skrypty publiczne nie importują statycznie względnych adresów bez wersji zasobów', () => {
+    const importy = fs
+      .globSync('**/*.js', { cwd: PUBLIC })
+      .filter((plik) =>
+        /^\s*import\s+(?:[^;'"]*?\bfrom\s*)?['"]\.\.?\//m.test(fs.readFileSync(path.join(PUBLIC, plik), 'utf8')),
+      );
+    expect(importy).toEqual([]);
+  });
+
   it('żaden widok nie ma gołego adresu /public/*.css|js — tylko zasob(…)', () => {
     const gole = [];
     const przejdz = (k) => {

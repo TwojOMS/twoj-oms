@@ -6,6 +6,7 @@ import { createPotwierdzenie } from './services/potwierdzenie.js';
 import { createWiadomosci } from './services/wiadomosci.js';
 import { createPollerWiadomosci } from './services/poller-wiadomosci.js';
 import { createCzuwaczFormulki } from './services/czuwacz-formulki.js';
+import { createWysylkaOdroczona } from './services/wysylka-odroczona.js';
 import { createOdswiezanieSpraw } from './services/dyskusje.js';
 import { podpisZPliku, podpisZPanelu } from './podpis-maili.js';
 
@@ -35,6 +36,7 @@ export function utworzUslugiWiadomosci({
   infakt = null,
   wyborProgramu = null,
   teraz = () => new Date(),
+  log,
 }: {
   db: DatabaseSync;
   config: any;
@@ -47,6 +49,7 @@ export function utworzUslugiWiadomosci({
   infakt?: any;
   wyborProgramu?: any;
   teraz?: () => Date;
+  log?: (...tekst: string[]) => void;
 }) {
   // Mapa zawiera też klientów ERLI. Odbiorcy dostają TĘ SAMĄ żywą mapę (okablowanie-wiadomosci)
   // i sami pomijają kanały bez wiadomości (kanalZWiadomosciami w pollerze, sprawach i czuwaczu).
@@ -63,6 +66,8 @@ export function utworzUslugiWiadomosci({
     sprawy: odswiezanieSpraw,
     brakiKanalu: braki,
     teraz,
+    katalog: config.katalogZalacznikow,
+    log,
   });
   const czuwaczFormulki = (fabryki.createCzuwaczFormulki ?? createCzuwaczFormulki)({
     db,
@@ -70,6 +75,13 @@ export function utworzUslugiWiadomosci({
     brakiKanalu: braki,
     wolnoZapisywac,
     teraz,
+  });
+  const wysylkaOdroczona = createWysylkaOdroczona({
+    db,
+    klienci: klienciKanalow,
+    katalog: config.katalogZalacznikow,
+    teraz,
+    log,
   });
   // Poczta z pliku (SMTP_*) albo — gdy pliku nie ma — z Ustawień (wiersz „poczta”, pocztaZUstawien czyta
   // zapis przy każdej wysyłce). Plik wygrywa w całości: z SMTP_* pośrednik ustawień w ogóle nie powstaje. Piaskownica
@@ -127,6 +139,7 @@ export function utworzUslugiWiadomosci({
     wiadomosci,
     pollerWiadomosci,
     czuwaczFormulki,
+    wysylkaOdroczona,
     odswiezanieSpraw,
   };
 }

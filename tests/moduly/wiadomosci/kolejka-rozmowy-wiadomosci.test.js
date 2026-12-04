@@ -23,7 +23,7 @@ beforeEach(() => {
     config: { auth: { user: 'tester', pass: 'x' }, klienciZbiorczy: [] },
     klienciWiadomosci: { test: { wyslijWiadomosc: send } },
   });
-  zapiszWatek(db, record('normal'));
+  zapiszWatek(db, record('normal', { ostatniaTresc: 'Odebrane <script>' }));
   zapiszWiadomosci(db, 'test', 'normal', [
     { id: 'in', text: 'Odebrane <script>', createdAt: '2026-10-13T08:00:00Z', author: { isInterlocutor: true } },
     { id: 'out', text: 'Wysłane', createdAt: '2026-10-13T08:01:00Z', author: { isInterlocutor: false } },
@@ -37,32 +37,48 @@ describe('prawdziwa kolejka i rozmowa', () => {
   it('łączy kolejkę z rozmową z lustra i rozróżnia kierunki', async () => {
     const r = await app.inject({ url: '/wiadomosci', headers });
     expect(r.statusCode).toBe(200);
-    expect(r.body).toContain('messages-prz065.css');
-    expect(r.body).toContain('m-layout');
-    expect(r.body).toMatch(/m-incoming[\s\S]*Odebrane &lt;script&gt;/);
-    expect(r.body).toMatch(/m-outgoing[\s\S]*Wysłane/);
+    expect(r.body).toContain('/public/wiadomosci.css');
+    const wiersz = r.body.match(/<a class="watek-link" href="\/wiadomosci\/test\/normal"[^>]*>([\s\S]*?)<\/a>/)?.[1];
+    expect(wiersz).toContain('<strong class="kto">klient_normal</strong>');
+    expect(wiersz).toContain('<span class="zajawka">Odebrane &lt;script&gt;</span>');
+
+    const rozmowa = await app.inject({ url: '/wiadomosci/test/normal', headers });
+    expect(rozmowa.statusCode).toBe(200);
+    expect(rozmowa.body).toMatch(/<article class="msg k">\s*<div class="dymek">Odebrane &lt;script&gt;<\/div>/);
+    expect(rozmowa.body).toMatch(/<article class="msg my">\s*<div class="dymek">Wysłane<\/div>/);
     expect(send).not.toHaveBeenCalled();
   });
-  it('bezpośredni adres zachowuje kolejkę oraz potwierdzenie wysyłki', async () => {
+  it('bezpośredni adres zachowuje kolejkę i formularz odpowiedzi', async () => {
     zapiszWatek(db, record('other'));
     const r = await app.inject({ url: '/wiadomosci/test/normal', headers });
-    expect(r.body).toContain('klient_other');
-    expect(r.body).toContain('m-reading');
-    expect(r.body).toMatch(/name="potwierdzam"[^>]*required/);
-    expect(r.body).toContain('/wiadomosci/test/normal/odpowiedz');
-    expect(r.body).toContain('enctype="multipart/form-data"');
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toContain('<a class="watek-link" href="/wiadomosci/test/other">');
+    expect(r.body).toContain('<strong class="kto">klient_other</strong>');
+    expect(r.body).toContain('<section class="rozmowa" aria-label="Wybrana rozmowa">');
+    const formularz = r.body.match(/<form class="pisz"[\s\S]*?<\/form>/)?.[0];
+    expect(formularz).not.toContain('name="potwierdzam"');
+    expect(formularz).toContain('action="/wiadomosci/test/normal/odpowiedz"');
+    expect(formularz).toContain('enctype="multipart/form-data"');
   });
-  it('przypina problem z zakupem i nie pokazuje kompozera w sporze', async () => {
+  it('przypina problem z zakupem przed zwykłą rozmową', async () => {
     zapiszWatek(db, record('issue', { typ: 'POST_PURCHASE_ISSUE' }));
     const r = await app.inject({ url: '/wiadomosci/test/issue', headers });
-    expect(r.body.indexOf('data-message-thread="issue"')).toBeLessThan(r.body.indexOf('data-message-thread="normal"'));
-    expect(r.body).toContain('problem z zakupem');
+    expect(r.statusCode).toBe(200);
+    const adresy = Array.from(r.body.matchAll(/<a class="watek-link" href="([^"]+)"/g), ([, href]) => href);
+    expect(adresy).toEqual(['/wiadomosci/test/issue', '/wiadomosci/test/normal']);
+  });
+  it('nie pokazuje pola odpowiedzi i odmawia wysłania w sporze', async () => {
+    zapiszWatek(db, record('issue', { typ: 'POST_PURCHASE_ISSUE' }));
+    const r = await app.inject({ url: '/wiadomosci/test/issue', headers });
+    expect(r.statusCode).toBe(200);
     expect(r.body).not.toContain('name="tresc"');
+    expect(r.body).not.toContain('data-message-compose');
+    expect(r.body).toContain('To problem z zakupem — odpowiedz w Allegro.');
     const blocked = await app.inject({
       method: 'POST',
       url: '/wiadomosci/test/issue/odpowiedz',
       headers,
-      payload: { tresc: 'Nie wysyłaj', potwierdzam: 'tak' },
+      payload: { tresc: 'Nie wysyłaj' },
     });
     expect(blocked.statusCode).toBe(400);
     expect(send).not.toHaveBeenCalled();
@@ -71,28 +87,29 @@ describe('prawdziwa kolejka i rozmowa', () => {
     const d = zapiszDowod(db, { kanal: 'test', threadId: 'normal', rodzaj: 'reczna', tresc: 'Próba odpowiedzi' });
     oznaczBlad(db, d.id, 'Brak połączenia');
     const r = await app.inject({ url: '/wiadomosci/test/normal', headers });
-    expect(r.body).toContain('m-failed');
-    expect(r.body).toContain('NIEWYSŁANA');
-    expect(r.body).toContain('Brak połączenia');
-    expect(r.body).toContain('Próba odpowiedzi');
+    const historiaProb = r.body.match(/<details class="m-proofs"\s+open\s*>[\s\S]*?<\/details>/)?.[0];
+    expect(historiaProb).toMatch(/<strong>Nie wysłano:<\/strong> Brak połączenia<\/p>\s*<p>Próba odpowiedzi<\/p>/);
   });
-  it('błąd wysłania zachowuje tekst odpowiedzi i kolejkę', async () => {
-    send.mockRejectedValueOnce(new Error('Awaria atrapy'));
+  it('niepewny wynik wysyłki zachowuje treść w historii prób oraz kolejkę', async () => {
     const r = await app.inject({
       method: 'POST',
       url: '/wiadomosci/test/normal/odpowiedz',
       headers,
-      payload: { tresc: 'Treść do poprawienia', potwierdzam: 'tak' },
+      payload: { tresc: 'Treść do poprawienia' },
     });
-    expect(r.statusCode).toBe(502);
-    expect(r.body).toMatch(/<textarea[^>]*>Treść do poprawienia<\/textarea>/);
-    expect(r.body).toContain('m-index');
-    expect(r.body).toContain('Awaria atrapy');
+    expect(r.statusCode).toBe(302);
+    const [dowod] = db.prepare('SELECT id FROM allegro_odpowiedzi').all();
+    oznaczBlad(db, dowod.id, 'Awaria atrapy');
+    const wynik = await app.inject({ url: r.headers.location, headers });
+    expect(wynik.statusCode).toBe(502);
+    expect(wynik.body).toContain('<p>Treść do poprawienia</p>');
+    expect(wynik.body).toContain('<a class="watek-link" href="/wiadomosci/test/normal" aria-current="page">');
+    expect(wynik.body).toMatch(/role="alert">Brak potwierdzenia wysłania\./);
   });
   it('pusta kolejka i nieznany adres mają uczciwe stany', async () => {
     db.prepare('DELETE FROM allegro_watki').run();
     const r = await app.inject({ url: '/wiadomosci', headers });
-    expect(r.body).toContain('Nie ma tu żadnej wiadomości');
+    expect(r.body).toContain('Wszystko odpisane. Nowe wiadomości pojawią się tu same.');
     expect(r.body).not.toContain('name="tresc"');
     const missing = await app.inject({ url: '/wiadomosci/test/missing', headers });
     expect(missing.statusCode).toBe(404);
