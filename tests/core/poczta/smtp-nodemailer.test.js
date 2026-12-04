@@ -2,6 +2,7 @@
 // `transportFactory` (także atrapa poczty piaskownicy i demo), więc podbicie nodemailera nie ruszało żadnego testu.
 // Serwer SMTP to atrapa na 127.0.0.1 w tym procesie — nic nie wychodzi na zewnątrz.
 import net from 'node:net';
+import { domainToASCII } from 'node:url';
 import { describe, it, expect, afterEach } from 'vitest';
 import { createMailer } from '../../../src/core/poczta/smtp.js';
 
@@ -121,5 +122,26 @@ describe('prawdziwy nodemailer na atrapie serwera SMTP', () => {
     const { mailer, listy } = await mailerNaAtrapie();
     await mailer.sendMail({ to: 'jan@przyklad.invalid (Jan (biuro) obcy@zly.invalid)', subject: 's', text: 't' });
     expect(listy[0].to).toEqual(['<jan@przyklad.invalid>']);
+  });
+
+  // Na nodemailer 10.1.7 domena kończyła się na spacji albo komentarzu przy kropce, więc list szedł
+  // do jan@obcy.invalid, choć parser RFC 5322 (i każdy walidator na nim) czyta jan@obcy.invalid.przyklad.invalid.
+  it('spacja i komentarz przy kropce nie ucinają domeny odbiorcy (GHSA-3q53-mvfw-q9v8)', async () => {
+    const { mailer, listy } = await mailerNaAtrapie();
+    await mailer.sendMail({ to: 'jan@obcy.invalid .przyklad.invalid', subject: 's', text: 't' });
+    await mailer.sendMail({ to: 'Jan <jan@obcy.invalid(x).przyklad.invalid>', subject: 's', text: 't' });
+    expect(listy.map((l) => l.to)).toEqual([
+      ['<jan@obcy.invalid.przyklad.invalid>'],
+      ['<jan@obcy.invalid.przyklad.invalid>'],
+    ]);
+  });
+
+  // Na nodemailer 10.1.7 domena szła do mapowania UTS-46 już po toLowerCase(), które zamienia końcową „Σ”
+  // na „ς”, a UTS-46 na „σ” — list szedł do innej domeny niż ta, którą czyta url.domainToASCII (i walidator
+  // adresu na nim oparty). Drugi przykład z ogłoszenia, „ẞ”, na Node 24 (ICU 78) obie drogi mapują tak samo.
+  it('domena z końcową „Σ” trafia do koperty tak, jak mapuje ją url.domainToASCII (GHSA-2g53-87p2-4qq8)', async () => {
+    const { mailer, listy } = await mailerNaAtrapie();
+    await mailer.sendMail({ to: 'jan@ΑΘΗΝΑΣ1.invalid', subject: 's', text: 't' });
+    expect(listy[0].to).toEqual([`<jan@${domainToASCII('ΑΘΗΝΑΣ1.invalid')}>`]);
   });
 });
