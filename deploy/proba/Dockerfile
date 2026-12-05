@@ -2,7 +2,7 @@
 # montuje go z ${K}/kod i przeładowuje się sam (node --watch), więc zmiana kodu
 # nie wymaga budowania. Przebudowa tylko po zmianie package-lock.json (proba.ps1 status to wykrywa).
 # Kontekst budowania: katalog kod/ na NAS-ie. Obraz bazowy ten sam co u klienta (deploy/klient/Dockerfile).
-FROM node:24-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 ENV TZ=UTC NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./

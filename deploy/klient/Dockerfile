@@ -6,8 +6,8 @@
 # Odświeżenie (raz na kwartał albo po poprawce bezpieczeństwa Node): na maszynie z Dockerem
 #   docker buildx imagetools inspect node:24-bookworm-slim   → wiersz „Digest:” (indeks wieloarchitekturowy)
 # wpisać poniżej, zbudować, przejść bramkę i próbę aktualizacji; skrót zmienia obraz = nowe wydanie.
-# Wersja obrazu bazowego: Node 24.21.0.
-FROM node:24-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+# Wersja obrazu bazowego: Node 24.23.0.
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 ENV TZ=UTC NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
