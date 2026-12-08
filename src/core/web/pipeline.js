@@ -34,6 +34,7 @@ import { etapPrzesylki, etykietaEtapu, dniKalendarzowe } from '../../domena/etap
 import { etykietaWysylki, nazwaDostawy } from '../../domena/wysylka.js';
 import { zlotowki } from '../../domena/kwoty.js';
 import { klasaStatusu, modyfikatorStatusu } from './klasa-statusu.js';
+import { zarejestrujZasobyModulow } from './zasoby-modulow.ts';
 // Licznik przy „Wiadomości” jest dodatkiem do menu — jego awaria nie może
 // wywalić strony (jak liczniki statusów niżej), menu pokazuje się wtedy bez plakietki.
 function licznikWiadomosciDlaMenu(db, req, policzMojeWiadomosci) {
@@ -51,6 +52,23 @@ function licznikWiadomosciDlaMenu(db, req, policzMojeWiadomosci) {
     req.log?.error?.(e, 'menu: licznik moich wiadomości niepoliczony');
   }
   return { licznikWiadomosci, mojeWiadomosci };
+}
+
+function licznikiPozycjiDlaMenu(db, req, nawigacja, log) {
+  const pozycje = nawigacja.boczne.flatMap((grupa) => grupa.pozycje.flatMap((p) => [p, ...(p.podmenu ?? [])]));
+  if (nawigacja.ustawienia) pozycje.push(nawigacja.ustawienia);
+  const liczniki = new Map();
+  const kontekst = { db, url: req.url, konto: req.konto ?? null };
+  for (const p of pozycje) {
+    if (!p.licznik) continue;
+    try {
+      const liczba = p.licznik(kontekst);
+      if (Number.isFinite(liczba) && liczba > 0) liczniki.set(p, liczba);
+    } catch (e) {
+      log(`menu: licznik pozycji ${p.href} niepoliczony`, e instanceof Error ? e.message : String(e));
+    }
+  }
+  return liczniki;
 }
 
 // Liczniki statusów zamówień do bocznego menu na ekranach, które nie niosą własnego `panelStatusow`
@@ -148,9 +166,9 @@ function dzwonekDlaKonta(req, odczytDzwonka) {
 /**
  * @param {any} app
  * @param {{db: any, config: any, odczytDzwonka?: (konto: any) => object,
- *   policzMojeWiadomosci?: (kontoId: number) => number}} opcje
+ *   policzMojeWiadomosci?: (kontoId: number) => number, log?: (...tekst: string[]) => void}} opcje
  */
-export function registerWeb(app, { db, config, odczytDzwonka, policzMojeWiadomosci }) {
+export function registerWeb(app, { db, config, odczytDzwonka, policzMojeWiadomosci, log = console.error }) {
   // Ten sam znak w belce i na karcie; bez konfiguracji karta używa PNG 32 px z paczki.
   const logo = config.marka?.logoPlik ? wczytajLogo(config.marka.logoPlik) : null;
   const znak = logoInstalacji(db, {
@@ -243,6 +261,7 @@ export function registerWeb(app, { db, config, odczytDzwonka, policzMojeWiadomos
     },
   });
   app.register(fastifyStatic, { root: __publicDir, prefix: '/public/' });
+  zarejestrujZasobyModulow(app, app.nazwyModulowOms);
   // Te same adresy dla pliku, zapisu z panelu i paczki. Zapis działa bez restartu.
   for (const nazwa of ['favicon-192.png', 'favicon-32.png']) {
     app.get(`/public/${nazwa}`, async (_req, reply) =>
@@ -281,6 +300,17 @@ export function registerWeb(app, { db, config, odczytDzwonka, policzMojeWiadomos
         // ale karta nie niesie w nim „Po terminie” — układ bierze brakujące statusy z `licznikiStatusow`.
         // Wynik zostaje w `reply.locals`, więc drugi render w tym samym żądaniu indeksu już nie odświeża.
         const widok = { ...reply.locals, ...args[0] };
+        if (
+          widok.nawigacja?.boczne &&
+          !widok.wlasnyUklad &&
+          !widok.bezPaska &&
+          widok.licznikiPozycjiMenu === undefined
+        ) {
+          reply.locals = {
+            ...reply.locals,
+            licznikiPozycjiMenu: licznikiPozycjiDlaMenu(db, req, widok.nawigacja, log),
+          };
+        }
         if (odczytDzwonka && req.konto && !widok.wlasnyUklad && !widok.bezPaska && widok.dzwonek === undefined) {
           reply.locals = { ...reply.locals, dzwonek: dzwonekDlaKonta(req, odczytDzwonka) };
         }

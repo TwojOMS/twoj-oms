@@ -12,12 +12,26 @@ import { stronaOdmowy } from '../../core/web/odmowa.js';
 import { ofertaAllegroKarty } from './services/tresc-oferty-allegro.js';
 
 const ADRES_SLOWNIKA = '/magazyn/producenci';
+// Krok „Oferty” konta Allegro (producent i osoba odpowiedzialna konta) — ten sam adres, co „Włącz oferty konta”.
+const adresKrokuOfert = (klucz) => `/ustawienia/integracje/allegro/${encodeURIComponent(klucz)}/oferty`;
 const KATALOG = 'Allegro weźmie producenta z produktu w katalogu';
 const PO_EAN = 'jeśli Allegro dopasuje produkt po EAN, producenta weźmie z produktu';
 const ODSWIEZ = 'odśwież listę producentów w kroku Oferty konta';
 
 // Ten sam odczyt napisu co w treści oferty — inaczej marka „ X” na karcie i w ofercie byłyby dwiema markami.
 const napis = (w) => (typeof w === 'string' ? w.trim() : w == null ? '' : String(w).trim());
+
+/**
+ * Etykieta konta na ekranie: „Allegro <nazwa>”, ale bez doklejania, gdy nazwa już się od „Allegro” zaczyna
+ * (konto „Allegro Półcień” nie może wyjść jako „Allegro Allegro Półcień”, a konto bez nazwy jako „Allegro Allegro”).
+ * @param {string} nazwaKonta
+ * @param {string} rodzaj etykieta kanału, np. „Allegro”
+ */
+export function etykietaKontaKanalu(nazwaKonta, rodzaj) {
+  const nazwa = napis(nazwaKonta);
+  if (!nazwa) return rodzaj;
+  return nazwa.toLocaleLowerCase('pl').startsWith(rodzaj.toLocaleLowerCase('pl')) ? nazwa : `${rodzaj} ${nazwa}`;
+}
 
 /** JSON z kolumny: `null` dla pustej, `undefined` dla uszkodzonej (jak w treści oferty). */
 function json(w) {
@@ -81,6 +95,8 @@ function wierszAllegro(db, konto, marka, droga) {
   return {
     konto: konto.klucz,
     nazwaKonta,
+    etykieta: etykietaKontaKanalu(nazwaKonta, 'Allegro'),
+    adresUstawien: adresKrokuOfert(konto.klucz),
     zrodlo: wynik.zrodlo,
     producentNazwa,
     producentId,
@@ -101,6 +117,7 @@ function bezpieczenstwoKarty(db, karta, konta, gpsr) {
     zalaczniki = {
       konto: klucz,
       nazwaKonta: napis(konto?.nazwa) || klucz || 'Allegro',
+      etykieta: etykietaKontaKanalu(napis(konto?.nazwa) || klucz, 'Allegro'),
       liczba: Array.isArray(informacja.zalaczniki) ? informacja.zalaczniki.length : 0,
     };
   }
@@ -110,6 +127,7 @@ function bezpieczenstwoKarty(db, karta, konta, gpsr) {
     zalaczniki,
     domyslneKont: konta.map((k) => ({
       nazwaKonta: napis(k.nazwa) || napis(k.klucz) || 'Allegro',
+      etykieta: etykietaKontaKanalu(napis(k.nazwa) || napis(k.klucz), 'Allegro'),
       tekst: napis(ustawieniaOfertKonta(db, k.klucz).bezpieczenstwoDomyslne),
     })),
     limit: LIMIT_INFORMACJI_BEZPIECZENSTWA,

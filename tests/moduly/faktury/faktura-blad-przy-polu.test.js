@@ -44,7 +44,7 @@ const zmapowane = (nad = {}) => ({
 
 // Odmowa walidacji NIP z polem 'nip' — tak jak ją zgłasza domena programu wbudowanego
 // (src/domena/twojefaktury/z-ladunku.js; samo `pole` sprawdza tests/domena/twojefaktury/z-ladunku-prz122.test.js).
-// Plik wspólny nie importuje programu TF (lista wycięcia, tests/instalacja/wyciecie-twojefaktury.test.js).
+// Plik wspólny nie importuje programu TF (lista wycięcia, tests/instalacja/wyciecie-modulow.test.js).
 const programZlyNip = () =>
   programTestowy({
     metody: {

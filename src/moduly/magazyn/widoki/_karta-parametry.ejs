@@ -6,7 +6,12 @@
 <section class="panel<%= pk.edytuj ? ' panel--edycja' : '' %>" id="parametry-karty" aria-labelledby="parametry-tytul">
   <div class="panel-glowa">
     <h2 id="parametry-tytul">Parametry</h2>
-    <% if (!pk.edytuj) { %><a class="link-edytuj" href="<%= pk.adresEdycji %>">Zmień</a><% } %>
+    <div class="kp-panel-akcje">
+      <%# Lista parametrów żyje w Ustawieniach — odnośnik w nagłówku zamiast zdania pod tabelą; tylko dla konta z prawem
+          do Ustawień (linkUstawien liczy karta-parametry.js). %>
+      <% if (pk.linkUstawien) { %><a class="kp-glowa-link" href="<%= pk.linkUstawien %>" title="<%= pk.lista.length ? 'Parametry kart w ustawieniach magazynu' : 'Dodaj parametry kart w Ustawieniach' %>">Ustawienia</a><% } %>
+      <% if (!pk.edytuj) { %><a class="link-edytuj" href="<%= pk.adresEdycji %>">Zmień</a><% } %>
+    </div>
   </div>
   <div class="panel-cialo">
     <% if (pk.blad) { %><p class="pasek-uwaga" id="parametry-blad" role="alert"><%= pk.blad %></p><% } %>
@@ -50,7 +55,7 @@
         </div>
       </form>
     <% } else { %>
-      <dl class="dane">
+      <dl class="kp-dl">
         <dt>Wymiary</dt>
         <dd><% if (pk.wymiary) { %><%= polskieWymiary(pk.wymiary) %><% } else { %><span class="magazyn-brak">bez wymiarów</span><% } %></dd>
         <dt>Waga</dt>
@@ -60,8 +65,6 @@
           <dd><% if (p.pokaz !== null) { %><%= p.pokaz %><% if (p.jednostka) { %> <%= p.jednostka %><% } %><% } else { %><span class="magazyn-brak">—</span><% } %><% if (p.brakWymaganego) { %> <span class="znacznik znacznik--uwaga">brak wartości</span><% } %></dd>
         <% }); %>
       </dl>
-      <% if (pk.linkUstawien && pk.lista.length) { %><p class="podpowiedz"><a href="<%= pk.linkUstawien %>">Parametry kart w ustawieniach magazynu</a></p>
-      <% } else if (pk.linkUstawien) { %><p class="podpowiedz" id="parametry-karty-brak"><a href="<%= pk.linkUstawien %>">Dodaj parametry kart w Ustawieniach</a></p><% } %>
     <% } %>
   </div>
 </section>

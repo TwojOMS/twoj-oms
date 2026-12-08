@@ -1,0 +1,50 @@
+<%# Pas pod nazwą karty: liczby (cena, zakup, stan) i konta sprzedaży z tym, co karta na nich ma.
+    Wszystko policzone w karta.js (`kpiKarty`, `wystawianie.konta`, `sklepyKarty`) — widok tylko wypisuje.
+    Konto bez oferty otwiera okno „Wystaw ofertę” z tym kontem (`data-kp-otworz-wystaw`), konto z ofertą prowadzi do
+    produktów i ofert w zakładce „Kanały i oferty”. %>
+<div class="kp-pas-stanow">
+  <div class="kp-metryki" role="group" aria-label="Podsumowanie karty">
+    <a class="kp-metryka" href="#dane-karty">
+      <span class="kp-metryka-et">Cena sprzedaży</span>
+      <span class="kp-metryka-val"><%= kpiKarty.cena ?? '—' %></span>
+      <span class="kp-metryka-sub">brutto · <%= kpiKarty.vat %></span>
+    </a>
+    <a class="kp-metryka" href="#dane-karty">
+      <span class="kp-metryka-et">Zakup netto</span>
+      <span class="kp-metryka-val"><%= kpiKarty.zakup ?? '—' %></span>
+      <span class="kp-metryka-sub"><%= kpiKarty.marza ? `marża ${kpiKarty.marza}` : kpiKarty.zakup ? 'marża —' : 'bez ceny zakupu' %></span>
+    </a>
+    <% if (kpiKarty.stan) { %>
+      <a class="kp-metryka" href="#stan-karty">
+        <span class="kp-metryka-et">Stan</span>
+        <span class="kp-metryka-val<%= kpiKarty.stan.ton ? ` kp-val--${kpiKarty.stan.ton}` : '' %>"><%= kpiKarty.stan.tekst %></span>
+        <span class="kp-metryka-sub"><%= kpiKarty.stan.opis %></span>
+      </a>
+    <% } %>
+  </div>
+  <% if (wystawianie.konta.length || sklepyKarty.length) { %>
+    <div class="kp-kanaly-pasek" role="group" aria-label="Konta sprzedaży">
+      <% wystawianie.konta.forEach((k) => {
+           const doWystawienia = k.stan === 'brak' && wystawianie.dozwolone && !wystawianie.wycofana && k.zgoda; %>
+        <% if (doWystawienia) { %>
+          <button type="button" class="kp-kanal-chip kp-kanal-chip--wystaw" data-kp-konto="<%= k.klucz %>" data-kp-otworz-wystaw="<%= k.klucz %>" title="<%= k.kanal %>: brak oferty — wystaw">
+            <% if (k.logo) { %><img class="kp-kanal-chip-logo" src="/public<%= k.logo %>" alt="" width="16" height="16"><% } %><span class="kp-kanal-chip-nazwa"><%= k.nazwa %></span><span class="kp-kanal-chip-stan">+ wystaw</span>
+          </button>
+        <% } else if (k.stan === 'brak') { %>
+          <span class="kp-kanal-chip kp-kanal-chip--brak" data-kp-konto="<%= k.klucz %>" title="<%= k.kanal %>">
+            <% if (k.logo) { %><img class="kp-kanal-chip-logo" src="/public<%= k.logo %>" alt="" width="16" height="16"><% } %><span class="kp-kanal-chip-nazwa"><%= k.nazwa %></span><span class="kp-kanal-chip-stan"><%= k.stanTekst %></span>
+          </span>
+        <% } else { %>
+          <a class="kp-kanal-chip kp-kanal-chip--<%= k.stan %>" data-kp-konto="<%= k.klucz %>" href="#produkty-karty" title="<%= k.kanal %>: zobacz ofertę">
+            <% if (k.logo) { %><img class="kp-kanal-chip-logo" src="/public<%= k.logo %>" alt="" width="16" height="16"><% } %><span class="kp-kanal-chip-nazwa"><%= k.nazwa %></span><span class="kp-kanal-chip-stan"><%= k.stanTekst %></span>
+          </a>
+        <% } %>
+      <% }); %>
+      <% sklepyKarty.forEach((s) => { %>
+        <a class="kp-kanal-chip kp-kanal-chip--<%= s.stan %>" data-kp-konto="<%= s.klucz %>" href="#sprzedaz-kanalow" title="Sklep">
+          <span class="kp-kanal-chip-nazwa"><%= s.nazwa %></span><span class="kp-kanal-chip-stan"><%= s.stanTekst %></span>
+        </a>
+      <% }); %>
+    </div>
+  <% } %>
+</div>

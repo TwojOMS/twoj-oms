@@ -1,0 +1,70 @@
+<%# Magazyn → Ustawienia → Szablony opisów Allegro. Lewa kolumna: lista szablonów, prawa: formularz z edytorem
+    serwerowym opisu karty (_karta-opis-edytor.ejs w trybie szablonu — zdjęcia to sloty karty). Działa bez JS. %>
+<p class="wroc"><a href="/magazyn/ustawienia">← Ustawienia magazynu</a></p>
+
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {
+  tytul: 'Szablony opisów Allegro',
+  podtytul: 'Gotowe sekcje i opisy do wstawiania jednym kliknięciem na karcie produktu',
+  akcje: mozeZapisywac ? '<a class="btn btn--glowny" href="' + adres + '?nowy=1">+ Nowy szablon</a>' : '',
+}) %>
+
+<% if (zapisano) { %><div class="pas-potwierdzenie"><p><%= zapisano %></p></div><% } %>
+
+<div class="szab-uklad">
+  <aside class="panel szab-lista-panel" aria-labelledby="szab-lista-tytul">
+    <div class="panel-glowa">
+      <h2 id="szab-lista-tytul">Zapisane szablony</h2>
+      <span class="dopisek"><%= szablony.length %></span>
+    </div>
+    <div class="panel-cialo">
+      <% if (!szablony.length) { %>
+        <p class="magazyn-brak">Brak szablonów.<% if (mozeZapisywac) { %> Kliknij „+ Nowy szablon”.<% } %></p>
+      <% } else { %>
+        <ul class="szab-lista">
+          <% szablony.forEach(function (s) { const aktywny = wybrany && s.id === wybrany.id; %>
+            <li>
+              <a class="szab-pozycja" href="<%= adres %>?id=<%= s.id %>"<%- aktywny ? ' aria-current="true"' : '' %>>
+                <strong><%= s.nazwa %></strong>
+                <span><%= s.opisSekcji %><% if (s.zmienionoAt) { %> · zmieniono <%= fmtDataCzas(s.zmienionoAt) %><% } %></span>
+              </a>
+            </li>
+          <% }); %>
+        </ul>
+      <% } %>
+    </div>
+  </aside>
+
+  <section class="panel szab-edycja" aria-labelledby="szab-edycja-tytul">
+    <div class="panel-glowa">
+      <h2 id="szab-edycja-tytul"><%= wybrany ? 'Edycja: ' + wybrany.nazwa : 'Nowy szablon opisu' %></h2>
+      <% if (wybrany && mozeZapisywac && !usun) { %>
+        <a class="btn btn--groza btn--maly" href="<%= adres %>?id=<%= wybrany.id %>&amp;usun=1">Usuń szablon</a>
+      <% } %>
+    </div>
+    <div class="panel-cialo">
+      <% if (usun) { %>
+        <div class="pas-uprzedzenie" role="alert">
+          <p><strong>Usunąć szablon „<%= wybrany.nazwa %>”?</strong> Opisy już wstawione na karty zostają bez zmian. Tego nie da się cofnąć.</p>
+          <form method="post" action="<%= adres %>/<%= wybrany.id %>/usun" class="ust-akcje">
+            <button class="btn btn--groza" type="submit">Usuń szablon</button>
+            <a class="btn" href="<%= adres %>?id=<%= wybrany.id %>">Anuluj</a>
+          </form>
+        </div>
+      <% } %>
+      <% if (blad) { %><p class="pasek-uwaga" role="alert"><%= blad %></p><% } %>
+      <% if (!mozeZapisywac) { %><p class="magazyn-brak">Szablony zapisuje i usuwa tylko administrator.</p><% } %>
+      <form method="post" action="<%= adres %>" class="szab-formularz" aria-labelledby="szab-edycja-tytul">
+        <input type="hidden" name="id" value="<%= wybrany ? wybrany.id : '' %>">
+        <div class="szab-meta">
+          <label for="szab-nazwa">Nazwa szablonu</label>
+          <input id="szab-nazwa" name="nazwa" value="<%= pola.nazwa %>" required maxlength="120" autocomplete="off" placeholder="np. Standardowy opis produktu">
+          <label for="szab-opis-krotki">Krótki dopisek (widoczny przy wstawianiu)</label>
+          <input id="szab-opis-krotki" name="opis_krotki" value="<%= pola.opisKrotki %>" maxlength="200" autocomplete="off" placeholder="np. 2 sekcje · tekst ze zdjęciem i kluczowe cechy">
+        </div>
+        <div class="szab-edytor" data-tryb-szablonu="1">
+          <%- include('_karta-opis-edytor.ejs', { nowa: false, trybSzablonu: true }) %>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>

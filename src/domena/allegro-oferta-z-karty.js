@@ -55,6 +55,15 @@ const PRZELICZNIKI = {
   mm_na_cm: (w) => (Number(w) / 10).toFixed(2),
   g_na_kg: (w) => (Number(w) / 1000).toFixed(3),
 };
+// ⚠️ Karta trzyma wymiary w mm i wagę w g (ekran pokazuje cm). O przeliczeniu decyduje jednostka
+// parametru z opisu kategorii Allegro, nie przelicznik reguły — reguła „bez przeliczenia” przy parametrze
+// w cm wysłała 600 zamiast 60. Przelicznik reguły zostaje tylko dla parametru bez jednostki.
+const BEZ_PRZELICZENIA = (w) => String(Number(w));
+const JEDNOSTKI_POL_KARTY = {
+  mm: { mm: BEZ_PRZELICZENIA, cm: PRZELICZNIKI.mm_na_cm, m: (w) => (Number(w) / 1000).toFixed(3) },
+  g: { g: BEZ_PRZELICZENIA, kg: PRZELICZNIKI.g_na_kg },
+};
+const jednostkaPolaKarty = (pole) => (/_mm$/.test(pole) ? 'mm' : /_g$/.test(pole) ? 'g' : null);
 const ALLEGROIMG = /^https:\/\/(?:[a-z0-9-]+\.)*allegroimg\.com\//i;
 const CZEKAJACE_REJESTR = new Set(['szkic', 'do_wyslania', 'wyslana', 'sprawdzana', 'aktywna']);
 const CZEKAJACE_LUSTRO = new Set(['ACTIVE', 'ACTIVATING']);
@@ -98,11 +107,53 @@ function maWartosc(p) {
   );
 }
 
+const Z_KATALOGU = 'z produktu w Katalogu Allegro';
+
+/** Nazwa wartości słownika: opis kategorii → mapa marek (słownika marek opis nie trzyma) → „Nowy” → samo id. */
+function nazwaWartosci(id, opisParametru, marki) {
+  const zeSlownika = lista(opisParametru?.slownik).find((o) => napis(o?.id) === id);
+  if (napis(zeSlownika?.wartosc)) return napis(zeSlownika.wartosc);
+  const marka = lista(marki).find((m) => napis(m?.wartoscId) === id);
+  if (marka) return napis(marka.wartoscTekst) || napis(marka.marka) || id;
+  return id === STAN_NOWY ? 'Nowy' : id;
+}
+
+/** Wartość parametru w kształcie żądania Allegro → tekst dla człowieka (liczba i zakres z jednostką). */
+function wartoscParametru(w, opisParametru, marki) {
+  const jednostka = napis(opisParametru?.jednostka);
+  const zJednostka = (t) => (jednostka ? `${t} ${jednostka}` : t);
+  if (lista(w?.valuesIds).length)
+    return w.valuesIds.map((v) => nazwaWartosci(napis(v), opisParametru, marki)).join(', ');
+  if (lista(w?.values).length) return zJednostka(w.values.map(napis).join(', '));
+  if (w?.rangeValue) return zJednostka(`${napis(w.rangeValue.from)}–${napis(w.rangeValue.to)}`);
+  return '';
+}
+
+/** Parametry szkicu w kolejności opisu kategorii; bez opisu kategorii — pusto (nie ma czego pokazać). */
+function parametrySzkicu(parametryWyliczone, opis, marki) {
+  if (!opis) return [];
+  const opisy = lista(opis.parametry);
+  const indeks = new Map(opisy.map((p, i) => [napis(p?.id), i]));
+  return [...parametryWyliczone]
+    .map(([id, { wartosc, zKatalogu }]) => {
+      const p = opisy[indeks.get(id) ?? -1];
+      return {
+        id,
+        nazwa: napis(p?.nazwa) || null,
+        wartosc: zKatalogu ? Z_KATALOGU : wartoscParametru(wartosc, p, marki),
+      };
+    })
+    .sort((a, b) => (indeks.get(a.id) ?? opisy.length) - (indeks.get(b.id) ?? opisy.length));
+}
+
 /**
  * @param {object} wejscie kształty wejścia — opis pól w teście `tests/domena/allegro-oferta-z-karty.test.js`
  * @returns {{bledy: {kod: string, tekst: string, adres?: string}[], ostrzezenia: {kod: string, tekst: string}[],
  *   zadanie: object | null, droga: 'katalog-id'|'ean'|'nowy'|null, doWgrania: object[],
- *   parametryWyliczone: Map<string, {wartosc: object | null, zKatalogu: boolean}>}}
+ *   parametryWyliczone: Map<string, {wartosc: object | null, zKatalogu: boolean}>,
+ *   szkic: {name: string, images: string[], description: object | null, cenaGrosze: number | null,
+ *     parametry: {id: string, nazwa: string | null, wartosc: string}[]}}}
+ *   `szkic` jest zawsze (także przy błędach) — to, co już policzone, dla podglądu oferty.
  */
 export function ofertaAllegroZKarty(wejscie) {
   const {
@@ -127,7 +178,12 @@ export function ofertaAllegroZKarty(wejscie) {
   } = wejscie ?? {};
   const bledy = [];
   const ostrzezenia = [];
-  const blad = (kod, tekst, adres) => bledy.push(adres ? { kod, tekst, adres } : { kod, tekst });
+  const blad = (kod, tekst, adres, dodatki) => {
+    const wpis = { kod, tekst };
+    if (adres) wpis.adres = adres;
+    for (const [klucz, wartosc] of Object.entries(dodatki ?? {})) if (wartosc !== undefined) wpis[klucz] = wartosc;
+    bledy.push(wpis);
+  };
   const ostrzez = (kod, tekst) => ostrzezenia.push({ kod, tekst });
   const nazwaKonta = napis(konto.nazwa) || napis(konto.klucz) || 'Allegro';
 
@@ -167,12 +223,15 @@ export function ofertaAllegroZKarty(wejscie) {
   if (!kategoria) {
     blad('kategoria', 'Przypisz kategorię Allegro w Magazyn → Kategorie.', ADRES_KATEGORII);
   } else if (!opis) {
-    blad('opis-kategorii', `Pobierz opis kategorii Allegro ${kategoria} (Magazyn → Kategorie).`, ADRES_KATEGORII);
+    blad('opis-kategorii', `Pobierz opis kategorii Allegro ${kategoria} (Magazyn → Kategorie).`, ADRES_KATEGORII, {
+      kategoriaId: kategoria,
+    });
   } else if (!opis.lisc) {
     blad(
       'kategoria-nie-lisc',
       `Kategoria Allegro „${nazwaKategorii}” nie jest liściem — wybierz najniższą kategorię.`,
       ADRES_KATEGORII,
+      { kategoriaId: kategoria },
     );
   }
   const zgodnaZImportem = Boolean(kategoria) && kategoria === kategoriaImportu;
@@ -188,6 +247,8 @@ export function ofertaAllegroZKarty(wejscie) {
     blad(
       'kategoria-bez-produktow',
       `Kategoria Allegro „${nazwaKategorii}” nie pozwala tworzyć produktów — dodaj EAN na karcie albo wybierz produkt z Katalogu.`,
+      undefined,
+      { kategoriaId: kategoria },
     );
   }
 
@@ -205,6 +266,8 @@ export function ofertaAllegroZKarty(wejscie) {
     reguly.filter((r) => napis(r.kategoriaAllegroId) === kategoria).map((r) => [napis(r.parametrId), r]),
   );
   const marka = napis(karta.marka);
+
+  const doParametru = (parametrId) => ({ parametrId: napis(parametrId), kategoriaId: kategoria });
 
   function zReguly(p, r) {
     if (r.rodzaj === 'stala') return r.wartosc ? { id: p.id, ...json(r.wartosc) } : null;
@@ -236,6 +299,21 @@ export function ofertaAllegroZKarty(wejscie) {
     }
     const surowa = karta[r.pole];
     if (surowa == null || napis(surowa) === '') return null;
+    const jednostkaKarty = jednostkaPolaKarty(r.pole);
+    const jednostkaAllegro = napis(p.jednostka).toLowerCase();
+    if (jednostkaKarty && jednostkaAllegro) {
+      const przelicz = JEDNOSTKI_POL_KARTY[jednostkaKarty][jednostkaAllegro];
+      if (!przelicz || !Number.isFinite(Number(surowa))) {
+        blad(
+          'parametr',
+          `Parametr „${p.nazwa}” jest w ${jednostkaAllegro}, a pole karty ${r.pole} w ${jednostkaKarty} — nie umiem przeliczyć. Popraw regułę w Magazyn → Kategorie.`,
+          ADRES_KATEGORII,
+          doParametru(p.id),
+        );
+        return null;
+      }
+      return { id: p.id, values: [przelicz(surowa)] };
+    }
     if (r.przelicznik) {
       const przelicz = PRZELICZNIKI[r.przelicznik];
       if (!przelicz || !Number.isFinite(Number(surowa))) {
@@ -243,6 +321,7 @@ export function ofertaAllegroZKarty(wejscie) {
           'parametr',
           `Nie umiem przeliczyć pola ${r.pole} dla parametru „${p.nazwa}” — popraw regułę w Magazyn → Kategorie.`,
           ADRES_KATEGORII,
+          doParametru(p.id),
         );
         return null;
       }
@@ -291,6 +370,8 @@ export function ofertaAllegroZKarty(wejscie) {
       blad(
         'gtin',
         `Kategoria „${nazwaKategorii}” wymaga parametru „${p.nazwa}” dla nowego produktu — uzupełnij EAN na karcie albo przypisz regułę w Magazyn → Kategorie Allegro.`,
+        undefined,
+        doParametru(id),
       );
     } else if (regula?.pole === 'marka' && marka) {
       // Błąd mapy marki (brak, kategoria) już zgłoszony; zostaje marka zmapowana na „bez marki”.
@@ -308,12 +389,14 @@ export function ofertaAllegroZKarty(wejscie) {
         'parametr',
         `Kategoria „${nazwaKategorii}” wymaga parametru „${p.nazwa}” dla nowego produktu — uzupełnij ${wskazowka} albo przypisz regułę w Magazyn → Kategorie Allegro.`,
         ADRES_KATEGORII,
+        doParametru(id),
       );
     } else {
       blad(
         'parametr',
         `Uzupełnij parametr „${p.nazwa}” — na karcie (sekcja Allegro) albo regułą w Magazyn → Kategorie.`,
         ADRES_KATEGORII,
+        doParametru(id),
       );
     }
   }
@@ -377,6 +460,7 @@ export function ofertaAllegroZKarty(wejscie) {
 
   // Opis: sekcje Allegro; zdjęcia opisu muszą być zdjęciami oferty.
   let description;
+  const bledyPrzedOpisem = bledy.length;
   if (karta.opis == null || lista(karta.opis.sekcje).length === 0) {
     ostrzez('opis', 'Oferta nie ma opisu — uzupełnij opis na karcie.');
   } else {
@@ -408,6 +492,8 @@ export function ofertaAllegroZKarty(wejscie) {
       else description = wynik;
     }
   }
+  // Opis z błędem (np. zdjęcie spoza galerii) nie idzie do szkicu, nawet gdy dało się go złożyć.
+  const opisDoSzkicu = description && bledy.length === bledyPrzedOpisem ? description : null;
 
   // Ustawienia konta, cena, ilość, dostawa, VAT.
   // Cennik dobrany do rozmiaru; brak cennika konta zgłaszają braki ustawień. Wyjątek
@@ -415,7 +501,8 @@ export function ofertaAllegroZKarty(wejscie) {
   const dostawa = dobierzCennik({ karta, reguly: regulyKonta(ustawienia), wyjatek: wejscie?.wyjatekCennika });
   const braki = brakiUstawienOfert(ustawienia, 'allegro').filter((b) => !(b === 'cennik dostaw' && dostawa.cennik));
   if (braki.length) blad('ustawienia', `Uzupełnij w konfiguratorze konta ${nazwaKonta}: ${braki.join(', ')}.`);
-  if (dostawa.odmowa?.kod === 'brak-wymiarow') blad('cennik', dostawa.odmowa.tekst);
+  if (dostawa.odmowa?.kod === 'brak-wymiarow')
+    blad('cennik', dostawa.odmowa.tekst, undefined, { powod: 'brak-wymiarow' });
   // Wyjątek z karty spoza bieżącej listy cenników konta (zniknął po „Pobierz z Allegro”) — odmowa tylko przy tworzeniu
   // oferty (podgląd i zatwierdzenie, `tworzenie: true`); cena, ilość i wznowienie żywej oferty idą bez niej.
   const listaCennikow = Array.isArray(ustawienia.slowniki?.cenniki) ? ustawienia.slowniki.cenniki : [];
@@ -424,18 +511,31 @@ export function ofertaAllegroZKarty(wejscie) {
     dostawa.powod?.rodzaj === 'wyjatek' &&
     !listaCennikow.some((p) => p?.id === dostawa.cennik)
   ) {
-    blad('cennik', 'Cennik z karty nie istnieje już na koncie Allegro — wybierz inny');
+    blad('cennik', 'Cennik z karty nie istnieje już na koncie Allegro — wybierz inny', undefined, {
+      powod: 'cennik-konta',
+    });
   }
   // `recznaGr` = ręczna cena karty na tym koncie; bez niej cena karty z narzutem konta.
   const cena = cenaDlaKanalu({ kartaGr: karta.cena_gr, narzutBp: ustawienia.narzutBp, recznaGr });
   if (cena.bledy.includes('reczna'))
-    blad('cena', `Ręczna cena konta ${nazwaKonta} musi być dodatnią, całkowitą liczbą groszy — popraw ją na karcie.`);
+    blad(
+      'cena',
+      `Ręczna cena konta ${nazwaKonta} musi być dodatnią, całkowitą liczbą groszy — popraw ją na karcie.`,
+      undefined,
+      {
+        powod: 'cena-konta',
+      },
+    );
   if (cena.bledy.includes('cena'))
-    blad('cena', 'Ustaw cenę brutto większą od zera na karcie, w całkowitej liczbie groszy.');
+    blad('cena', 'Ustaw cenę brutto większą od zera na karcie, w całkowitej liczbie groszy.', undefined, {
+      powod: 'cena-karty',
+    });
   if (cena.bledy.includes('narzut'))
     blad('narzut', `Ustaw nieujemny, całkowity narzut w konfiguratorze konta ${nazwaKonta}.`);
   if (cena.bledy.includes('zakres'))
-    blad('cena', 'Cena z narzutem przekracza bezpieczny zakres — zmniejsz cenę lub narzut.');
+    blad('cena', 'Cena z narzutem przekracza bezpieczny zakres — zmniejsz cenę lub narzut.', undefined, {
+      powod: 'zakres',
+    });
   // `ilosc` = wynik iloscDlaKanalu; null (poza „brak-stalej”) → bez pola ilości i bez błędu.
   const bezIlosci = bezIlosciKanalu(ilosc);
   const stock = ilosc ? ilosc.ilosc : ustawienia.stalaIlosc;
@@ -503,7 +603,16 @@ export function ofertaAllegroZKarty(wejscie) {
       `Karta ma już ${czynne} aktywne albo czekające oferty na kontach Allegro — Allegro nie pozwala na więcej niż dwie oferty tego samego przedmiotu w stanie Nowy w podkategorii, niezależnie od liczby kont.`,
     );
 
-  if (bledy.length) return { bledy, ostrzezenia, zadanie: null, droga, doWgrania, dostawa, parametryWyliczone };
+  // Szkic oferty z tego, co już policzone — także przy błędach (podgląd rysuje się dla karty z blokadami).
+  const szkic = {
+    name,
+    images: [...images],
+    description: opisDoSzkicu ? structuredClone(opisDoSzkicu) : null,
+    cenaGrosze: cena.bledy.length ? null : (cena.grosze ?? null),
+    parametry: parametrySzkicu(parametryWyliczone, opis, marki),
+  };
+
+  if (bledy.length) return { bledy, ostrzezenia, zadanie: null, droga, doWgrania, dostawa, parametryWyliczone, szkic };
 
   const product =
     droga === 'katalog-id'
@@ -534,7 +643,7 @@ export function ofertaAllegroZKarty(wejscie) {
     publication: { status: 'INACTIVE' },
     language: 'pl-PL',
   };
-  return { bledy, ostrzezenia, zadanie, droga, doWgrania, dostawa, parametryWyliczone };
+  return { bledy, ostrzezenia, zadanie, droga, doWgrania, dostawa, parametryWyliczone, szkic };
 }
 
 /** Po wgraniu zdjęć pętla wstawia adresy Allegro w miejsce `ZNACZNIK_WGRANIA<id>` (images, produkt, opis). */

@@ -11,6 +11,7 @@ import { ofertaLinii } from '../../domena/allegro-mapowanie.js';
 import { czyIndywidualneZeSurowych } from '../../domena/indywidualne.js';
 import { kuponyZeSurowych } from '../../domena/kupony.js';
 import { atrybucjaZeSurowych } from '../../domena/atrybucja.js';
+import { dopiszLog } from './zamowienia.js';
 
 // ---------------------------------------------------------------------------------
 // PRZEJSCIE PO ZAMOWIENIU RAZ, NIE PRZY KAZDYM STARCIE.
@@ -294,6 +295,65 @@ export function przeniesWplatyDoListy(db) {
     if (reczna) zdejmijZnacznik.run(w.id);
   }
 }
+// ⚠️ ZAMOWIENIE ALLEGRO „OPLACONE" BEZ WPLATY. Mapowanie bralo kiedys `payment.finishedAt` za date
+// wplaty, a `finishedAt` ma takze platnosc zakonczona BEZ wplaty (`paidAmount` = null) — wiersz dostal
+// `oplacone_at` i wplate `sklep` na cala kwote. Dzis mapowanie tego nie robi (allegro-mapowanie.js,
+// `wplaconoAllegro`), ale poller pobiera tylko zamowienia zmienione w Allegro, wiec stary wiersz
+// zostalby „oplacony" do pierwszej zmiany po stronie Allegro.
+//
+// Zdejmujemy WYLACZNIE wplate `zrodlo = 'sklep'` — dokladnie to, co zrobi `zsynchronizujWplateSklepu`
+// przy nastepnej synchronizacji z `oplacone_at` = null. Wplaty reczne zostaja (granica wlasnosci danych,
+// db/platnosci.js). Kanal Allegro jak `czyKanalAllegro`: prefiks `allegro_` (porownanie dokladne,
+// bez `LIKE`, ktore nie rozroznia wielkosci liter) albo klucz `typ = 'allegro'` z rejestru polaczen
+// (tam leza takze kanaly z OMS_KANALY). Uszkodzony `surowe_json` jest pomijany: `json_extract` na nim
+// rzucilby wyjatek i zatrzymal start panelu.
+//
+// Idempotentne: po zdjeciu wiersz nie spelnia warunku `oplacone_at IS NOT NULL`. Zwraca liczbe zdjetych.
+export function zdejmijOplaconeAllegroBezWplaty(db) {
+  const zRejestru = db.prepare("SELECT 1 FROM pragma_table_info('kanaly_sprzedazy') WHERE name = 'typ'").get()
+    ? " OR sklep IN (SELECT klucz FROM kanaly_sprzedazy WHERE typ = 'allegro')"
+    : '';
+  // `json_*` tylko na poprawnym JSON-ie — CASE, bo SQLite nie obiecuje kolejnosci warunkow w AND.
+  const zJsona = (wyrazenie) => `CASE WHEN json_valid(surowe_json) THEN ${wyrazenie} END`;
+  const wiersze = db
+    .prepare(
+      'SELECT id, oplacone_at FROM zamowienia' +
+        ` WHERE (substr(sklep, 1, 8) = 'allegro_'${zRejestru})` +
+        ' AND pobranie = 0 AND oplacone_at IS NOT NULL' +
+        ` AND ${zJsona("json_type(surowe_json, '$.payment')")} = 'object'` +
+        ` AND ${zJsona("json_extract(surowe_json, '$.payment.paidAmount')")} IS NULL` +
+        ' ORDER BY id',
+    )
+    .all();
+  if (wiersze.length === 0) return 0;
+  const zdejmij = db.prepare('UPDATE zamowienia SET oplacone_at = NULL WHERE id = ?');
+  const usunWplate = db.prepare("DELETE FROM platnosci WHERE zamowienie_id = ? AND zrodlo = 'sklep'");
+  wTransakcji(db, () => {
+    for (const w of wiersze) {
+      zdejmij.run(w.id);
+      const usuniete = Number(usunWplate.run(w.id).changes);
+      dopiszLog(db, w.id, {
+        akcja: 'uzupelnienie.allegro-bez-wplaty',
+        wynik:
+          `Zdjęto „opłacone” (było ${w.oplacone_at}): płatność w Allegro zakończona bez wpłaty` +
+          ` (brak paidAmount). Usunięte wpłaty ze sklepu: ${usuniete}; wpłaty ręczne bez zmian.`,
+      });
+    }
+  });
+  return wiersze.length;
+}
+// Przebieg jednorazowy: z poprawionym mapowaniem nowe takie wiersze nie powstaja, wiec nie ma powodu
+// czytac `surowe_json` zamowien Allegro przy kazdym starcie. Znacznik NIE MOZE miec prefiksu
+// `uzupelnienia-zamowien:` — te wiersze kasuje `zapiszGranice`.
+const ZNACZNIK_ALLEGRO_BEZ_WPLATY = 'allegro-oplacone-bez-wplaty';
+function zdejmijOplaconeAllegroBezWplatyRaz(db) {
+  if (db.prepare('SELECT 1 FROM migracje_jednorazowe WHERE nazwa = ?').get(ZNACZNIK_ALLEGRO_BEZ_WPLATY)) return;
+  zdejmijOplaconeAllegroBezWplaty(db);
+  db.prepare('INSERT OR IGNORE INTO migracje_jednorazowe (nazwa, wykonana_at) VALUES (?, ?)').run(
+    ZNACZNIK_ALLEGRO_BEZ_WPLATY,
+    new Date().toISOString(),
+  );
+}
 export function metodaPlatnosciZeSurowych(surowyJson) {
   if (!surowyJson) return null;
   try {
@@ -421,6 +481,7 @@ const KROKI = [
   { nazwa: 'uzupelnijZrodloNumeru', fn: uzupelnijZrodloNumeru },
   { nazwa: 'uzupelnijKupony', fn: uzupelnijKupony, zakres: true },
   { nazwa: 'uzupelnijAtrybucje', fn: uzupelnijAtrybucje, zakres: true },
+  { nazwa: 'zdejmijOplaconeAllegroBezWplaty', fn: zdejmijOplaconeAllegroBezWplatyRaz },
   { nazwa: 'przeniesWplatyDoListy', fn: przeniesWplatyDoListy },
 ];
 

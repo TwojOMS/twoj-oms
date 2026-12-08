@@ -18,7 +18,14 @@ import { mapaNaZadanie } from '../kanaly/kolekcje-na-zadanie.ts';
 import { katalogZalacznikow } from './services/pobieranie-zalacznikow.js';
 import { liczbaMoichWatkowCzekajacych } from '../../domena/czyj-ruch-watku.js';
 import { statystykiRozmow } from './services/statystyki-rozmow.js';
+import { odczytajPrzypisanie, przypisz, zdejmijPrzypisanie } from './services/przypisania.js';
 export { utworzUslugiWiadomosci } from './uslugi.ts';
+
+export type UslugaPrzypisan = {
+  odczytaj: (kanal: string, rozmowaId: string) => ReturnType<typeof odczytajPrzypisanie>;
+  przypisz: (dane: Parameters<typeof przypisz>[1]) => void;
+  zdejmij: (kanal: string, rozmowaId: string) => void;
+};
 
 function konfiguracjaModulu(env: Parameters<typeof konfiguracjaWiadomosci>[0]) {
   return { ...konfiguracjaWiadomosci(env), katalogZalacznikow: katalogZalacznikow(env) };
@@ -108,6 +115,11 @@ export function createModulWiadomosci({
       return {
         uslugi: {
           ...u,
+          przypisania: {
+            odczytaj: (kanal, rozmowaId) => odczytajPrzypisanie(ctx.db, kanal, rozmowaId),
+            przypisz: (dane) => przypisz(ctx.db, dane),
+            zdejmij: (kanal, rozmowaId) => zdejmijPrzypisanie(ctx.db, kanal, rozmowaId),
+          } satisfies UslugaPrzypisan,
           podpisMaili,
           policzMojeWiadomosci: (kontoId: number) => liczbaMoichWatkowCzekajacych(ctx.db, kontoId),
           statystykiRozmow: (zakres: Parameters<typeof statystykiRozmow>[1]) => statystykiRozmow(ctx.db, zakres),

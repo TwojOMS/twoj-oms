@@ -1,7 +1,7 @@
 // JEDNA AUTORYTATYWNA LISTA EKRANÓW PANELU.
 //
 // Karmi trzy rzeczy: strażnika (kto gdzie wchodzi), menu boczne i pasek ikon. Wcześniej lista stała
-// w DWÓCH miejscach — `STRONY` w domena/menu-stron.js i ręcznie pisany pasek ikon w layout-oms.ejs —
+// w DWÓCH miejscach — lista w domena/menu-stron.js i ręcznie pisany pasek ikon w layout-oms.ejs —
 // i rozjeżdżała się: menu miało „Stali klienci" bez „Wiadomości", pasek odwrotnie. Dopóki to była
 // nawigacja, była to kosmetyka. Przy uprawnieniach ekran pominięty na liście jest EKRANEM BEZ PTASZKA,
 // czyli albo cichą dziurą, albo martwym przyciskiem — więc lista musi być jedna.
@@ -11,7 +11,8 @@
 // (`/zamowienia/12/faktura`).
 
 import { czyTrasaOtwarta } from '../core/bezpieczenstwo/logowanie-wspolne.js';
-import { POZYCJE_USTAWIEN, podmenuUstawien, modelNawigacjiUstawien } from './podmenu-ustawien.js';
+import { pozycjeUstawien, podmenuUstawien, modelNawigacjiUstawien } from './podmenu-ustawien.js';
+import { kontekstRejestruEkranow } from './rejestr-ekranow.ts';
 
 /** Ustawienia → Integracje → Moduł faktur → Wysyłka do KSeF. Tutaj, żeby wspólny ekran
  * wyboru modułu (trasy/ustawienia-programu.js) linkował do niego bez importu trasy TwojeFaktury. */
@@ -62,7 +63,7 @@ const WZORCE_POZOSTALYCH_DOKUMENTOW_ZAMOWIENIA = [
  * do kazdego adresu w panelu. Ta sama pulapka, ktora domena/menu-stron.js rozwiazuje polem
  * `sekcja` — tu jest jedno pole wiecej, bo lista sluzy takze straznikowi.
  */
-export const EKRANY = [
+const EKRANY_RDZENIA = Object.freeze([
   {
     klucz: 'zamowienia',
     etykieta: 'Zamówienia',
@@ -174,7 +175,25 @@ export const EKRANY = [
     nawigacja: { dzial: 'sprzedaz', grupa: 'klienci', kolejnosc: 40 },
   },
   { klucz: 'ustawienia', etykieta: 'Ustawienia', href: '/ustawienia', prefiksy: ['/ustawienia'] },
-];
+]);
+
+export function kluczeZarezerwowaneEkranow() {
+  return [...EKRANY_RDZENIA.map((e) => e.klucz), 'api', 'kazdy', 'otwarte'];
+}
+
+/** @param {readonly import('./rejestr-ekranow.ts').Ekran[]} ekranyModulow */
+export function utworzKontekstEkranow(ekranyModulow) {
+  const rejestr = Object.freeze([...EKRANY_RDZENIA, ...ekranyModulow]);
+  // Każda instancja zachowuje swój skład, także przy równoległych żądaniach do różnych instancji.
+  /** @template T @param {() => T} fn */
+  return function wRejestrzeEkranow(fn) {
+    return kontekstRejestruEkranow.run(rejestr, fn);
+  };
+}
+
+export function ekrany() {
+  return kontekstRejestruEkranow.getStore() ?? EKRANY_RDZENIA;
+}
 
 // Trasy dostepne KAZDEMU zalogowanemu, niezaleznie od ptaszkow. Wylogowanie odebrane
 // koncie bez ptaszka znaczyloby czlowieka zamknietego w panelu, ktorego nie umie opuscic;
@@ -236,6 +255,12 @@ export function ekranDlaAdresu(url) {
   if (wSekcji(sciezka, '/powiadomienia')) return 'kazdy';
   // „Ignoruj” z tej strony: trasa sama przyjmuje tylko sprawę widoczną dla konta, więc nie wymaga ekranu Zamówień.
   if (sciezka === '/ostrzezenia/odrzuc') return 'kazdy';
+  // Podgląd opisu „jak na Allegro”: szablon widzi ten, kto otwiera ekran szablonów (Ustawienia), kartę — ten, kto
+  // czyta Magazyn. Prawo do rodzaju podglądu sprawdza trasa (src/moduly/magazyn/podglad-opisu.js), nie bramka adresu.
+  if (sciezka === '/magazyn/oferty/podglad-opisu') return 'kazdy';
+  // Podpowiedzi kart: wyszukiwarka Magazynu i wyszukiwarka produktu w podglądzie szablonu (ekran Ustawień). Prawo
+  // sprawdza trasa (src/moduly/magazyn/akcje.js): Magazyn albo ekran szablonów opisów.
+  if (sciezka === '/magazyn/karty/podpowiedzi') return 'kazdy';
   if (sciezka === '/api' || sciezka.startsWith('/api/')) return 'api';
   for (const wzorzec of WZORCE_FAKTUR_ZAMOWIENIA) {
     if (wzorzec.test(sciezka)) return 'faktury-zamowienia';
@@ -249,7 +274,7 @@ export function ekranDlaAdresu(url) {
   // Ustawienia i cenniki magazynu mieszkają pod /magazyn, ale otwiera je to samo uprawnienie co reszta Ustawień; musi
   // być przed ekranem „magazyn”, który wygrywa jako pierwszy pasujący.
   if (wSekcji(sciezka, '/magazyn/ustawienia') || wSekcji(sciezka, '/magazyn/cenniki')) return 'ustawienia';
-  for (const ekran of EKRANY) {
+  for (const ekran of ekrany()) {
     if ((ekran.dokladne ?? []).includes(sciezka)) return ekran.klucz;
     if (ekran.prefiksy.some((p) => wSekcji(sciezka, p))) return ekran.klucz;
   }
@@ -261,6 +286,7 @@ export function maDostepDoEkranu(konto, klucz) {
   if (klucz === 'otwarte') return true;
   if (!konto || !klucz) return false;
   if (klucz === 'kazdy') return true;
+  if (klucz !== 'api' && !ekrany().some((e) => e.klucz === klucz)) return false;
   return konto.admin === true || konto.uprawnienia?.has(klucz) === true;
 }
 
@@ -295,7 +321,7 @@ export function tytulEkranuDlaAdresu(url) {
     '/ustawienia/integracje/reklamy': 'Reklamy (Meta Ads, Google Analytics 4, Google Ads)',
   };
   if (integracje[sciezka]) return integracje[sciezka];
-  const pozycja = POZYCJE_USTAWIEN.find((p) => p.href === sciezka);
+  const pozycja = pozycjeUstawien().find((p) => p.href === sciezka);
   if (pozycja) return pozycja.etykieta;
   // Odpowiedź 400 formularza korzysta z nazwy ekranu, do którego należy w menu.
   if (
@@ -306,7 +332,7 @@ export function tytulEkranuDlaAdresu(url) {
     return podmenuUstawien(sciezka).find((p) => p.aktywna)?.etykieta ?? 'Ustawienia';
   }
   const klucz = ekranDlaAdresu(url);
-  return EKRANY.find((ekran) => ekran.klucz === klucz)?.etykieta ?? 'Zamówienia';
+  return ekrany().find((ekran) => ekran.klucz === klucz)?.etykieta ?? 'Zamówienia';
 }
 
 // ROLE SA PRESETEM, NIE ZAMKIEM. Zakladajac konto wybierasz role, ona zaznacza ptaszki —
@@ -314,15 +340,16 @@ export function tytulEkranuDlaAdresu(url) {
 // „Sprzedaż" albo „Sprzedaż + zmiany", zeby etykieta nigdy nie mowila czegos innego
 // niz faktyczne uprawnienia.
 //
-// ⚠️ To jest JEDYNE miejsce, w ktorym stoja nazwy i sklady rol. Kupujacy „Twoj OMS"
-// zmienia je tutaj i nigdzie indziej.
+// Domyślne role i ekrany rdzenia są wspólne dla wszystkich składów aplikacji.
 export const ROLE = {
   administrator: { etykieta: 'Administrator', ekrany: '*', admin: true },
   sprzedaz: {
     etykieta: 'Sprzedaż',
     // Wszystko poza pieniedzmi sprzedawcy (finanse: ZUS, PIT-5, rachunek zarzadczy)
     // i poza konfiguracja panelu (ustawienia: tokeny, wiazanie kanalow).
-    ekrany: EKRANY.map((e) => e.klucz).filter((k) => k !== 'finanse' && k !== 'ustawienia'),
+    get ekrany() {
+      return EKRANY_RDZENIA.map((e) => e.klucz).filter((k) => k !== 'finanse' && k !== 'ustawienia');
+    },
     admin: false,
   },
   produkcja: {
@@ -332,9 +359,10 @@ export const ROLE = {
   },
 };
 
-/** Komplet kluczy ekranow presetu. Nieznana rola nie daje NICZEGO (fail-closed). */
+/** Komplet kluczy z presetu rdzenia i deklaracji załadowanych modułów. */
 export function ekranyRoli(rola) {
-  const opis = ROLE[rola];
-  if (!opis) return [];
-  return opis.ekrany === '*' ? EKRANY.map((e) => e.klucz) : [...opis.ekrany];
+  const preset = Object.hasOwn(ROLE, rola) ? ROLE[rola].ekrany : [];
+  const rdzen = preset === '*' ? EKRANY_RDZENIA.map((e) => e.klucz) : preset;
+  const modulowe = ekrany().filter((e) => e.role?.includes(rola));
+  return [...rdzen, ...modulowe.map((e) => e.klucz)];
 }

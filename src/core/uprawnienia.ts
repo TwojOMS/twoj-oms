@@ -26,7 +26,7 @@ export function rozdajNoweUprawnienia(db: DatabaseSync, moduly: readonly ModulOm
   const wstawRoli = zRolami ? db.prepare('INSERT OR IGNORE INTO role_ekrany (rola, ekran) VALUES (?, ?)') : null;
   const rozdane: string[] = [];
   for (const m of moduly) {
-    for (const u of m.uprawnienia) {
+    for (const u of [...(m.ekrany ?? []), ...m.uprawnienia]) {
       if (bylo.get(u.klucz)) continue;
       db.exec('BEGIN IMMEDIATE');
       try {

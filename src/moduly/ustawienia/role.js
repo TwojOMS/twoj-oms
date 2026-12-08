@@ -2,13 +2,13 @@
 // dzięki której kontoPoLoginie i strażnik działają bez zmian. Synchronizacja przy starcie przenosi
 // konta ze starych uprawnień na role idempotentnie: start nie zmienia niczyjego dostępu poza poszerzeniem administratora.
 import { randomBytes, createHash } from 'node:crypto';
-import { EKRANY, ROLE, ekranyRoli } from '../../domena/ekrany.js';
+import { ekrany, ROLE, ekranyRoli } from '../../domena/ekrany.js';
 import { uprawnieniaKonta, ustawUprawnienia } from '../../core/bezpieczenstwo/konta.js';
 
 export const ROLA_ADMINISTRATOR = 'administrator';
-/** Klucze spoza EKRANY, które konto może mieć dziś (`api` — trasy `/api/*` dla programu zewnętrznego). */
+/** Ptaszki niezwiązane z ekranami (`api` — trasy `/api/*` dla programu zewnętrznego). */
 export const KLUCZE_DODATKOWE = ['api'];
-export const kluczeEkranow = () => [...EKRANY.map((e) => e.klucz), ...KLUCZE_DODATKOWE];
+export const kluczeEkranow = () => [...ekrany().map((e) => e.klucz), ...KLUCZE_DODATKOWE];
 export const MAKS_NAZWY_ROLI = 40;
 export const nowyKluczRoli = () => `r-${randomBytes(4).toString('hex')}`;
 export const malymi = (t) => String(t).toLocaleLowerCase('pl');
@@ -272,11 +272,15 @@ export function zapiszMacierz(db, { role, pary, odcisk }) {
     const klucze = [...new Set(role.map(String))];
     for (const k of klucze) if (!rolaPoKluczu(db, k)) throw new BladRoli('nieznana', 'Nie ma takiej roli.');
     if (String(odcisk ?? '') !== odciskMacierzy(db)) throw new BladRoli('nieaktualna', KOMUNIKAT_NIEAKTUALNA);
+    const usun = db.prepare('DELETE FROM role_ekrany WHERE rola = ? AND ekran = ?');
+    const wstaw = db.prepare('INSERT OR IGNORE INTO role_ekrany (rola, ekran) VALUES (?, ?)');
     for (const k of klucze) {
       if (rolaPoKluczu(db, k).zablokowana) continue;
-      db.prepare('DELETE FROM role_ekrany WHERE rola = ?').run(k);
-      const wstaw = db.prepare('INSERT INTO role_ekrany (rola, ekran) VALUES (?, ?)');
-      for (const e of znane) if (wybrane.has(`${k}:${e}`)) wstaw.run(k, e);
+      // Macierz nie pokazuje ekranów niezaładowanych modułów, więc zapis zachowuje ich ptaszki.
+      for (const e of znane) {
+        if (wybrane.has(`${k}:${e}`)) wstaw.run(k, e);
+        else usun.run(k, e);
+      }
     }
     materializujKonta(db);
   });

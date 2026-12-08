@@ -1,4 +1,6 @@
 // Prezentacja działów nie zmienia praw do obsługujących je tras.
+import { pozycjeUstawienModulow, widocznaPozycjaUstawien } from './rejestr-ustawien.ts';
+
 const z = (klucz, etykieta, href, tylkoAdmin = false) => ({ klucz, etykieta, href, tylkoAdmin });
 export const DZIALY_USTAWIEN = [
   {
@@ -113,14 +115,20 @@ const ALIASY = [
 ];
 export function modelNawigacjiUstawien(
   url = '/ustawienia',
-  { admin = false, podgladDemo = false, daneDemo = false, zdolnosci = {} } = {},
+  { admin = false, podgladDemo = false, daneDemo = false, zdolnosci = {}, konto = null } = {},
 ) {
   const adres = new URL(String(url), 'http://oms.invalid');
   const sciezka = adres.pathname;
   const maAdmina = admin || podgladDemo;
+  const modulowe = pozycjeUstawienModulow().filter((p) => widocznaPozycjaUstawien(p, { admin, konto }));
   const dzialy = DZIALY_USTAWIEN.map((d) => ({
     ...d,
-    zakladki: d.zakladki.filter((p) => !p.tylkoAdmin || maAdmina),
+    zakladki: [
+      ...d.zakladki.filter((p) => !p.tylkoAdmin || maAdmina),
+      ...modulowe
+        .filter((p) => (p.grupa === 'sprzedaz' ? 'zamowienia' : p.grupa) === d.klucz)
+        .map((p) => z(p.klucz, p.etykieta, p.href, p.tylkoAdmin)),
+    ],
   })).filter((d) => d.zakladki.length);
   if (daneDemo && maAdmina)
     dzialy.find((d) => d.klucz === 'system').zakladki.push(z('demo', 'Dane demo', '/ustawienia/dane-demo', true));

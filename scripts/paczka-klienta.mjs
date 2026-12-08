@@ -1,16 +1,18 @@
-// Paczka wydania dla klienta: tar.gz z plikami WPROST z commita (git show, bez kopii
-// roboczej, więc bez CRLF i bez niezacommitowanych zmian), plus:
+// Paczka wydania dla klienta: tar.gz z plikami commita po wycięciu prywatnych modułów
+// według list z tego samego commita, plus:
 //   wydanie.json       — pełny commit i tree (diagnostyka, aktualizator) oraz formatSekretow — format poświadczeń
 //                        w bazie, który zna ten commit (z pakowanego commita, nie z bieżącego drzewa),
 //   deploy/klient/.env — OMS_REVISION dla compose (tag obrazu i etykieta revision).
 // Użycie: node scripts/paczka-klienta.mjs --commit <pełny SHA> --wyjscie <nowy katalog bezwzględny>
 // tar.gz, bo czysty Debian ma tar, a nie ma unzip.
 import fs from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { wytnijModulyPrywatne } from './wytnij-moduly-prywatne.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DOKLADNE = new Set([
@@ -52,7 +54,7 @@ const WZORCE = [
   /^docs\/twojefaktury(?:-ksef)?\.md$/,
 ];
 
-/** Lista plików paczki z listy plików commita: dokładne nazwy, wzorce dokumentów kurierów + całe src/ i deploy/klient/. */
+/** Wybiera pliki commita według zakresu paczki przed zastosowaniem list wycięcia. */
 export function plikiPaczki(plikiCommita) {
   return plikiCommita
     .filter(
@@ -146,6 +148,30 @@ export function bajtyZCommita(commit, pliki, wykonaj = git) {
   return mapa;
 }
 
+function wytnijZPaczki(zawartosc, pliki) {
+  const katalog = fs.mkdtempSync(path.join(tmpdir(), 'oms-paczka-wyciecie-'));
+  try {
+    for (const [plik, bajty] of zawartosc) {
+      if (plik.includes('\\') || plik.includes(':') || plik.split('/').some((s) => !s || s === '.' || s === '..')) {
+        throw Error('PACZKA_NIEZWYKLY_PLIK');
+      }
+      const cel = path.join(katalog, plik);
+      fs.mkdirSync(path.dirname(cel), { recursive: true });
+      fs.writeFileSync(cel, bajty);
+    }
+    // Tak jak demo, paczka nie zawiera całego drzewa, np. testów wymienionych na listach.
+    wytnijModulyPrywatne(katalog, { demo: true, dopuscWycieteListy: true, raportuj: console.error });
+    const wynik = new Map();
+    for (const plik of pliki) {
+      const cel = path.join(katalog, plik);
+      if (fs.existsSync(cel)) wynik.set(plik, fs.readFileSync(cel));
+    }
+    return wynik;
+  } finally {
+    fs.rmSync(katalog, { recursive: true, force: true });
+  }
+}
+
 export const PLIK_FORMATU_SEKRETOW = 'src/core/bezpieczenstwo/format-sekretow.json';
 
 /**
@@ -180,11 +206,17 @@ function main() {
       const [tryb, typ] = meta.split(' ');
       return { tryb, typ, plik };
     });
-  const pliki = plikiPaczki(wiersze.map((w) => w.plik));
-  for (const plik of pliki) {
-    const w = wiersze.find((x) => x.plik === plik);
+  const nazwy = wiersze.map((w) => w.plik);
+  const kandydaci = plikiPaczki(nazwy);
+  const listy = nazwy.filter((plik) => /^docs\/wyciecie\/[^/]+\.txt$/.test(plik));
+  const wejscie = [...kandydaci, ...listy];
+  if (listy.length && nazwy.includes('docs/konfiguracja.json')) wejscie.push('docs/konfiguracja.json');
+  const wybrane = new Set(wejscie);
+  for (const w of wiersze.filter(({ plik }) => wybrane.has(plik))) {
     if (w.typ !== 'blob' || !['100644', '100755'].includes(w.tryb)) throw Error('PACZKA_NIEZWYKLY_PLIK');
   }
+  const zCommita = bajtyZCommita(commit, wejscie);
+  const zawartosc = listy.length ? wytnijZPaczki(zCommita, kandydaci) : zCommita;
   for (const wymagany of [
     'package.json',
     'package-lock.json',
@@ -192,14 +224,13 @@ function main() {
     'deploy/klient/compose.yaml',
     'deploy/klient/Dockerfile',
   ]) {
-    if (!pliki.includes(wymagany)) throw Error('PACZKA_BRAK_PLIKU');
+    if (!zawartosc.has(wymagany)) throw Error('PACZKA_BRAK_PLIKU');
   }
   const nazwa = `oms-${commit.slice(0, 12)}`;
-  const zawartosc = bajtyZCommita(commit, pliki);
-  const odciski = pliki.map((plik) => ({
+  const odciski = [...zawartosc].map(([plik, bajty]) => ({
     plik,
-    sha256: sha256(zawartosc.get(plik)),
-    bajty: zawartosc.get(plik).length,
+    sha256: sha256(bajty),
+    bajty: bajty.length,
   }));
   const wydanie = {
     commit,
@@ -207,11 +238,11 @@ function main() {
     rodzaj: 'klient-docker',
     node: '24',
     utworzono: new Date().toISOString(),
-    plikow: pliki.length,
+    plikow: zawartosc.size,
     podpisane: false,
     formatSekretow: formatSekretowZCommita(commit),
   };
-  const wpisyArchiwum = new Map(pliki.map((plik) => [`${nazwa}/${plik}`, zawartosc.get(plik)]));
+  const wpisyArchiwum = new Map([...zawartosc].map(([plik, bajty]) => [`${nazwa}/${plik}`, bajty]));
   wpisyArchiwum.set(`${nazwa}/wydanie.json`, Buffer.from(JSON.stringify(wydanie, null, 2) + '\n'));
   wpisyArchiwum.set(
     `${nazwa}/deploy/klient/.env`,

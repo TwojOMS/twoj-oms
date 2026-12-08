@@ -51,7 +51,8 @@ it('pokazuje polskie liczby, wagę, wymiary i cenę oferty', async () => {
   const html = await strona();
   expect(html).toContain('1,9 kg');
   expect(html).toContain('31,5 × 40 cm');
-  expect(html.match(/289,00 zł/g)?.length).toBe(3); // dwa dotychczasowe miejsca i okienko „Sprzedaż w kanałach”
+  // pas liczb pod nazwą („Cena sprzedaży”), dane karty, okienko „Ceny i sprzedaż w kanałach” i tabela produktów
+  expect(html.match(/289,00 zł/g)?.length).toBe(4);
   expect(html).toContain(`action="/magazyn/${id}/tresc-oferty/${oferta}"`);
 });
 it.each([
@@ -73,7 +74,9 @@ it.each([
   }
   const html = await strona();
   expect(html.match(/class="zrodlo-pola"/g)?.length).toBe(6);
-  expect(html.match(new RegExp(`>${etykieta}</small>`, 'g'))?.length).toBe(6);
+  // Odczyt: ikonka „i” z pełnym opisem w title, tekst obok w .zrodlo-pola-tekst.
+  expect(html.match(new RegExp(`title="Źródło: ${etykieta}"`, 'g'))?.length).toBe(6);
+  expect(html.match(new RegExp(`>${etykieta}</span></small>`, 'g'))?.length).toBe(6);
 });
 it('bez wiersza źródła nie pokazuje etykiety', async () => {
   db.prepare('DELETE FROM karty_zrodla_pol WHERE karta_id = ?').run(id);

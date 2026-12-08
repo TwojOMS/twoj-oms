@@ -16,7 +16,7 @@ import { createAllegroClient } from '../../src/oms/allegro/client.js';
 import { createErliClient } from '../../src/oms/erli/client.js';
 import { createAtrapaErli } from '../../deploy/proba/atrapy/erli.mjs';
 import { utworzBazeDemo, ENV_DEMO } from '../../scripts/demo-dane.mjs';
-import { katalogWoo, eanDemo, kategoriaAllegroDemo, ofertyAllegro } from '../../scripts/demo-dane-katalog.mjs';
+import { katalogWoo, eanDemo, ofertyAllegro } from '../../scripts/demo-dane-katalog.mjs';
 import { createAtrapaInfaktu } from '../../deploy/proba/atrapy/infakt.mjs';
 import { createDpdClient } from '../../src/oms/kurierzy/dpd.js';
 import { createAtrapaDpd, ODMOWY_DPD, zdarzeniaAtrapyDpd, surowaOdpowiedzDpd } from '../../deploy/proba/atrapy/dpd.mjs';
@@ -1362,9 +1362,30 @@ describe('atrapa ofert Allegro', () => {
     expect(await a.pobierzGwarancje()).toEqual([]);
     expect((await a.pobierzProducentow())[0].name).toContain('Półcień');
     expect(await a.pobierzOsobyOdpowiedzialne()).toHaveLength(1);
+    // Dopasowanie z fikcyjnego katalogu: najlepsze trafienie pierwsze, same liście, każdy znany `pobierzKategorie`
+    // (ekran przypisania sprawdza liść i ścieżkę), parametry kategorii jak w drzewie demo.
     const kat = await a.dopasujKategorie('Lampa wisząca');
-    expect(kat.map((k) => k.id)).toEqual(['257', '256']);
-    expect(kat.map((k) => kategoriaAllegroDemo(k.id).leaf)).toEqual([true, false]);
+    expect(kat[0]).toMatchObject({
+      id: '311703',
+      name: 'Lampy wiszące',
+      leaf: true,
+      parentCategory: { id: '256', name: 'Oświetlenie', parentCategory: { id: '5', name: 'Dom i Ogród' } },
+    });
+    expect(kat.map((k) => k.id)).toContain('257');
+    expect(kat.length).toBeLessThanOrEqual(12);
+    for (const k of kat) {
+      expect(k.leaf).toBe(true);
+      expect((await a.pobierzKategorie(k.id)).leaf, k.id).toBe(true);
+      expect((await a.pobierzParametryKategorii(k.id)).parameters.length, k.id).toBeGreaterThan(0);
+    }
+    const abazury = await a.dopasujKategorie('abażur');
+    expect(abazury.map((k) => k.name)).toEqual(['Abażury i klosze']);
+    expect(await a.pobierzKategorie(abazury[0].parentCategory.id)).toMatchObject({
+      leaf: false,
+      parent: { id: '256' },
+    });
+    expect(await a.dopasujKategorie('Kubek ceramiczny')).toEqual([]);
+    await expect(a.pobierzKategorie('999999')).rejects.toMatchObject({ status: 404 });
     expect((await a.ustawieniaPodatku('257')).rates[0].values.map((v) => v.value)).toEqual(['23.00', '8.00', '5.00']);
     const pod = await a.podgladOplat({ sellingMode: { price: { amount: '199.00', currency: 'PLN' } } });
     expect(pod.commissions[0].fee).toEqual({ amount: '19.90', currency: 'PLN', tax: 'GROSS' });

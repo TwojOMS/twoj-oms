@@ -1,0 +1,88 @@
+<%#
+  Jedno pole poprawki odmowy Allegro na podglądzie ofert (wiersz karty albo blok „Wspólne braki”).
+  Wejście: pole (deskryptor: rodzaj, etykieta, opcje, jednostka, limit, obecna, pola[].nazwa), nazwa (nazwa pola
+  w formularzu), opisy (id tekstów odmowy/podpowiedzi do aria-describedby), nazwaKarty (fraza „Podpowiedz”
+  wyszukiwarki kategorii), poprawki ({ srodowisko, bledy, wpisane }). Id elementów pochodzą z nazwy pola, więc są
+  unikalne na stronie także przy wielu wierszach. Puste pole = brak poprawki, dlatego bez `required`.
+%>
+<%_
+const p = pole;
+const bledyPop = poprawki.bledy ?? {};
+const wpisanePop = poprawki.wpisane ?? {};
+const idPola = (n) => 'pp-' + String(n).replace(/[^A-Za-z0-9_-]/g, '-');
+const wartoscPola = (n, domyslna = '') => (Object.hasOwn(wpisanePop, n) ? String(wpisanePop[n] ?? '') : domyslna);
+const opisyPola = typeof opisy !== 'undefined' && Array.isArray(opisy) ? opisy.filter(Boolean) : [];
+// aria-invalid i aria-describedby (błąd serwera pierwszy) — id są oczyszczone przez idPola, więc bez ucieczki.
+const aria = (n, dodatkowe = []) => {
+  const blad = bledyPop[n];
+  const lista = [blad ? 'blad-' + idPola(n) : null, ...opisyPola, ...dodatkowe].filter(Boolean);
+  return (blad ? ' aria-invalid="true"' : '') + (lista.length ? ` aria-describedby="${lista.join(' ')}"` : '');
+};
+_%>
+<%_ if (p.rodzaj === 'wymiary') { _%>
+<fieldset class="pole-poprawki">
+  <%# Jednostka przy każdym polu (cm, kg) — legenda jej nie powtarza. %>
+  <legend><%= p.etykieta %></legend>
+  <div class="pola pola--siatka">
+  <%_ (p.pola ?? []).forEach(pw => { const id = idPola(pw.nazwa); _%>
+    <div>
+      <label for="<%= id %>"><%= pw.etykieta %><%= pw.jednostka ? ` (${pw.jednostka})` : '' %></label>
+      <input id="<%= id %>" name="<%= pw.nazwa %>" type="text" inputmode="decimal" autocomplete="off" value="<%= wartoscPola(pw.nazwa) %>"<%- aria(pw.nazwa) %>>
+      <% if (bledyPop[pw.nazwa]) { %><p class="blad-pola pasek-blokada" id="blad-<%= idPola(pw.nazwa) %>"><%= bledyPop[pw.nazwa] %></p><% } %>
+    </div>
+  <%_ }); _%>
+  </div>
+</fieldset>
+<%_ } else if (p.rodzaj === 'kategoria') {
+  const id = idPola(nazwa);
+  const wartosc = wartoscPola(nazwa); _%>
+<div class="pola pole-poprawki kat-szukaj-pole" data-kat-allegro data-nazwa-karty="<%= typeof nazwaKarty !== 'undefined' ? nazwaKarty : '' %>" data-srodowisko="<%= poprawki.srodowisko ?? '' %>">
+  <label for="<%= id %>-szukaj"><%= p.etykieta %> (szukaj po nazwie lub numerze)</label>
+  <input type="hidden" name="<%= nazwa %>" value="<%= wartosc %>" data-kat-wartosc>
+  <div class="kat-szukaj-wrap">
+    <div class="kat-szukaj-wiersz">
+      <input id="<%= id %>-szukaj" type="search" data-kat-szukaj value="<%= wartosc %>"
+        placeholder="Wpisz nazwę (np. abażur, lampa) lub numer…" autocomplete="off" spellcheck="false"
+        role="combobox" aria-expanded="false" aria-controls="<%= id %>-lista" aria-autocomplete="list"<%- aria(nazwa, [id + '-pomoc']) %>>
+      <button type="button" class="btn btn--maly" data-kat-podpowiedz title="Szukaj kategorii pasujących do nazwy karty">Podpowiedz</button>
+    </div>
+    <ul id="<%= id %>-lista" class="kat-lista" data-kat-lista role="listbox" aria-label="Kategorie Allegro" hidden></ul>
+  </div>
+  <div class="kat-wybrana" data-kat-wybrana<% if (!wartosc) { %> hidden<% } %>>
+    <span data-kat-wybrana-tekst>Wybrano: <strong><%= wartosc %></strong></span>
+    <button type="button" class="kp-link-btn" data-kat-wyczysc>Wyczyść</button>
+  </div>
+  <p class="kat-blad" id="<%= id %>-kat-blad" data-kat-blad hidden>Nie zapisano: wybierz kategorię z listy, wpisz sam numer albo wyczyść pole.</p>
+  <% if (bledyPop[nazwa]) { %><p class="blad-pola pasek-blokada" id="blad-<%= idPola(nazwa) %>"><%= bledyPop[nazwa] %></p><% } %>
+  <p class="podpowiedz" id="<%= id %>-pomoc">Puste pole = bez zmiany kategorii.</p>
+</div>
+<%_ } else {
+  const id = idPola(nazwa);
+  const jednostka = p.rodzaj === 'cena' ? 'zł' : p.rodzaj === 'liczba' ? p.jednostka : null; _%>
+<div class="pola pole-poprawki">
+  <label for="<%= id %>"><%= p.etykieta %><%= jednostka ? ` (${jednostka})` : '' %></label>
+  <%_ if (p.rodzaj === 'lista') { const wybor = wartoscPola(nazwa); _%>
+  <select id="<%= id %>" name="<%= nazwa %>"<%- aria(nazwa) %>>
+    <option value=""<%= wybor === '' ? ' selected' : '' %>>Wybierz…</option>
+    <%_ (p.opcje ?? []).forEach(o => { _%>
+    <option value="<%= o.wartosc %>"<%= String(o.wartosc) === wybor ? ' selected' : '' %>><%= o.nazwa %></option>
+    <%_ }); _%>
+  </select>
+  <%_ } else if (p.rodzaj === 'nazwa') {
+    // Licznik liczy serwer (& = 5 znaków, jak Allegro); skrypt strony odświeża go przy pisaniu. Bez maxlength —
+    // limit liczony po encjach, przeglądarka by go nie zrozumiała, a serwer i tak odmawia za długiej nazwy.
+    // Pole startuje puste (puste = brak poprawki): obecna, za długa nazwa wysłana bez zmian odrzuciłaby cały zapis.
+    // Obecna nazwa stoi w podpowiedzi; licznik liczy ją, dopóki nie ma wpisu odrzuconego formularza.
+    const wartosc = wartoscPola(nazwa);
+    const obecna = p.obecna ?? '';
+    let dlugosc = 0;
+    for (const znak of wartosc || obecna) dlugosc += znak === '&' ? 5 : 1; _%>
+  <input id="<%= id %>" name="<%= nazwa %>" type="text" value="<%= wartosc %>" autocomplete="off" data-licznik-znakow="<%= id %>-licznik"<%- aria(nazwa, [obecna ? id + '-obecna' : null, id + '-licznik']) %>>
+  <% if (obecna) { %><p class="podpowiedz" id="<%= id %>-obecna">Obecna: <%= obecna %></p><% } %>
+  <span id="<%= id %>-licznik" class="podpowiedz" aria-live="polite"><%= dlugosc %> / <%= p.limit ?? 75 %> znaków (znak &amp; liczy się jak 5)</span>
+  <%_ } else { const tryb = p.pole === 'ean' ? 'numeric' : p.rodzaj === 'tekst' ? null : 'decimal'; _%>
+  <input id="<%= id %>" name="<%= nazwa %>" type="text"<% if (tryb) { %> inputmode="<%= tryb %>"<% } %> autocomplete="off" value="<%= wartoscPola(nazwa) %>"<%- aria(nazwa) %>>
+  <%_ } _%>
+  <% if (bledyPop[nazwa]) { %><p class="blad-pola pasek-blokada" id="blad-<%= idPola(nazwa) %>"><%= bledyPop[nazwa] %></p><% } %>
+</div>
+<%_ } _%>

@@ -431,6 +431,7 @@ describe('E3d.02 ofertaAllegroZKarty — cennik z reguł', () => {
       expect(w.bledy).toContainEqual({
         kod: 'cennik',
         tekst: 'Cennik z karty nie istnieje już na koncie Allegro — wybierz inny',
+        powod: 'cennik-konta',
       });
       expect(w.zadanie).toBeNull();
     }

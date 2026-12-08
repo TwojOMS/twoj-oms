@@ -36,6 +36,7 @@ import { migracjaCenStatusowKanalow } from './migracje/0005-ceny-statusy-kanalow
 import { migracjaCennikowOms } from './migracje/0006-cenniki-oms.ts';
 import { migracjaCennikowKanalowKart } from './migracje/0007-cenniki-kanalow-kart.ts';
 import { migracjaZmianPolWKanalach } from './migracje/0008-zmiany-pol-w-kanalach.ts';
+import { migracjaSzablonowOpisow } from './migracje/0009-szablony-opisow.ts';
 import { createPetlaOfert, ODSTEP_PETLI_OFERT_MS } from './services/petla-ofert.js';
 import {
   katalogErli,
@@ -125,6 +126,7 @@ export const modulMagazyn: ModulOms<KonfiguracjaMagazynu> = {
     migracjaCennikowOms,
     migracjaCennikowKanalowKart,
     migracjaZmianPolWKanalach,
+    migracjaSzablonowOpisow,
   ],
   konfiguracja: (env) => ({ katalog: katalogZdjec(env), adresPublicznyZdjec: adresPublicznyZdjec(env) }),
   uprawnienia: [{ klucz: 'magazyn', etykieta: 'Magazyn', role: ['administrator', 'sprzedaz'] }],
@@ -367,6 +369,7 @@ export const modulMagazyn: ModulOms<KonfiguracjaMagazynu> = {
         registerProgStanu(app, opcje);
         app.register(async (app) => (await import('./stany-otwarcie.js')).registerStanyOtwarcie(app, opcje));
         registerOpisMagazynu(app, opcje);
+        app.register(async (app) => (await import('./podglad-opisu.js')).registerPodgladOpisuAllegro(app, opcje));
         // Magazyn → Kategorie; połączenia WooCommerce czytane z konfiguracji na żądanie.
         registerSlownikiMagazynu(app, {
           db: ctx.db,
@@ -381,8 +384,8 @@ export const modulMagazyn: ModulOms<KonfiguracjaMagazynu> = {
         });
         // Magazyn → Producenci (GPSR) razem z markami kart; konta Allegro dla kolumny Allegro w tabeli marek.
         registerProducenciMagazynu(app, { db: ctx.db, kontaAllegro });
-        // Magazyn → Ustawienia (stany, kolejność źródeł treści, parametry kart); dawne adresy w Ustawieniach → 301.
-        registerUstawieniaMagazynuRoutes(app, { db: ctx.db });
+        // Magazyn → Ustawienia (stany, źródła treści, parametry kart, szablony opisów); dawne adresy → 301.
+        registerUstawieniaMagazynuRoutes(app, { db: ctx.db, teraz: ctx.teraz });
         // Magazyn → Cenniki: cenniki dostaw OMS z powiązaniami kont i pobieranie list cenników z Allegro i ERLI.
         registerCennikowOmsRoutes(app, {
           db: ctx.db,

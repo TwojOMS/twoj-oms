@@ -1,6 +1,7 @@
 // Cennik dostaw karty: jeden cennik OMS wybrany na karcie działa na każdym koncie,
 // z którym ma powiązanie; na pozostałych karta dostaje cennik według rozmiaru. Podgląd „Wystaw oferty” pokazuje
-// „Cennik: <nazwa> — <powód>”, karta bez wymiarów/wagi przy regułach rozmiaru dostaje odmowę.
+// „Cennik: <nazwa> — <powód>” (administrator: pole wyboru cennika z tym samym powodem pod polem), karta bez
+// wymiarów/wagi przy regułach rozmiaru dostaje odmowę.
 // Klienci Allegro i ERLI to atrapy; dane zmyślone („Pracownia Półcień”, lampy).
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
@@ -96,6 +97,17 @@ const wierszPodgladu = (body, id) => body.match(new RegExp(`<a href="/magazyn/${
 /** Pole cennika karty w podglądzie ERLI: `<select …>…</select>` albo `<input …>`. */
 const poleCennika = (body, id) =>
   body.match(new RegExp(`<select id="cennik-${id}"[\\s\\S]*?</select>|<input id="cennik-${id}"[^>]*>`))?.[0] ?? '';
+/**
+ * Cennik wiersza podglądu Allegro jako „Cennik: <nazwa> — <powód>”. Administrator widzi pole wyboru: nazwa to
+ * wybrana opcja albo „teraz: …” z pierwszej opcji, powód stoi pod polem.
+ */
+const napisCennika = (body, id) => {
+  const pole = poleCennika(body, id);
+  const [, wartosc, tekst] = /<option value="([^"]*)" selected>([^<]*)<\/option>/.exec(pole) ?? [];
+  const nazwa = wartosc ? tekst : /\(teraz: (.*)\) —<\/option>/.exec(pole)?.[1];
+  const powod = new RegExp(`id="cennik-${id}-pomoc">([^<]*)<`).exec(wierszPodgladu(body, id))?.[1];
+  return nazwa && powod ? `Cennik: ${nazwa} — ${powod}` : '';
+};
 const wyborKonta = (id, konto = ERLI) =>
   db.prepare('SELECT cennik_kanalu FROM karty_cenniki_kanalow WHERE karta_id = ? AND konto = ?').get(id, konto)
     ?.cennik_kanalu ?? null;
@@ -262,13 +274,13 @@ describe('podgląd Allegro — cennik i powód', () => {
     const [a, b, c, d] = [karta(1, MALA), karta(2, SREDNIA), karta(3, DUZA), karta(4, BEZ_WAGI)];
     const r = await podglad([a, b, c, d]);
     expect(r.statusCode).toBe(200);
-    expect(wierszPodgladu(r.body, a)).toContain(
+    expect(napisCennika(r.body, a)).toContain(
       'Cennik: Pracownia Półcień — paczkomat A — cennik OMS „Do 64×38×8 cm, 25 kg” (do 64×38×8 cm, 25 kg)',
     );
-    expect(wierszPodgladu(r.body, b)).toContain(
+    expect(napisCennika(r.body, b)).toContain(
       'Cennik: Pracownia Półcień — paczkomat C — cennik OMS „Do 64×41×38 cm, 25 kg” (do 64×41×38 cm, 25 kg)',
     );
-    expect(wierszPodgladu(r.body, c)).toContain('Cennik: Pracownia Półcień — kurier gabaryt — cennik OMS „Domyślny”');
+    expect(napisCennika(r.body, c)).toContain('Cennik: Pracownia Półcień — kurier gabaryt — cennik OMS „Domyślny”');
     expect(wierszPodgladu(r.body, d)).toContain(ODMOWA_WYMIAROW);
     expect(wierszPodgladu(r.body, d)).not.toContain('Cennik:');
     for (const id of [a, b, c]) expect(wierszPodgladu(r.body, id)).not.toContain('Odmowa:');
@@ -282,7 +294,7 @@ describe('podgląd Allegro — cennik i powód', () => {
   it('jedno pole konta (po migracji) → „cennik domyślny konta”, karta bez wagi przechodzi', async () => {
     const d = karta(4, BEZ_WAGI);
     const r = await podglad([d]);
-    expect(wierszPodgladu(r.body, d)).toContain('Cennik: Pracownia Półcień — standard — cennik OMS „Domyślny”');
+    expect(napisCennika(r.body, d)).toContain('Cennik: Pracownia Półcień — standard — cennik OMS „Domyślny”');
     expect(r.body).not.toContain('Odmowa:');
   });
 
@@ -297,7 +309,7 @@ describe('podgląd Allegro — cennik i powód', () => {
     expect(wyjatekCennika(db, { kartaId: d, konto: KONTO })).toBe('cen-gabaryt');
     const r = await podglad([d]);
     expect(r.body).not.toContain('Odmowa:');
-    expect(wierszPodgladu(r.body, d)).toContain(
+    expect(napisCennika(r.body, d)).toContain(
       'Cennik: Pracownia Półcień — kurier gabaryt — wyjątek na karcie: cennik OMS „Gabaryt”',
     );
     // Ten sam wybór czytają budowniczowie dla pętli (odczyt z bazy, nie z formularza).
@@ -318,7 +330,7 @@ describe('podgląd Allegro — cennik i powód', () => {
     expect(wyjatekCennika(db, { kartaId: a, konto: KONTO })).toBeNull();
     expect(wyjatekCennika(db, { kartaId: a, konto: ERLI })).toBe('Kurier gabaryt');
     const r = await podglad([a]);
-    expect(wierszPodgladu(r.body, a)).toContain(
+    expect(napisCennika(r.body, a)).toContain(
       'Cennik: Pracownia Półcień — paczkomat A — cennik OMS „Do 64×38×8 cm, 25 kg”',
     );
     expect(wierszPodgladu(r.body, a)).not.toContain('wyjątek na karcie');
@@ -528,7 +540,7 @@ describe('podgląd ERLI — cennik tego konta przy karcie', () => {
     expect(ofertyKarty(db, a)).toHaveLength(0);
   });
 
-  it('Allegro ignoruje pola cennik_<id> — wybór cennika z podglądu tylko dla ERLI', async () => {
+  it('Allegro: pole cennik_<id> z podglądu zapisuje wybór konta (bez cennika OMS karty) i wraca do podglądu', async () => {
     const a = karta(1, MALA);
     const r = await post('/magazyn/oferty/podglad', {
       konto: KONTO,
@@ -537,9 +549,10 @@ describe('podgląd ERLI — cennik tego konta przy karcie', () => {
     });
     expect(r.statusCode).toBe(200);
     expect(cennikOmsKarty(db, a)).toBeNull();
-    expect(wyborKonta(a, KONTO)).toBeNull();
-    expect(r.body).not.toContain(`name="cennik_${a}"`);
-    expect(r.body).not.toContain(ZDANIE);
+    expect(wyborKonta(a, KONTO)).toBe('cen-gabaryt');
+    expect(r.body).toContain('Zapisano poprawki — sprawdź podgląd i wystaw');
+    expect(poleCennika(r.body, a)).toContain('<option value="cen-gabaryt" selected>');
+    expect(r.body).toContain(ZDANIE);
     expect(r.body).toContain('Wystaw oferty (');
   });
 });
@@ -556,7 +569,7 @@ describe('decyzja kierownika: wyjątek z karty wystarcza na koncie bez reguł (A
     expect(w.zadanie.delivery.shippingRates).toEqual({ id: 'cen-a' });
     r = await podglad([a, b]);
     expect(r.body).not.toContain('Brak cennika dostaw dla konta');
-    expect(wierszPodgladu(r.body, a)).toContain(
+    expect(napisCennika(r.body, a)).toContain(
       'Cennik: Pracownia Półcień — paczkomat A — wybrany na karcie dla tego konta',
     );
     expect(wierszPodgladu(r.body, a)).not.toContain('Odmowa:');
@@ -688,9 +701,12 @@ describe('karta — sekcja „Cennik dostaw”: cennik OMS karty', () => {
     expect(wierszeKarty(id)).toEqual([]);
     ustawCennikKarty(db, { kartaId: id, cennikId: gabaryt });
     const s = sekcja((await get(`/magazyn/${id}`, headers)).body);
-    expect(s).toContain('Cennik OMS tej karty: Gabaryt (tylko na karcie)');
-    expect(s).toContain(NAPIS);
-    expect(s).toContain('Teraz: Kurier gabaryt — wyjątek na karcie: cennik OMS „Gabaryt”');
+    expect(s).toContain('Cennik OMS tej karty: <strong>Gabaryt (tylko na karcie)</strong>');
+    // Zwarty odczyt: konto / aktywny cennik / skąd, bez akapitu objaśnień formularza.
+    expect(s).toMatch(
+      /<tr data-konto="[^"]+"><th scope="row">ERLI ·[^<]*<\/th><td><strong>Kurier gabaryt<\/strong><\/td><td class="kp-cichy">wyjątek na karcie: cennik OMS „Gabaryt”/,
+    );
+    expect(s).not.toContain(NAPIS);
     expect(s).not.toContain('<form');
     expect(s).not.toContain('<select');
   });
@@ -708,6 +724,9 @@ describe('karta — cennik wybrany dla konta', () => {
   const NAPIS =
     'Cennik wybrany dla konta wygrywa z cennikiem OMS karty. Puste pole konta: karta bierze cennik OMS (gdy ma powiązanie z tym kontem), a bez niego cennik według rozmiaru. Zmiana dotyczy też już wystawionej oferty.';
   const wierszKonta = (s, rodzaj) => s.match(new RegExp(`<tr><th scope="row">${rodzaj} ·[\\s\\S]*?</tr>`))?.[0] ?? '';
+  /** Wiersz zwartego odczytu (konto / aktywny cennik / skąd): odczyt i formularz to osobne tabele. */
+  const wierszOdczytu = (s, rodzaj) =>
+    s.match(new RegExp(`<tr data-konto="[^"]+"><th scope="row">${rodzaj} ·[\\s\\S]*?</tr>`))?.[0] ?? '';
   const wybory = (id) =>
     db
       .prepare('SELECT konto, cennik_kanalu, zmieniono_at FROM karty_cenniki_kanalow WHERE karta_id = ? ORDER BY konto')
@@ -837,8 +856,8 @@ describe('karta — cennik wybrany dla konta', () => {
     };
     const s = sekcja((await get(`/magazyn/${id}`, headers)).body);
     expect(s).not.toContain('<select');
-    expect(wierszKonta(s, 'Allegro')).toContain('Pracownia Półcień — kurier gabaryt');
-    expect(wierszKonta(s, 'Allegro')).toContain('wybrany na karcie dla tego konta');
+    expect(wierszOdczytu(s, 'Allegro')).toContain('Pracownia Półcień — kurier gabaryt');
+    expect(wierszOdczytu(s, 'Allegro')).toContain('wybrany na karcie dla tego konta');
   });
 });
 

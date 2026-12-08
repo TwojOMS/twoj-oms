@@ -10,6 +10,7 @@ import { registerPowiadomieniaRoutes } from './trasy/powiadomienia.js';
 import { registerUstawieniaStatusowRoutes } from './trasy/statusy.js';
 import { registerUstawieniaRoutes } from '../marketing/trasy/integracje.js';
 import { createWidokIntegracji } from './integracje.js';
+import { nawigacjaUstawien } from './nawigacja.js';
 import { stanIntegracji } from './services/polaczenia-integracji.ts';
 import { registerUstawieniaFormulkiRoutes } from '../wiadomosci/trasy/ustawienia.js';
 import { registerDiagnostykaRoutes } from './trasy/diagnostyka.js';
@@ -139,7 +140,7 @@ export const modulUstawienia: ModulOms<{ adresPanelu: string | null; nadawca: Ad
       sprawdz: () => sprawdzNajnowsze({ http: transport({ limitCzasuMs: 10_000 }) }),
     };
     return {
-      uslugi: { lacznosc, aktualizacje },
+      uslugi: { lacznosc, aktualizacje, nawigacja: nawigacjaUstawien },
       trasy: (app) => {
         zarejestrujMenuKontaRol(app, { db: ctx.db });
         registerKluczeApiRoutes(app, { db: ctx.db, teraz: ctx.teraz });

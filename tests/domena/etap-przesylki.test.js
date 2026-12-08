@@ -170,6 +170,16 @@ describe('bezRuchu', () => {
     expect(bezRuchu({ etap: null, statusKurieraAt: null, nadanaAt: '2026-08-25T10:00:00Z', teraz })).toBe(false);
   });
 
+  it.each([
+    ['2026-12-29', false],
+    ['2026-12-30', false],
+    ['2026-12-31', true],
+  ])('pomija dni świąteczne po nadaniu przesyłki (%s)', (teraz, oczekiwanyAlarm) => {
+    expect(bezRuchu({ etap: null, statusKurieraAt: null, nadanaAt: '2026-12-23T10:00:00Z', teraz })).toBe(
+      oczekiwanyAlarm,
+    );
+  });
+
   it('bez zadnej daty nie alarmuje (nie ma od czego liczyc)', () => {
     expect(bezRuchu({ etap: 'w_drodze', statusKurieraAt: null, nadanaAt: null, teraz })).toBe(false);
   });

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { MODULY } from '../../src/moduly/lista.ts';
 import { nawigacjaDla } from '../../src/domena/menu-stron.js';
 import { menuKontaDla } from '../../src/domena/menu-konta.js';
-import { EKRANY, ekranyRoli } from '../../src/domena/ekrany.js';
+import { ekrany, ekranyRoli } from '../../src/domena/ekrany.js';
 import { adresZasobu } from '../../src/core/web/wersja-zasobow.js';
 
 const ejs = createRequire(import.meta.url)('ejs');
@@ -54,14 +54,16 @@ const kawalki = (h: string) => {
 const hrefy = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
 
 describe('jedno źródło układu', () => {
-  // Układ menu stoi w dwóch miejscach: EKRANY.nawigacja (menu bez manifestów, strażnik) i pola `menu` manifestów
+  // Układ menu rdzenia stoi w dwóch miejscach: w rejestrze ekranów i polach `menu` manifestów
   // (menu HTTP). Rozjazd znaczyłby inne menu w teście niż w działającej aplikacji.
-  it('dzial, grupa i kolejność w manifestach zgadzają się z EKRANY.nawigacja', () => {
+  it('dzial, grupa i kolejność w manifestach zgadzają się z rejestrem ekranów rdzenia', () => {
     const zEkranow = Object.fromEntries(
-      EKRANY.filter((e: any) => e.nawigacja && e.href).map((e: any) => [
-        e.klucz,
-        { dzial: e.nawigacja.dzial, grupa: e.nawigacja.grupa, kolejnosc: e.nawigacja.kolejnosc },
-      ]),
+      ekrany()
+        .filter((e: any) => e.nawigacja && e.href)
+        .map((e: any) => [
+          e.klucz,
+          { dzial: e.nawigacja.dzial, grupa: e.nawigacja.grupa, kolejnosc: e.nawigacja.kolejnosc },
+        ]),
     );
     const zManifestow = Object.fromEntries(
       menu

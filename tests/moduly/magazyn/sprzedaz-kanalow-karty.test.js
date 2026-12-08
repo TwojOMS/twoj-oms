@@ -103,10 +103,16 @@ it('pokazuje tylko powiązane kanały i pomija zamówienia, które nie zdejmują
   const sprzedaz = sekcja(html);
   expect(html).toContain('id="naglowek-karty"');
   expect(html.indexOf(sprzedaz)).toBeGreaterThan(html.indexOf('id="naglowek-karty"'));
-  expect(html.indexOf(sprzedaz)).toBeLessThan(html.indexOf('id="dane-karty"'));
+  // okienko stoi na początku zakładki „Kanały i oferty” (przed produktami), nie w „Podstawowe”
+  expect(html.indexOf(sprzedaz)).toBeGreaterThan(html.indexOf('id="kp-panel-kanaly"'));
+  expect(html.indexOf(sprzedaz)).toBeLessThan(html.indexOf('id="produkty-karty"'));
   expect(sprzedaz.match(/<article\b/g)).toHaveLength(2);
-  expect(tekst(sprzedaz)).toMatch(/Allegro Półcień aktywna łącznie 5 szt\. 30 dni: 2 szt\./);
-  expect(tekst(sprzedaz)).toMatch(/Sklep Półcień w sklepie łącznie 4 szt\. 30 dni: 4 szt\./);
+  expect(tekst(sprzedaz)).toMatch(
+    /Allegro Półcień aktywna 39,00 zł odczytana; cena w kanale nieustalona łącznie 5 szt\. 30 dni: 2 szt\./,
+  );
+  expect(tekst(sprzedaz)).toMatch(
+    /Sklep Półcień w sklepie bez ceny odczytana; cena w kanale nieustalona łącznie 4 szt\. 30 dni: 4 szt\./,
+  );
   expect(sprzedaz).toContain('href="https://example.test/oferty/4200" target="_blank" rel="noopener noreferrer"');
   expect(sprzedaz).not.toMatch(/ERLI Półcień|javascript:/);
 });
@@ -122,7 +128,7 @@ it('scala stan i ceny kilku ofert w kanale oraz rozpoznaje ten sam wpis w lustrz
   expect(sprzedaz).toContain('2 oferty: 1 aktywna, 1 zakończona');
   expect(sprzedaz).toContain('39,00–45,00 zł');
   // Kanał bez wpisu w lustrze nie ma czego odczytać — brak wiersza zamiast mylącego „bez ceny”.
-  expect(tekst(sprzedaz)).toMatch(/ERLI Półcień szkic łącznie 0 szt\. 30 dni: 0 szt\. Cena w kanale: nieustalona/);
+  expect(tekst(sprzedaz)).toMatch(/ERLI Półcień szkic cena nieustalona łącznie 0 szt\. 30 dni: 0 szt\./);
 });
 
 it('liczy ostatnie 30 dób z dokładnością do chwili zamówienia', async () => {

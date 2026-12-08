@@ -9,8 +9,9 @@
           <%_ const podmenu = zeStatusami || p.klucz === 'magazyn' || p.podmenu?.length;
              const idPodmenu = `oms-podmenu-${p.klucz}-${mobilna ? 'mobile' : 'desktop'}`;
              const domyslnie = zeStatusami || p.aktywna; _%>
-          <%_ const liczba = p.klucz === 'wiadomosci' ? (locals.licznikWiadomosci ?? 0) : 0; _%>
-          <li<%- zeStatusami ? ' class="oms-menu-ze-statusami"' : '' %>><a href="<%= p.href %>"<%_ if ((locals.zwiniete || locals.ikony) && !mobilna) { _%> title="<%= p.etykieta + (liczba ? ` (${liczba})` : '') %>"<%_ } _%><%- p.aktywna ? ` aria-current="${p.klucz === 'faktury' ? p.biezaca ?? 'page' : 'page'}"` : '' %>><%- include('_ikona-panelu.ejs', {klucz:p.klucz}) %><span><%= p.etykieta %></span><%_ if (liczba) { _%><%_ const opisLicznika = 'Czeka na odpowiedź: ' + liczba + (locals.mojeWiadomosci ? `, w tym twoich ${locals.mojeWiadomosci} do odpowiedzi` : ''); _%><span class="licznik oms-wiadomosci-licznik" aria-label="<%= opisLicznika %>" title="<%= opisLicznika %>"><%= liczba %></span><%_ } _%></a>
+          <%_ const wiadomosci = p.klucz === 'wiadomosci';
+             const liczba = wiadomosci ? (locals.licznikWiadomosci ?? 0) : locals.licznikiPozycjiMenu?.get(p); _%>
+          <li<%- zeStatusami ? ' class="oms-menu-ze-statusami"' : '' %>><a href="<%= p.href %>"<%_ if ((locals.zwiniete || locals.ikony) && !mobilna) { _%> title="<%= p.etykieta + (liczba ? ` (${liczba})` : '') %>"<%_ } _%><%- p.aktywna ? ` aria-current="${p.klucz === 'faktury' ? p.biezaca ?? 'page' : 'page'}"` : '' %>><%- include('_ikona-panelu.ejs', {klucz:p.klucz}) %><span><%= p.etykieta %></span><%_ if (liczba && wiadomosci) { _%><%_ const opisLicznika = 'Czeka na odpowiedź: ' + liczba + (locals.mojeWiadomosci ? `, w tym twoich ${locals.mojeWiadomosci} do odpowiedzi` : ''); _%><span class="licznik oms-wiadomosci-licznik" aria-label="<%= opisLicznika %>" title="<%= opisLicznika %>"><%= liczba %></span><%_ } else if (liczba) { _%><%- include('_licznik-menu.ejs', {liczba}) %><%_ } _%></a>
             <%_ if (podmenu) { _%>
               <button type="button" class="oms-podmenu-przycisk" data-podmenu="<%= p.klucz %>" aria-expanded="<%= domyslnie %>" aria-controls="<%= idPodmenu %>" aria-label="<%= zeStatusami ? 'Pokaż/ukryj statusy zamówień' : p.klucz === 'magazyn' ? 'Pokaż/ukryj podmenu Magazynu' : p.klucz === 'faktury' ? 'Pokaż/ukryj podmenu Faktur' : `Pokaż/ukryj podmenu ${p.etykieta}` %>" hidden></button>
             <%_ } _%>
@@ -36,7 +37,7 @@
             <%_ if (p.podmenu?.length) { _%>
               <ul class="oms-podmenu-lista" id="<%= idPodmenu %>" data-podmenu-lista="<%= p.klucz %>" data-podmenu-domyslnie="<%= domyslnie %>" aria-label="<%= p.etykieta %>">
                 <% p.podmenu.forEach(function(d) { %>
-                  <li><a href="<%= d.href %>"<%- d.biezaca ? ` aria-current="${d.biezaca}"` : '' %>><%= d.etykieta %></a></li>
+                  <li><a href="<%= d.href %>"<%- d.biezaca ? ` aria-current="${d.biezaca}"` : '' %>><%= d.etykieta %><%- include('_licznik-menu.ejs', {liczba: locals.licznikiPozycjiMenu?.get(d)}) %></a></li>
                 <% }); %>
               </ul>
             <%_ } _%>
@@ -49,7 +50,7 @@
   <%# Ustawienia także na dole menu bocznego; ikona w górnym pasku też zostaje. %>
   <% if (nawigacja.ustawienia) { %>
     <section class="oms-menu-grupa oms-menu-ustawienia" aria-label="Ustawienia">
-      <ul><li><a href="<%= nawigacja.ustawienia.href %>"<%_ if ((locals.zwiniete || locals.ikony) && !mobilna) { _%> title="Ustawienia"<%_ } _%><%- nawigacja.ustawienia.aktywna ? ' aria-current="page"' : '' %>><%- include('_ikona-panelu.ejs', {klucz:'ustawienia'}) %><span><%= nawigacja.ustawienia.etykieta %></span></a></li></ul>
+      <ul><li><a href="<%= nawigacja.ustawienia.href %>"<%_ if ((locals.zwiniete || locals.ikony) && !mobilna) { _%> title="Ustawienia"<%_ } _%><%- nawigacja.ustawienia.aktywna ? ' aria-current="page"' : '' %>><%- include('_ikona-panelu.ejs', {klucz:'ustawienia'}) %><span><%= nawigacja.ustawienia.etykieta %></span><%- include('_licznik-menu.ejs', {liczba: locals.licznikiPozycjiMenu?.get(nawigacja.ustawienia)}) %></a></li></ul>
     </section>
   <% } %>
 </nav>

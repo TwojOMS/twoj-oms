@@ -6,7 +6,7 @@ export function nawigacjaUstawien(req, reply) {
   const admin = req.konto?.admin === true;
   const podgladDemo = req.konto?.podgladDemo === true;
   const daneDemo = Boolean((reply.server ?? req.server)?.findRoute?.({ method: 'GET', url: POZYCJA_DANE_DEMO.href }));
-  const model = modelNawigacjiUstawien(req.url, { admin, podgladDemo, daneDemo });
+  const model = modelNawigacjiUstawien(req.url, { admin, podgladDemo, daneDemo, konto: req.konto });
   return {
     ...(reply.locals?.nawigacja ?? {}),
     kontekst: {

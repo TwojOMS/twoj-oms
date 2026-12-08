@@ -16,6 +16,7 @@
 // Wzorce DPD pochodzą z opisów zdarzeń API DPD; wzorce
 // InPost to NASZE etykiety z OPISY_STANOW (oms/kurierzy/inpost.js) — jedno źródło słów.
 
+import { dniRoboczeMiedzy as dniRoboczeMiedzyZeSwietami } from './dni-robocze.ts';
 import { dzienWarszawa } from './format-daty.js';
 
 export const PROG_BEZ_RUCHU_DNI_ROBOCZYCH = 3;
@@ -105,6 +106,7 @@ export function kategoriaPrzesylki(p, etap) {
  * (dzienWarszawa radzi sobie i z `Z`, i z reszta) — paczka nadana w piatek 23:30
  * naszego czasu ma w poniedzialek rano JEDEN dzien roboczy, nie zero i nie dwa.
  * Odwrotna kolejnosc dat oddaje zero, nigdy liczbe ujemna.
+ * Terminy zamówień korzystają z tego licznika. Alert przesyłki uwzględnia też święta.
  */
 export function dniRoboczeMiedzy(odIso, doIso) {
   const od = dzienWarszawa(odIso);
@@ -132,7 +134,9 @@ export function bezRuchu({ etap, statusKurieraAt, nadanaAt, teraz }) {
   if (etap === 'doreczona' || etap === 'zwrot') return false;
   const od = statusKurieraAt || nadanaAt;
   if (!od || !teraz) return false;
-  return dniRoboczeMiedzy(od, teraz instanceof Date ? teraz.toISOString() : teraz) > PROG_BEZ_RUCHU_DNI_ROBOCZYCH;
+  return (
+    dniRoboczeMiedzyZeSwietami(od, teraz instanceof Date ? teraz.toISOString() : teraz) > PROG_BEZ_RUCHU_DNI_ROBOCZYCH
+  );
 }
 
 // Dni KALENDARZOWE w drodze — do etykiety „W drodze (N dni)". Kalendarzowe, nie robocze:

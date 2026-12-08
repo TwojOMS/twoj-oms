@@ -1,5 +1,7 @@
 // Menu Ustawień z lewej strony, w grupach. Jedna lista — „Firma” i „Role i uprawnienia” nie są już
 // doklejane w moduly/ustawienia/nawigacja.js.
+import { pozycjeUstawienDlaRejestru, widocznaPozycjaUstawien } from './rejestr-ustawien.ts';
+
 export { modelNawigacjiUstawien } from './dzialy-ustawien.js';
 export const GRUPY_USTAWIEN = Object.freeze([
   { klucz: 'firma', etykieta: 'Firma' },
@@ -11,6 +13,7 @@ export const GRUPY_USTAWIEN = Object.freeze([
 
 // Nowa pozycja: dopisz {klucz, etykieta, href, grupa} na końcu tablicy. Miejsce w grupie bierze z KOLEJNOSC,
 // a bez wpisu tam staje na końcu swojej grupy. `wkrotce` = strona-atrapa (domena/ustawienia-wkrotce.js).
+/** @type {readonly (import('./rejestr-ustawien.ts').PozycjaUstawien & { wkrotce?: boolean, beta?: boolean })[]} */
 export const POZYCJE_USTAWIEN = [
   { klucz: 'firma', etykieta: 'Dane firmy', href: '/ustawienia/firma', grupa: 'firma' },
   { klucz: 'konta', etykieta: 'Użytkownicy', href: '/ustawienia/konta', grupa: 'firma', tylkoAdmin: true },
@@ -67,6 +70,8 @@ export const POZYCJE_USTAWIEN = [
     beta: true,
   },
 ];
+
+export const pozycjeUstawien = () => pozycjeUstawienDlaRejestru(POZYCJE_USTAWIEN);
 
 export const POZYCJA_DANE_DEMO = {
   klucz: 'dane-demo',
@@ -128,13 +133,16 @@ const miejsce = (klucz) => {
 };
 
 /** Płaska lista widocznych pozycji w kolejności grup i KOLEJNOSC, z `aktywna` i `wkrotce`. */
-export function podmenuUstawien(sciezka = '/ustawienia', { admin = false, pozycje = POZYCJE_USTAWIEN } = {}) {
+export function podmenuUstawien(
+  sciezka = '/ustawienia',
+  { admin = false, konto = null, pozycje = pozycjeUstawien() } = {},
+) {
   const czysta = String(sciezka).split('?')[0];
   const grupy = GRUPY_USTAWIEN.map((g) => g.klucz);
   for (const p of pozycje) {
     if (!grupy.includes(p.grupa)) throw new Error(`Pozycja Ustawień „${p.klucz}” ma nieznaną grupę: ${p.grupa}`);
   }
-  const widoczne = pozycje.filter((p) => !p.tylkoAdmin || admin);
+  const widoczne = pozycje.filter((p) => widocznaPozycjaUstawien(p, { admin, konto }));
   const aktywny = aktywnyKlucz(czysta, widoczne);
   return widoczne
     .map((p, i) => ({ p, i }))
@@ -142,7 +150,7 @@ export function podmenuUstawien(sciezka = '/ustawienia', { admin = false, pozycj
       (a, b) =>
         grupy.indexOf(a.p.grupa) - grupy.indexOf(b.p.grupa) || miejsce(a.p.klucz) - miejsce(b.p.klucz) || a.i - b.i,
     )
-    .map(({ p: { tylkoAdmin: _tylkoAdmin, wkrotce = false, ...p } }) => ({
+    .map(({ p: { tylkoAdmin: _tylkoAdmin, uprawnienie: _uprawnienie, wkrotce = false, ...p } }) => ({
       ...p,
       wkrotce,
       aktywna: aktywny === p.klucz,

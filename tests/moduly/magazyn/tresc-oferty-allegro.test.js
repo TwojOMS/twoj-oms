@@ -275,6 +275,7 @@ describe('E3.06b — wejście E3.06 z bazy', () => {
       kod: 'opis-kategorii',
       tekst: 'Pobierz opis kategorii Allegro 258 (Magazyn → Kategorie).',
       adres: '/magazyn/kategorie',
+      kategoriaId: '258',
     });
 
     // Pamięć wersji 1 (lista parametrów albo obiekt z `wersja: 1`) nie wystarcza — brak w niej liścia i parametrów produktu.

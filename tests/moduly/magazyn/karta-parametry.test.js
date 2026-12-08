@@ -247,9 +247,9 @@ describe('karta — okno Parametry z wymiarami i wagą', () => {
     expect(okno).toMatch(/<dt>Waga<\/dt>\s*<dd><span[^>]*>—<\/span><\/dd>/);
   });
 
-  it('okno stoi wewnątrz układu „Dane karty”, za sekcją danych', async () => {
+  it('okno stoi w lewej kolumnie zakładki „Podstawowe”, za sekcją danych', async () => {
     const body = (await get(serwer(), `/magazyn/${karta}`)).body;
-    const uklad = /<div class="karta-dane-uklad">([\s\S]*?)\n<\/div>\n/.exec(body)?.[1] ?? '';
+    const uklad = /<div class="kp-kolumna-lewa">([\s\S]*?)<div role="tabpanel"/.exec(body)?.[1] ?? '';
     expect(uklad).toContain('id="parametry-karty"');
     expect(uklad.indexOf('id="dane-karty"')).toBeLessThan(uklad.indexOf('id="parametry-karty"'));
   });

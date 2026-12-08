@@ -76,7 +76,7 @@ async function okienka(headers = admin) {
 
 it('pokazuje narzut konta oraz formularz podglądu dla tej karty', async () => {
   const html = await okienka();
-  expect(html).toContain('z karty + 10% (110,00 zł)');
+  expect(html).toMatch(/kp-kanal-karta-kwota">110,00 zł<\/p>\s*<p class="kp-kanal-karta-sub">\s*z karty \+ 10%/);
   expect(html).toContain('action="/magazyn/ceny-kanalow/podglad"');
   expect(html).toContain(`name="karty" value="${karta}"`);
 });
@@ -88,11 +88,13 @@ it('zapisuje ręczną cenę w groszach, pokazuje ją zamiast narzutu i pozwala w
   expect(cenyReczneKarty(db, karta)).toEqual(new Map([[kanal, 10500]]));
   expect(kartaPoId(db, karta).cena_gr).toBe(10000);
   const html = await okienka();
-  expect(html).toContain('ręczna 105,00 zł');
-  expect(html).not.toContain('z karty + 10% (110,00 zł)');
+  expect(html).toMatch(/kp-kanal-karta-kwota">105,00 zł<\/p>\s*<p class="kp-kanal-karta-sub">\s*cena ręczna/);
+  expect(html).not.toContain('z karty + 10%');
   expect((await post({ wyczysc: '1' })).statusCode).toBe(303);
   expect(cenyReczneKarty(db, karta).size).toBe(0);
-  expect(await okienka()).toContain('z karty + 10% (110,00 zł)');
+  expect(await okienka()).toMatch(
+    /kp-kanal-karta-kwota">110,00 zł<\/p>\s*<p class="kp-kanal-karta-sub">\s*z karty \+ 10%/,
+  );
   expect(db.prepare('SELECT stara, nowa FROM zmiany_w_kanalach ORDER BY id').all()).toEqual([
     { stara: null, nowa: '10500' },
     { stara: '10500', nowa: null },

@@ -67,7 +67,7 @@ it('pokazuje cenę i pola bezpośrednio po stawce VAT w danych karty', async () 
   const podglad = await get();
   expect(podglad.statusCode).toBe(200);
   expect(podglad.body).toMatch(
-    /<dt>Stawka VAT<\/dt>\s*<dd>[^]*?<\/dd>\s*<dt>Cena zakupu netto<\/dt>\s*<dd>\s*12,30 zł \(od 05\.11\.2020\)\s*<\/dd>\s*<dt>Kategoria główna<\/dt>/,
+    /<dt>Stawka VAT<\/dt>\s*<dd>[^]*?<\/dd>\s*<dt>Cena zakupu netto<\/dt>\s*<dd>\s*12,30 zł \(od 05\.11\.2020\)\s*<\/dd>\s*<\/dl>/,
   );
   const edycja = await get('?edytuj=dane');
   expect(edycja.body).toMatch(

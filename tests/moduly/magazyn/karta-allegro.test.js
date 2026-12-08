@@ -119,6 +119,9 @@ it('karta z brakami: sekcja pokazuje kategorię z mapy, źródła parametrów, l
   );
   expect(s).toContain('name="parametr:202717"');
   expect(s).not.toContain('Gotowa do wystawienia');
+  // Odczyt domyślnie; formularz (z nadpisaniami parametrów i wyszukiwarką kategorii) dopiero po „Edytuj”.
+  expect(s).toContain('(20/75)');
+  expect(s).toMatch(/data-kp-edycja-cialo="allegro" hidden>[\s\S]*data-kat-allegro[\s\S]*name="parametr:202717"/);
 });
 
 it('zapis nazwy 76 znaków → odmowa 400 bez zapisu; 75 znaków przechodzi i oznacza pole jako ręczne', async () => {

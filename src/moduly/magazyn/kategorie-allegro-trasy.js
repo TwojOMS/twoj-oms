@@ -6,6 +6,13 @@
 // Producent marki jest ustawieniem konta — nie tutaj.
 import { listaSlownika, czystaNazwa, wTransakcji } from './services/slowniki-kart.js';
 import { opisKategoriiAllegro, kontoOpisuSrodowiska, szukajWartosciSlownika } from './services/kategorie-allegro.js';
+import {
+  NAJDLUZSZE_ZAPYTANIE,
+  dopasujIPosortuj,
+  kategorieZBazy,
+  kategorieZDopasowania,
+} from './services/kategorie-szukaj.js';
+import { srodowiskoAllegro } from './karta.js';
 import { uprawnieniaZTokenu } from '../../domena/uprawnienia-kanalu.js';
 import { wczytajTokeny } from '../../oms/db/tokeny.js';
 import { stronaOdmowy } from '../../core/web/odmowa.js';
@@ -286,6 +293,8 @@ export function registerKategorieAllegro(app, { db, kontaAllegro = () => [] }) {
       komunikat = `Zapisano. Kategoria „${nazwa}” w Allegro (${srodowisko}) to ${sciezka || `kategoria ${mapa.kategoria_allegro_id}`} (nr ${mapa.kategoria_allegro_id}).`;
     return reply.code(kod).view('magazyn-kategoria-allegro.ejs', {
       title: `Magazyn — kategoria „${nazwa}” w Allegro`,
+      // Wyszukiwarka kategorii [data-kat-allegro] ma wygląd w arkuszu karty produktu.
+      arkuszKartyMagazynu: true,
       nazwa,
       srodowisko,
       srodowiska: srodowiskaKont(),
@@ -317,6 +326,32 @@ export function registerKategorieAllegro(app, { db, kontaAllegro = () => [] }) {
         napisWroc: 'Kategorie',
       });
     return ekranKategorii(req, reply, nazwa);
+  });
+
+  // Wyszukiwarka kategorii Allegro (JSON dla pola wyboru): baza środowiska + żywe matching-categories.
+  // Błąd Allegro albo brak konta ze zgodą odczytu nie psuje odpowiedzi — zostają wyniki z bazy.
+  app.get('/magazyn/allegro/kategorie-szukaj', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    const q = String(req.query?.q ?? '')
+      .trim()
+      .slice(0, NAJDLUZSZE_ZAPYTANIE)
+      .trim();
+    if (!q) return reply.send({ wyniki: [] });
+    const wybrane = req.query?.srodowisko;
+    const srodowisko = SRODOWISKA.includes(wybrane) ? wybrane : srodowiskoAllegro(kontaAllegro);
+    const kandydaci = kategorieZBazy(db, srodowisko, kontaAllegro());
+    // Numer, który baza zna dokładnie, nie potrzebuje Allegro; tekst — od dwóch znaków.
+    const numer = /^\d+$/.test(q);
+    const pytajAllegro = numer ? !kandydaci.some((k) => k.id === q) : q.length >= 2;
+    const konto = pytajAllegro ? kontoOpisuSrodowiska(konta(), srodowisko) : null;
+    if (konto) {
+      try {
+        kandydaci.push(...kategorieZDopasowania(await konto.klient.dopasujKategorie(q)));
+      } catch {
+        // sieć, odmowa albo limit czasu Allegro — odpowiadamy tym, co jest w bazie
+      }
+    }
+    return reply.send({ wyniki: dopasujIPosortuj(kandydaci, q) });
   });
 
   app.post('/magazyn/kategorie/:nazwa/allegro', async (req, reply) => {

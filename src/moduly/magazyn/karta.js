@@ -1,10 +1,11 @@
 import { kartaPoId, produktyKarty, niepowiazaneOfertyAllegro, zapiszKarte } from '../../oms/db/magazyn.js';
 import { propozycjeOfert } from '../../domena/dopasowanie-ofert.js';
-import { adresKanalu, rodzajKanalu } from '../../domena/kanaly.js';
+import { adresKanalu, rodzajKanalu, RODZAJE_KANALOW } from '../../domena/kanaly.js';
 import { gdzieOtworzyc } from '../../domena/link-pozycji.js';
 import { miniaturaZLustra } from '../../domena/miniatura-pozycji.js';
 import { opisWymiarow, centymetryZMilimetrow, kilogramyZGramow } from '../../domena/rozmiar.js';
-import { daneOpisu } from './opis.js';
+import { daneEdytoraOpisu, daneOpisu } from './opis.js';
+import { listaSzablonowOpisow, zastosujSzablonDoZdjecKarty } from './services/szablony-opisow.js';
 import { randomBytes } from 'node:crypto';
 import { stanKarty, historiaKarty, dodajRuch } from '../../oms/db/stany-magazynowe.js';
 import { czyPonizejProgu, klasaStanu } from '../../domena/niski-stan.js';
@@ -18,8 +19,12 @@ import {
   zrodloCenyZakupu,
 } from '../../domena/cena-zakupu.js';
 import { historiaCenZakupu } from '../../oms/db/ceny-zakupu.js';
-import { zl, zlotowki } from '../../domena/kwoty.js';
-import { STAWKI_VAT } from '../../domena/vat.js';
+import { cenaPolska, liczbaPolska, zl, zlotowki } from '../../domena/kwoty.js';
+import { STAWKI_VAT, czyStawkaVat, nettoZBruttoDoPokazania } from '../../domena/vat.js';
+import { podgladMarzy } from '../../domena/cena-sprzedazy.js';
+import { cenaDlaKanalu, kwotaDziesietna } from '../../domena/cena-kanalu.js';
+import { cenyReczneKarty } from '../../oms/db/ceny-kanalow.js';
+import { KATALOG_INTEGRACJI } from '../../domena/katalog-integracji.ts';
 import { danePrezentacjiKarty, bladTresciOferty } from './karta-prezentacja.js';
 import { daneGalerii } from './galeria.js';
 import {
@@ -29,6 +34,7 @@ import {
   opisDostawy,
   opcjeCennikowOms,
   nazwaCennikaKarty,
+  mozeWystawiacHurtem,
 } from './oferty.js';
 import { STATUS_USUNIETEJ_Z_OMS } from './oferty.js';
 import { daneSprzedazyKarty } from './karta-sprzedaz-kanalow.js';
@@ -51,19 +57,22 @@ import { createStatusWKanale, registerStatusWKanale } from './status-w-kanale.js
 import { daneGpsrKarty, registerGpsrKarty } from './karta-gpsr.js';
 import { daneParametrowKarty, registerParametryKarty } from './karta-parametry.js';
 import { dlugoscNazwyAllegro, LIMIT_NAZWY, PARAMETR_STAN } from '../../domena/allegro-oferta-z-karty.js';
-import { WERSJA_OPISU_KATEGORII } from '../../domena/tresc-oferty-allegro.js';
 import { naglowekOferty, zdanieCzekaniaOferty } from '../../domena/czekanie-oferty.js';
 import { ofertaPoId, zmienOferte, ustawieniaOfertKonta } from '../../oms/db/oferty-kanalow.ts';
 import { czyKonfliktErli, STANY_SYNCHRONIZACJI_ERLI, zamrozone } from './services/petla-ofert.js';
 import { STANY_SYNCHRONIZACJI_ALLEGRO } from './services/petla-ofert-allegro.js';
+import {
+  idTekst,
+  jsonLubNull,
+  napis,
+  opisKategoriiAllegro,
+  pole,
+  stanAllegroKarty,
+  zapiszKarteAllegro,
+  zmianyAllegroZFormularza,
+} from './karta-allegro-formularz.js';
 const ADRES_HTTP = /^https?:\/\//i;
 export const adresSklepu = (a) => (typeof a === 'string' && ADRES_HTTP.test(a.trim()) ? a.trim() : null);
-const napis = (s) => (typeof s === 'string' && s.trim() ? s.trim() : null);
-function pole(body, klucz) {
-  if (!body || !Object.hasOwn(body, klucz)) return null;
-  const wartosc = body[klucz];
-  return typeof wartosc === 'string' ? wartosc : null;
-}
 
 export function polaSlownikowZFormularza(body) {
   const zmiany = {};
@@ -218,10 +227,151 @@ function daneCenyZakupu(db, kartaId, dzis, usunParam, wroc) {
   const usuwany = historia.find((w) => w.id === usunId);
   return {
     cenaZakupu: historia.find((w) => w.id === biezaca?.id),
+    cenaZakupuGr: biezaca?.cena_netto_gr ?? null,
     cenaPrzyszla: historia.find((w) => w.id === przyszla?.id),
     historiaCenyZakupu: historia,
     usunCene: usuwany && { ...usuwany, akcja: zWroc(`/magazyn/${kartaId}/cena-zakupu/${usuwany.id}/usun`, wroc) },
   };
+}
+
+/**
+ * Opis oferty na karcie: dane formularza (daneOpisu), stan panelu (edycja otwarta po odmowie/podglądzie
+ * albo `?edytuj=opis` — działa bez JS) i dane wizualnego edytora z szablonami, w których `karta:N`
+ * jest już zastąpione N-tym zdjęciem galerii tej karty.
+ */
+function opisKartyDoWidoku(db, kartaId, req, edytujParam) {
+  const opis = daneOpisu(db, kartaId, req.opisFormularz);
+  const szablony = listaSzablonowOpisow(db).map((s) => ({
+    id: s.id,
+    nazwa: s.nazwa,
+    sekcje: zastosujSzablonDoZdjecKarty(s.sekcje, opis.zdjecia),
+  }));
+  return {
+    ...opis,
+    edycja: Boolean(req.opisFormularz) || edytujParam === 'opis',
+    szablony,
+    mozeZarzadzacSzablonami: req.konto?.admin === true,
+    edytor: { json: daneEdytoraOpisu({ sekcje: opis.sekcje, zdjecia: opis.zdjecia, szablony }) },
+  };
+}
+
+// ——— Układ karty: zakładka, pas liczb, konta sprzedaży ————————————————————————————————
+
+/**
+ * Zakładka otwarta po przeładowaniu. Odmowa formularza wygrywa z adresem: człowiek wraca tam, gdzie pisał.
+ * Bez stanów magazynowych zakładki „Magazyn i ruchy” nie ma, więc i nie może być otwarta.
+ * @param {{ bladDanych: boolean, bladKanalow: boolean, opis: boolean, bladRuchu: boolean, stany: boolean,
+ *   query: Record<string, unknown> | undefined, kanaly: boolean }} sygnaly
+ */
+export function zakladkaKarty({ bladDanych, bladKanalow, opis, bladRuchu, stany, query, kanaly }) {
+  if (bladRuchu && stany) return 'magazyn';
+  if (opis) return 'allegro';
+  if (bladKanalow) return 'kanaly';
+  if (bladDanych) return 'podstawowe';
+  if (stany && (typeof query?.ruch === 'string' || query?.zapisano === 'prog-stanu')) return 'magazyn';
+  if (kanaly || query?.przypieto === 'tak') return 'kanaly';
+  return 'podstawowe';
+}
+
+/**
+ * Pas liczb pod nagłówkiem: cena brutto ze stawką, zakup netto z marżą, stan (gdy stany są włączone).
+ * Netto i marżę liczą funkcje domeny do pokazania — nic stąd nie wraca do zapisu.
+ */
+function kpiKarty(karta, zakupGr, cenaZakupu, stanMagazynowy) {
+  const cenaGr = Number.isSafeInteger(karta.cena_gr) ? karta.cena_gr : null;
+  const stawka = karta.stawka_vat || null;
+  const netto = cenaGr !== null && czyStawkaVat(stawka) ? nettoZBruttoDoPokazania(zl(cenaGr), stawka) : null;
+  return {
+    cena: cenaGr === null ? null : zlotowki(zl(cenaGr)),
+    vat: stawka ? (czyStawkaVat(stawka) ? `VAT ${stawka}%` : `VAT ${stawka}`) : 'bez stawki VAT',
+    zakup: cenaZakupu?.cena ?? null,
+    marza:
+      netto !== null && Number.isSafeInteger(zakupGr)
+        ? (podgladMarzy({ netto, zakup: zl(zakupGr) })?.replace(/^Marża: /, '') ?? null)
+        : null,
+    stan: stanMagazynowy
+      ? {
+          tekst: `${stanMagazynowy.stan} szt.`,
+          ton: stanMagazynowy.naMinusie ? 'blad' : stanMagazynowy.plakietka ? 'uwaga' : null,
+          opis: stanMagazynowy.naMinusie
+            ? 'brak na stanie'
+            : (stanMagazynowy.plakietka ?? `przyjęcia ${stanMagazynowy.ruchy} · zamówienia −${stanMagazynowy.zuzycie}`),
+        }
+      : null,
+  };
+}
+
+const STANY_KONTA_KARTY = {
+  problem: 'problem',
+  szkic: 'szkic',
+  aktywna: 'aktywna',
+  brak: 'brak oferty',
+};
+const STAN_WOO = { 'w sklepie': 'aktywna', 'szkic w sklepie': 'szkic', 'usunięty ze sklepu': 'problem' };
+// Najgorszy stan wygrywa: problem przed szkicem, szkic przed aktywną — chip ma zwrócić uwagę, nie uspokajać.
+function stanKontaNaKarcie(oferty, produkty) {
+  const wLustrze = produkty.filter((p) => !p.zniknal_at);
+  if (oferty.some((o) => ['problem', 'blad'].includes(o.stan) || o.brakWAllegro)) return 'problem';
+  if (oferty.some((o) => o.stan === 'szkic' || (o.stan === 'nieaktywna' && o.wyslanePola?.szkic === true)))
+    return 'szkic';
+  if (oferty.some((o) => o.stan === 'aktywna') || wLustrze.some((p) => p.status_publikacji === 'ACTIVE'))
+    return 'aktywna';
+  if (oferty.length || wLustrze.length) return null;
+  return 'brak';
+}
+
+/**
+ * Konta Allegro i ERLI z tym, co karta na nich ma — wspólne dla pasa kont i okna „Wystaw ofertę”.
+ * Cena w kanale z tej samej funkcji, co okienka sprzedaży (`cenaDlaKanalu`); cennik dostaw z sekcji cenników.
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {{ id: number, cena_gr?: number | null }} karta
+ * @param {{ kontaAllegro: readonly any[], kontaErli: readonly any[], oferty: readonly any[],
+ *   produkty: readonly any[], cenniki: readonly { klucz: string, teraz?: { nazwa?: string } | null, odmowa?: string | null }[] }} dane
+ */
+export function kontaSprzedazyKarty(db, karta, { kontaAllegro, kontaErli, oferty, produkty, cenniki }) {
+  const reczne = cenyReczneKarty(db, karta.id);
+  const logo = (id) => KATALOG_INTEGRACJI.find((u) => u.id === id)?.logo ?? '';
+  const konto = (k, typ, allegro) => {
+    const ofertyKonta = oferty.filter((o) => o.kanal === k.klucz);
+    const kod = stanKontaNaKarcie(
+      ofertyKonta,
+      produkty.filter((p) => p.kanal === k.klucz),
+    );
+    const ustawienia = ustawieniaOfertKonta(db, k.klucz);
+    const cena = cenaDlaKanalu({
+      kartaGr: Number.isSafeInteger(karta.cena_gr) ? karta.cena_gr : null,
+      narzutBp: ustawienia.narzutBp,
+      recznaGr: reczne.get(k.klucz) ?? null,
+    });
+    const kwota = cena.grosze === null ? null : cenaPolska(kwotaDziesietna(cena.grosze));
+    const cennik = cenniki.find((c) => c.klucz === k.klucz);
+    return {
+      klucz: k.klucz,
+      nazwa: k.nazwa || k.klucz,
+      kanal: allegro ? 'Allegro' : 'ERLI',
+      rodzaj: RODZAJE_KANALOW[typ] ?? null,
+      logo: logo(typ),
+      sandbox: allegro && k.srodowisko === 'sandbox',
+      zgoda: allegro ? k.zgoda !== false : true,
+      czynne: ustawienia.czynne !== false,
+      stan: kod ?? 'inny',
+      stanTekst: kod ? STANY_KONTA_KARTY[kod] : (ofertyKonta[0]?.stanTekst ?? 'nieaktywna'),
+      maOferte: kod !== 'brak',
+      ofertaSzkicuId: allegro ? (ofertyKonta.find((o) => o.aktywuj)?.id ?? null) : null,
+      cena:
+        kwota === null
+          ? cena.bledy.includes('reczna')
+            ? 'błędna cena ręczna'
+            : 'brak ceny katalogowej'
+          : cena.zrodlo === 'reczna'
+            ? `${kwota} (ręczna)`
+            : ustawienia.narzutBp
+              ? `${kwota} (narzut ${liczbaPolska(ustawienia.narzutBp / 100)}%)`
+              : kwota,
+      cennik: cennik?.teraz?.nazwa ?? cennik?.odmowa ?? null,
+    };
+  };
+  return [...kontaAllegro.map((k) => konto(k, 'allegro', true)), ...kontaErli.map((k) => konto(k, 'erli', false))];
 }
 
 const BEZ_SKLEPOW = {
@@ -379,11 +529,33 @@ export function createKartaMagazynu({
     const mozeZmieniacSprzedaz = req.konto?.admin === true;
     const potwierdzWycofanie = mozeZmieniacSprzedaz && karta.wycofana !== 1 && req.query?.wycofaj === 'tak';
     const allegroKarty = daneAllegroKarty(db, karta, kontaAllegro);
+    const galeriaKarty = daneGalerii(db, karta.id, definicje);
+    const sprzedazKanalow = daneSprzedazyKarty(db, karta.id, wierszeLustra, ofertyKarty, definicje, adresSklepu);
+    const cennikiKarty = daneCennikowKarty(db, karta, { kontaAllegro, kontaErli, definicje });
+    const cenaZakupuKarty = daneCenyZakupu(db, karta.id, dzis, req.query?.['usun-cene'], wroc);
+    const stanMagazynowy = stanMagazynowyKarty(karta, bladRuchu, req.body, req.query);
+    const usuniecieOferty = mozeZmieniacSprzedaz ? ofertaDoUsuniecia(ofertyKarty, req.query, kontaAllegro()) : null;
+    const usunietoOferte = usunietaOferta(db, karta.id, req.query);
+    const kontaKarty = kontaSprzedazyKarty(db, karta, {
+      kontaAllegro: kontaAllegro(),
+      kontaErli: kontaErli(),
+      oferty: ofertyKarty,
+      produkty: wierszeLustra,
+      cenniki: cennikiKarty.konta,
+    });
+    const wystawianie = {
+      dozwolone: mozeWystawiacHurtem(req.konto),
+      wycofana: karta.wycofana === 1,
+      konta: kontaKarty,
+      szkice: kontaKarty.some((k) => k.ofertaSzkicuId !== null),
+    };
     return reply.code(kod).view('magazyn-karta.ejs', {
       szerokosc: 'tabela',
+      arkuszKartyMagazynu: true,
       ...danePrezentacjiKarty(db, karta.id, definicje, req.query?.tresc),
-      galeriaKarty: daneGalerii(db, karta.id, definicje),
-      sprzedazKanalow: daneSprzedazyKarty(db, karta.id, wierszeLustra, ofertyKarty, definicje, adresSklepu),
+      galeriaKarty,
+      zdjecieGlowne: galeriaKarty.find((z) => z.adres)?.adres ?? null,
+      sprzedazKanalow,
       ofertyKanalu: ofertyKarty.map((o) => ({
         ...o,
         kontoErli: kontaErli().some((k) => k.klucz === o.kanal),
@@ -394,8 +566,30 @@ export function createKartaMagazynu({
       mozeEdytowacOferty: req.konto?.admin === true,
       mozeZmieniacSprzedaz,
       wycofanieSprzedazy: potwierdzWycofanie ? ofertyDoZakonczenia(db, ofertyKarty, kontaAllegro(), kontaErli()) : null,
-      usuniecieOferty: mozeZmieniacSprzedaz ? ofertaDoUsuniecia(ofertyKarty, req.query, kontaAllegro()) : null,
-      usunietoOferte: usunietaOferta(db, karta.id, req.query),
+      usuniecieOferty,
+      usunietoOferte,
+      // Zakładka otwarta po przeładowaniu: odmowa formularza wraca tam, gdzie był formularz.
+      aktywnaZakladka: zakladkaKarty({
+        bladDanych: Boolean(blad || gpsr || parametry),
+        bladKanalow: Boolean(bladPowiazania || bladStatusu),
+        opis: Boolean(req.opisFormularz) || edytujParam === 'opis',
+        bladRuchu: Boolean(bladRuchu),
+        stany: Boolean(stanMagazynowy),
+        query: req.query,
+        kanaly: szukamy || Boolean(usuniecieOferty || usunietoOferte),
+      }),
+      kpiKarty: kpiKarty(karta, cenaZakupuKarty.cenaZakupuGr, cenaZakupuKarty.cenaZakupu, stanMagazynowy),
+      wystawianie,
+      // Sklepy Woo w pasie kont — tylko te, w których karta już jest (wystawia się je w sklepie, nie z OMS).
+      sklepyKarty: sprzedazKanalow
+        .filter((k) => k.rodzaj?.klucz === 'woo')
+        .map((k) => ({
+          klucz: k.kanal,
+          nazwa: k.nazwa,
+          rodzaj: k.rodzaj,
+          stan: STAN_WOO[k.stan] ?? 'inny',
+          stanTekst: k.stan,
+        })),
       allegroKarty,
       gpsrKarty: daneGpsrKarty(db, karta, kontaAllegro, gpsr),
       parametryKarty: daneParametrowKarty(db, karta.id, {
@@ -419,7 +613,7 @@ export function createKartaMagazynu({
           adresAnuluj: adresKarty(karta.id, { wroc }),
         },
       }),
-      cennikiKarty: daneCennikowKarty(db, karta, { kontaAllegro, kontaErli, definicje }),
+      cennikiKarty,
       title: `Magazyn — ${karta.nazwa}`,
       okruszki: [{ tekst: 'Magazyn', href: '/magazyn' }, { tekst: karta.nazwa }],
       karta: {
@@ -439,11 +633,11 @@ export function createKartaMagazynu({
         stawkaVat: karta.stawka_vat || null,
       },
       stawkiVat: STAWKI_VAT,
-      ...daneCenyZakupu(db, karta.id, dzis, req.query?.['usun-cene'], wroc),
+      ...cenaZakupuKarty,
       blednaDataCenyZakupu: blad && wartosci.cena_zakupu_od && Boolean(dzienZNapisu(wartosci.cena_zakupu_od).blad),
-      opisKarty: daneOpisu(db, karta.id, req.opisFormularz),
+      opisKarty: opisKartyDoWidoku(db, karta.id, req, edytujParam),
       // Stan magazynowy — `null`, gdy stany są wyłączone (sekcji na karcie wtedy nie ma).
-      stanMagazynowy: stanMagazynowyKarty(karta, bladRuchu, req.body, req.query),
+      stanMagazynowy,
       produkty,
       kandydaci,
       kategorie,
@@ -533,19 +727,6 @@ export function createKartaMagazynu({
 // ——— sekcja „Allegro” karty ————————————————————————————————————————————
 // Braki liczy `ofertaAllegroKarty` (bez konta). Tu tylko: skąd kategoria i parametry, formularz nadpisań
 // w `karty_allegro` i wybór produktu przy problemie oferty.
-const ID_KATEGORII_ALLEGRO = /^[0-9A-Za-z-]{1,64}$/;
-const PRZEDROSTEK_PARAMETRU = 'parametr:';
-const idTekst = (v) => (v == null ? null : napis(String(v)));
-const TYPY_LICZBOWE = new Set(['integer', 'float']);
-
-function jsonLubNull(surowe) {
-  if (typeof surowe !== 'string' || !surowe) return null;
-  try {
-    return JSON.parse(surowe);
-  } catch {
-    return null;
-  }
-}
 /**
  * Nagłówek oferty i zdanie, na co czeka — z kont tych samych co pętle ofert.
  * @param {import('node:sqlite').DatabaseSync} db
@@ -624,73 +805,6 @@ export function srodowiskoAllegro(kontaAllegro) {
   const konta = kontaAllegro();
   const konto = konta.find((k) => k?.srodowisko === 'produkcja') ?? konta[0];
   return konto?.srodowisko === 'sandbox' ? 'sandbox' : 'produkcja';
-}
-
-function kontaSrodowiskaAllegro(db, srodowisko) {
-  try {
-    return db
-      .prepare("SELECT klucz FROM kanaly_sprzedazy WHERE typ = 'allegro' AND srodowisko = ?")
-      .all(srodowisko)
-      .map((w) => String(w.klucz));
-  } catch {
-    return [];
-  } // baza bez modułu kanałów
-}
-
-/** Najświeższy opis kategorii wersji 2 z pamięci kont środowiska (ten sam zapis, który czyta `ofertaAllegroKarty`). */
-function opisKategoriiAllegro(db, kategoria, konta) {
-  if (!kategoria) return null;
-  const wiersze = db
-    .prepare(
-      'SELECT polaczenie, sciezka_json, parametry_json FROM kanaly_kategorie WHERE kategoria_id = ? ORDER BY pobrano_at DESC',
-    )
-    .all(kategoria);
-  for (const w of wiersze) {
-    if (konta.length && !konta.includes(String(w.polaczenie))) continue;
-    const zapis = jsonLubNull(w.parametry_json);
-    if (!zapis || Array.isArray(zapis) || zapis.wersja !== WERSJA_OPISU_KATEGORII) continue;
-    const sciezka = jsonLubNull(w.sciezka_json);
-    return {
-      lisc: zapis.lisc ?? null,
-      nazwa: Array.isArray(sciezka) ? napis(sciezka.at(-1)?.nazwa) : null,
-      parametry: Array.isArray(zapis.parametry) ? zapis.parametry.filter((p) => idTekst(p?.id)) : [],
-    };
-  }
-  return null;
-}
-
-/** Stan Allegro karty z bazy: nadpisania, import i kategoria skuteczna (kolejność: nadpisanie → import → mapa). */
-function stanAllegroKarty(db, karta, srodowisko) {
-  const konta = kontaSrodowiskaAllegro(db, srodowisko);
-  const ka =
-    db
-      .prepare('SELECT nazwa, kategoria_id, parametry_json, produkt_id FROM karty_allegro WHERE karta_id = ?')
-      .get(karta.id) ?? null;
-  const imp = db
-    .prepare(
-      "SELECT polaczenie, kategoria_id, parametry_json FROM karty_dane_kanalu WHERE karta_id = ? AND typ_kanalu = 'allegro'",
-    )
-    .get(karta.id);
-  const zImportu = imp && (!konta.length || konta.includes(String(imp.polaczenie))) ? imp : null;
-  const zMapy = napisMapy(db, karta, srodowisko);
-  const kategoriaZImportu = idTekst(zImportu?.kategoria_id);
-  const [kategoria, skad] = idTekst(ka?.kategoria_id)
-    ? [idTekst(ka.kategoria_id), 'nadpisanie']
-    : kategoriaZImportu
-      ? [kategoriaZImportu, 'import']
-      : zMapy
-        ? [zMapy, 'mapa']
-        : [null, null];
-  const parametry = jsonLubNull(ka?.parametry_json);
-  return {
-    ka,
-    konta,
-    kategoria,
-    skad,
-    kategoriaZImportu,
-    zImportu,
-    nadpisane: Array.isArray(parametry) ? parametry : [],
-  };
 }
 
 const pierwszaWartosc = (p) =>
@@ -835,114 +949,6 @@ function transakcjaKarty(db, wykonaj) {
     db.exec('ROLLBACK');
     throw e;
   }
-}
-function zapiszKarteAllegro(db, kartaId, zmiany, pola, teraz) {
-  db.prepare(`INSERT INTO karty_allegro (karta_id, zmieniono_at) VALUES (?, ?) ON CONFLICT (karta_id) DO NOTHING`).run(
-    kartaId,
-    teraz,
-  );
-  for (const [kolumna, wartosc] of Object.entries(zmiany)) {
-    db.prepare(`UPDATE karty_allegro SET ${kolumna} = ?, zmieniono_at = ? WHERE karta_id = ?`).run(
-      wartosc,
-      teraz,
-      kartaId,
-    );
-  }
-  for (const pole of pola) {
-    db.prepare(
-      `INSERT INTO karty_zrodla_pol (karta_id, pole, zrodlo, reczne, zmieniono_at) VALUES (?, ?, 'reczne', 1, ?)
-      ON CONFLICT (karta_id, pole) DO UPDATE SET zrodlo = 'reczne', reczne = 1, zmieniono_at = excluded.zmieniono_at`,
-    ).run(kartaId, pole, teraz);
-  }
-}
-
-/** Formularz sekcji → zmiany `karty_allegro` albo tekst odmowy. Pole nieobecne w formularzu zostaje bez zmian. */
-function zmianyAllegroZFormularza(db, karta, body, srodowisko) {
-  const s = stanAllegroKarty(db, karta, srodowisko);
-  const zmiany = {};
-  const pola = [];
-  const nazwaWpisana = pole(body, 'nazwa');
-  if (nazwaWpisana !== null) {
-    const nazwa = napis(nazwaWpisana);
-    const dlugosc = nazwa ? dlugoscNazwyAllegro(nazwa) : 0;
-    if (dlugosc > LIMIT_NAZWY) {
-      return {
-        blad: `Nazwa dla Allegro ma ${dlugosc} znaków po zamianie encji (& liczy się jak 5) — dozwolone najwyżej ${LIMIT_NAZWY}.`,
-      };
-    }
-    if (nazwa !== idTekst(s.ka?.nazwa)) {
-      zmiany.nazwa = nazwa;
-      pola.push('allegro:nazwa');
-    }
-  }
-  let kategoria = s.kategoria;
-  const kategoriaWpisana = pole(body, 'kategoria');
-  if (kategoriaWpisana !== null) {
-    const wyjatek = napis(kategoriaWpisana);
-    if (wyjatek !== null && !ID_KATEGORII_ALLEGRO.test(wyjatek)) {
-      return { blad: `„${wyjatek}” nie jest numerem kategorii Allegro — wpisz sam numer, np. 257.` };
-    }
-    if (wyjatek !== idTekst(s.ka?.kategoria_id)) {
-      zmiany.kategoria_id = wyjatek;
-      pola.push('allegro:kategoria');
-      kategoria = wyjatek ?? (s.kategoriaZImportu || napisMapy(db, karta, srodowisko));
-    }
-  }
-  const wpisane = Object.keys(body ?? {}).filter((k) => k.startsWith(PRZEDROSTEK_PARAMETRU));
-  if (wpisane.length || 'kategoria_id' in zmiany) {
-    const opis = opisKategoriiAllegro(db, kategoria, s.konta);
-    // Formularz wysyła też puste pola parametrów starej kategorii — pusta wartość tylko zdejmuje nadpisanie.
-    if (wpisane.some((k) => napis(pole(body, k)) !== null) && !opis) {
-      return {
-        blad: `Nie ma pobranego opisu kategorii Allegro ${kategoria ?? '(brak kategorii)'} — pobierz go w Magazyn → Kategorie, potem uzupełnij parametry.`,
-      };
-    }
-    const wKategorii = new Map((opis?.parametry ?? []).map((p) => [idTekst(p.id), p]));
-    const nowe = new Map(
-      (opis ? s.nadpisane.filter((p) => wKategorii.has(idTekst(p?.id))) : s.nadpisane).map((p) => [idTekst(p?.id), p]),
-    );
-    for (const klucz of wpisane) {
-      const id = klucz.slice(PRZEDROSTEK_PARAMETRU.length);
-      const wartosc = napis(pole(body, klucz));
-      if (wartosc === null) {
-        nowe.delete(id);
-        continue;
-      }
-      const p = wKategorii.get(id);
-      if (!p)
-        return {
-          blad: `Parametr ${id} nie należy do kategorii Allegro ${kategoria} — odśwież kartę i wybierz parametr z listy.`,
-        };
-      if (Array.isArray(p.slownik) && p.slownik.length) {
-        if (!p.slownik.some((w) => String(w?.id) === wartosc))
-          return { blad: `Wartość spoza listy Allegro dla parametru „${napis(p.nazwa) || id}”.` };
-        nowe.set(id, { id, valuesIds: [wartosc] });
-      } else {
-        if (TYPY_LICZBOWE.has(p.typ) && !Number.isFinite(Number(wartosc.replace(',', '.')))) {
-          return { blad: `Parametr „${napis(p.nazwa) || id}” przyjmuje liczbę.` };
-        }
-        nowe.set(id, { id, values: [TYPY_LICZBOWE.has(p.typ) ? wartosc.replace(',', '.') : wartosc] });
-      }
-    }
-    const json = JSON.stringify([...nowe.values()]);
-    if (json !== JSON.stringify(s.nadpisane)) {
-      zmiany.parametry_json = json;
-      pola.push('allegro:parametry');
-    }
-  }
-  return { zmiany, pola };
-}
-function napisMapy(db, karta, srodowisko) {
-  const glowna = napis(karta.kategoria_glowna);
-  return glowna
-    ? idTekst(
-        db
-          .prepare(
-            'SELECT kategoria_allegro_id FROM allegro_mapa_kategorii WHERE srodowisko = ? AND kategoria_karty = ?',
-          )
-          .get(srodowisko, glowna)?.kategoria_allegro_id,
-      )
-    : null;
 }
 
 const BLAD_CENNIKA_OMS = 'Wybierz cennik OMS z listy.';

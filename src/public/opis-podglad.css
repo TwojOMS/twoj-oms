@@ -1,0 +1,106 @@
+/* Okno „Podgląd na Allegro” edytora opisu (opis-podglad.js). Wygląd samego podglądu (.opa) jest w opis-edytor.css. */
+.opa-okno {
+  box-sizing: border-box;
+  inline-size: calc(100% - 2rem);
+  max-inline-size: none;
+  block-size: calc(100% - 2rem);
+  max-block-size: none;
+  margin: 1rem;
+  padding: 0;
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia);
+  color: var(--tekst);
+}
+.opa-okno[open] {
+  display: flex;
+  flex-direction: column;
+}
+/* Strona pod oknem się nie przewija (wzór: overscroll-behavior na oknie i zasłonie). */
+.opa-okno:modal {
+  overscroll-behavior: contain;
+}
+.opa-okno::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--zaslona);
+}
+
+.opa-okno-pasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem;
+  border-block-end: 1px solid var(--ramka);
+  background: var(--powierzchnia);
+}
+.opa-okno-tytul {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.opa-okno-produkt {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.opa-okno-produkt input[type='text'] {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: 32rem;
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+  background: var(--powierzchnia);
+  color: var(--tekst);
+  border: 1px solid var(--ramka-pola);
+  border-radius: 0.25rem;
+}
+.opa-okno-przelacznik {
+  display: inline-flex;
+  gap: 0;
+  margin-inline-start: auto;
+}
+.opa-okno-przelacznik .btn:first-child {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.opa-okno-przelacznik .btn:last-child {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  margin-inline-start: -1px;
+}
+.opa-okno-przelacznik .btn[aria-pressed='true'] {
+  background: var(--marka);
+  border-color: var(--marka);
+  color: var(--na-marce);
+}
+
+.opa-okno-ramka {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+  background: var(--tlo);
+  display: grid;
+  align-content: start;
+  justify-items: center;
+}
+.opa-okno-ramka[aria-busy='true'] {
+  opacity: 0.6;
+}
+.opa-okno-komunikat {
+  margin-block: 1rem;
+  max-inline-size: 40rem;
+  color: var(--tekst-przygaszony);
+  text-align: center;
+}
+/* Stan zapytania (role="status"): widoczny napis obok przycisku „Zamknij”. Pusty zostaje w drzewie (bez display: none),
+   żeby czytnik nie zgubił pierwszego komunikatu. */
+.opa-okno-stan {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--tekst-przygaszony);
+}

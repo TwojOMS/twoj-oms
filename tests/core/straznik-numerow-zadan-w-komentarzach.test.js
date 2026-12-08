@@ -25,7 +25,7 @@
 // Tu wzorzec obejmuje też numer bez łącznika (`PRZ027F`), bo w tytułach taki się trafiał.
 //
 // Pomijamy (nie ruszamy ich treści):
-//   • pliki z sekcji „# kod”, „# testy” (i gołe ścieżki pod „# linie”) w docs/wyciecie-twojefaktury.txt (lista
+//   • pliki z sekcji „# kod”, „# testy” (i gołe ścieżki pod „# linie”) w docs/wyciecie/twojefaktury.txt (lista
 //     czytana z pliku): nie trafiają do kopii publicznej, a w porządkach komentarzy przeszły tylko zamiany maszynowe;
 //   • TESTY_USUWANE_Z_KOPII — testy, które budowa kopii publicznej usuwa; jej lista leży poza tym repo, więc jest
 //     tu przepisana;
@@ -134,7 +134,7 @@ const ZAMROZONE = ['tests/pomoc/klient-oms-frozen.js'];
 /** Wpisy sekcji listy wycięcia: od nagłówka `# <nazwa>` do następnego nagłówka (wiersz `# słowa` bez znaków przestankowych). */
 function listaWyciecia(sekcja) {
   // Kopia publiczna nie ma modułu TwojeFaktury ani jego listy wycięcia — nie ma czego pomijać.
-  const plikListy = path.join(KORZEN, 'docs/wyciecie-twojefaktury.txt');
+  const plikListy = path.join(KORZEN, 'docs/wyciecie/twojefaktury.txt');
   if (!fs.existsSync(plikListy)) return [];
   const linie = fs.readFileSync(plikListy, 'utf8').split(/\r?\n/);
   const wpisy = [];

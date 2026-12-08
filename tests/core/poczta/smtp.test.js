@@ -1,7 +1,39 @@
+import nodemailer from 'nodemailer';
 import { describe, it, expect, vi } from 'vitest';
 import { createMailer } from '../../../src/core/poczta/smtp.js';
 
 const smtp = { host: 'h', port: 465, user: 'u', pass: 'secret' };
+
+describe('Message-ID w zbudowanej wiadomości', () => {
+  const mailer = createMailer({
+    mailFrom: 'poczta@przyklad.invalid',
+    transportFactory: () => nodemailer.createTransport({ streamTransport: true, buffer: true }),
+  });
+  const list = { to: 'klient@przyklad.invalid', subject: 'Wycena', text: 'Treść wyceny' };
+
+  it.each(['<wycena@przyklad.invalid>', 'wycena@przyklad.invalid'])(
+    'używa przekazanego identyfikatora %s',
+    async (messageId) => {
+      const wynik = await mailer.sendMail({ ...list, messageId });
+
+      expect(wynik.message.toString()).toMatch(/^Message-ID: <wycena@przyklad\.invalid>\r?$/m);
+      expect(wynik.messageId).toBe('<wycena@przyklad.invalid>');
+    },
+  );
+
+  it('generuje identyfikator, gdy wołający go nie podał', async () => {
+    const wynik = await mailer.sendMail(list);
+
+    expect(wynik.messageId).toMatch(/^<[^<>\s@]+@przyklad\.invalid>$/);
+    expect(wynik.message.toString().split(/\r?\n/)).toContain(`Message-ID: ${wynik.messageId}`);
+  });
+
+  it('dodaje nagłówek Content-Language: pl do budowanej wiadomości', async () => {
+    const wynik = await mailer.sendMail(list);
+
+    expect(wynik.message.toString()).toMatch(/^Content-Language: pl\r?$/m);
+  });
+});
 
 describe('mailer', () => {
   it('zachowuje wyłącznie kod, bez response i oryginalnej treści nodemailera', async () => {

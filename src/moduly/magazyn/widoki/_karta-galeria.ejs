@@ -13,8 +13,8 @@
       <img<% if (glowne.adres) { %> src="<%= glowne.adres %>"<% } %> alt="<%= karta.nazwa %>" width="<%= glowne.szerokosc || 480 %>" height="<%= glowne.wysokosc || 480 %>" fetchpriority="high">
     </a>
     <div class="karta-galeria-glowne magazyn-brak" data-galeria-brak-podgladu<%= glowne.adres ? ' hidden' : '' %>>Brak podglądu zdjęcia</div>
-    <p id="karta-galeria-pomoc" class="podpowiedz karta-galeria-pomoc">Pierwsze zdjęcie jest główne. Kolejność zmienisz, przeciągając miniaturę myszą, albo w menu „⋯” przy zdjęciu.</p>
-    <ol class="karta-galeria" role="list" aria-label="Kolejność zdjęć" aria-describedby="karta-galeria-pomoc">
+    <%# Bez dwulinijkowej instrukcji pod zdjęciem: plakietka „główne” mówi to oku, a czytnik dostaje to w nazwie listy. %>
+    <ol class="karta-galeria" role="list" aria-label="Kolejność zdjęć — pierwsze jest główne; kolejność zmienisz, przeciągając miniaturę albo w menu „⋯” przy zdjęciu">
       <% galeriaKarty.forEach((z, i) => { const n = i + 1; %>
       <li class="karta-galeria-miniatura" data-zdjecie-id="<%= z.id %>" data-adres="<%= z.adres || '' %>">
         <div class="karta-galeria-kadr">

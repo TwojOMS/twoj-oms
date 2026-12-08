@@ -244,6 +244,13 @@ function dostawaAllegro(surowe) {
   return { ...blok, phone: tekstAlboNull(a.phoneNumber) };
 }
 
+// Czy Allegro przyjelo pieniadze: `paidAmount.amount` (napis „74.90") jako liczba wieksza od zera.
+// `null`, brak pola, „0.00" i napis nieliczbowy = brak wplaty.
+function wplaconoAllegro(platnosc) {
+  const kwota = Number(platnosc?.paidAmount?.amount);
+  return Number.isFinite(kwota) && kwota > 0;
+}
+
 // Opis punktu odbioru — to, co czlowiek ma przeczytac na karcie („Paczkomat przy sklepie,
 // Rynek 1, Zabrze"). Samo `name` bywa POWTORZENIEM kodu („ZBR05M"), wiec jako opis nie mowi
 // nic ponad to, co juz stoi obok w `punkt_odbioru`.
@@ -337,7 +344,11 @@ export function mapujZamowienieAllegro(surowe, { metodaZId }) {
     // `payment.finishedAt` takze przy pobraniu (rozliczenie prowizji), a data wplaty przy
     // pobraniu znaczy „pieniadze sa" — czyli znika ostrzezenie przed nadaniem paczki
     // do zamowienia, za ktore nikt jeszcze nie zaplacil.
-    oplacone_at: pobranie ? null : (surowe?.payment?.finishedAt ?? null),
+    // ⚠️ SAMO `finishedAt` TO NIE WPLATA. Znaczy „proba platnosci sie zakonczyla" — takze wtedy,
+    // gdy zakonczyla sie BEZ wplaty (w Allegro „anulowana"): zamowienie zostaje w FILLED_IN,
+    // `finishedAt` jest, a `paidAmount` = null. Bez tego warunku panel zakladal wplate `sklep` na cala
+    // kwote i pokazywal zamowienie jako oplacone, gotowe do wysylki. O wplacie decyduje kwota.
+    oplacone_at: pobranie || !wplaconoAllegro(surowe?.payment) ? null : (surowe?.payment?.finishedAt ?? null),
     anulowane: surowe?.status === 'CANCELLED' ? 1 : 0,
     utworzone_at: surowe?.lineItems?.[0]?.boughtAt ?? null,
     uwagi: surowe?.messageToSeller || null,

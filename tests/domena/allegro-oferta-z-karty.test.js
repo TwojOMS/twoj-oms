@@ -215,6 +215,59 @@ describe('E3.06 — droga produktu (D34)', () => {
     expect(produkt.images).toEqual(w.zadanie.images);
   });
 
+  describe('jednostka parametru Allegro decyduje o przeliczeniu', () => {
+    // Karta trzyma wymiary w mm, wagę w g; ekran pokazuje cm. Zgłoszenie 08.12: karta 60 cm (600 mm),
+    // reguła „bez przeliczenia”, parametr Allegro w cm → na Allegro 600.
+    const zJednostka = (jednostka, regula, karta = { szerokosc_mm: 600 }) =>
+      ofertaAllegroZKarty(
+        wejscie({
+          karta,
+          reguly: REGULY.map((r) => (r.parametrId === '4100' ? { ...r, ...regula } : r)),
+          opisyKategorii: {
+            [KAT]: opisKategorii({
+              parametry: opisKategorii().parametry.map((p) => (p.id === '4100' ? { ...p, jednostka } : p)),
+            }),
+          },
+        }),
+      );
+    const szerokosc = (w) => parametr(w.zadanie?.productSet[0].product.parameters, '4100');
+
+    it('reguła bez przelicznika, parametr w cm → 60 cm, nie 600', () => {
+      const w = zJednostka('cm', { przelicznik: null });
+      expect(w.bledy).toEqual([]);
+      expect(szerokosc(w)).toEqual({ id: '4100', values: ['60.00'] });
+    });
+
+    it('parametr w mm → wartość z karty bez przeliczenia, nawet gdy reguła mówi mm → cm', () => {
+      expect(szerokosc(zJednostka('mm', { przelicznik: 'mm_na_cm' }))).toEqual({ id: '4100', values: ['600'] });
+    });
+
+    it('parametr w m → mm / 1000', () => {
+      expect(szerokosc(zJednostka('m', { przelicznik: null }))).toEqual({ id: '4100', values: ['0.600'] });
+    });
+
+    it('waga: parametr w kg → g / 1000, w g → bez przeliczenia', () => {
+      const regula = { pole: 'waga_g', przelicznik: null };
+      expect(szerokosc(zJednostka('kg', regula, { waga_g: 1250 }))).toEqual({ id: '4100', values: ['1.250'] });
+      expect(szerokosc(zJednostka('g', { ...regula, przelicznik: 'g_na_kg' }, { waga_g: 1250 }))).toEqual({
+        id: '4100',
+        values: ['1250'],
+      });
+    });
+
+    it('wymiar z karty do parametru w jednostce wagi → błąd, nic nie idzie', () => {
+      const w = zJednostka('kg', { przelicznik: null });
+      expect(kody(w.bledy)).toContain('parametr');
+      expect(teksty(w.bledy)).toMatch(/Szerokość.*kg/);
+      expect(w.zadanie).toBeNull();
+    });
+
+    it('parametr bez jednostki → jak dotąd przelicznik z reguły', () => {
+      expect(szerokosc(zJednostka('', { przelicznik: 'mm_na_cm' }))).toEqual({ id: '4100', values: ['60.00'] });
+      expect(szerokosc(zJednostka('', { przelicznik: null }))).toEqual({ id: '4100', values: ['600'] });
+    });
+  });
+
   it('wybór „brak w Katalogu” z pętli → nowy mimo EAN; wybrany produkt → katalog-id', () => {
     expect(ofertaAllegroZKarty(wejscie({ karta: { ean: '5901234123457' }, katalog: { brak: true } })).droga).toBe(
       'nowy',
@@ -609,7 +662,7 @@ describe('E3.06 — parametr „Stan”, cena, VAT i pozostałe pola', () => {
     for (const recznaGr of [0, -100, 104.5]) {
       const w = ofertaAllegroZKarty(wejscie({ ustawienia: { narzutBp: 1250 }, recznaGr }));
       expect(w.zadanie).toBeNull();
-      expect(w.bledy).toEqual([{ kod: 'cena', tekst: expect.stringContaining('Ręczna cena') }]);
+      expect(w.bledy).toEqual([{ kod: 'cena', tekst: expect.stringContaining('Ręczna cena'), powod: 'cena-konta' }]);
     }
   });
 
@@ -711,5 +764,87 @@ describe('E3.06 — parametr „Stan”, cena, VAT i pozostałe pola', () => {
       ),
     ).toEqual([]);
     expect(teksty(ofertaAllegroZKarty(wejscie({ ustawienia: { zwrotyId: null } })).bledy)).toMatch(/warunki zwrotów/);
+  });
+});
+
+describe('odmowy niosą id parametru, kategorii i powód', () => {
+  const bladO = (w, kod) => w.bledy.find((b) => b.kod === kod);
+  const zParametrem = (id, zmiany) => {
+    const opis = opisKategorii();
+    opis.parametry = opis.parametry.map((p) => (p.id === id ? { ...p, ...zmiany } : p));
+    return opis;
+  };
+
+  it('brak wymaganego parametru nowego produktu → parametrId i kategoriaId', () => {
+    const opis = zParametrem('4100', { wymaganyDlaProduktu: true });
+    const w = ofertaAllegroZKarty(
+      wejscie({ reguly: REGULY.filter((r) => r.parametrId !== '4100'), opisyKategorii: { [KAT]: opis } }),
+    );
+    expect(bladO(w, 'parametr')).toMatchObject({ kod: 'parametr', parametrId: '4100', kategoriaId: KAT });
+  });
+
+  it('zwykły wymagany parametr oferty → parametrId i kategoriaId', () => {
+    const opis = zParametrem('5100', { wymagany: true });
+    const w = ofertaAllegroZKarty(wejscie({ kartaAllegro: null, opisyKategorii: { [KAT]: opis } }));
+    expect(bladO(w, 'parametr')).toMatchObject({ parametrId: '5100', kategoriaId: KAT });
+  });
+
+  it('błąd przeliczenia reguły → parametrId i kategoriaId', () => {
+    const opis = zParametrem('4100', { jednostka: 'kg', wymagany: true });
+    const reguly = REGULY.map((r) => (r.parametrId === '4100' ? { ...r, przelicznik: 'nie-ma' } : r));
+    const w = ofertaAllegroZKarty(wejscie({ reguly, opisyKategorii: { [KAT]: opis } }));
+    expect(bladO(w, 'parametr')).toMatchObject({ parametrId: '4100', kategoriaId: KAT });
+  });
+
+  it('nieznany przelicznik reguły (parametr bez jednostki) → parametrId i kategoriaId', () => {
+    const opis = zParametrem('4100', { jednostka: undefined, wymagany: true });
+    const reguly = REGULY.map((r) => (r.parametrId === '4100' ? { ...r, przelicznik: 'nie-ma' } : r));
+    const w = ofertaAllegroZKarty(wejscie({ reguly, opisyKategorii: { [KAT]: opis } }));
+    const odmowa = bladO(w, 'parametr');
+    expect(odmowa.tekst).toMatch(/Nie umiem przeliczyć pola szerokosc_mm/);
+    expect(odmowa).toMatchObject({ parametrId: '4100', kategoriaId: KAT });
+  });
+
+  it('gtin → parametrId i kategoriaId', () => {
+    const opis = zParametrem('225693', { wymaganyDlaProduktu: true });
+    const w = ofertaAllegroZKarty(wejscie({ opisyKategorii: { [KAT]: opis } }));
+    expect(bladO(w, 'gtin')).toMatchObject({ parametrId: '225693', kategoriaId: KAT });
+  });
+
+  it('brak opisu kategorii, nie-liść i kategoria bez produktów → kategoriaId', () => {
+    expect(bladO(ofertaAllegroZKarty(wejscie({ opisyKategorii: {} })), 'opis-kategorii').kategoriaId).toBe(KAT);
+    const nieLisc = ofertaAllegroZKarty(wejscie({ opisyKategorii: { [KAT]: opisKategorii({ lisc: false }) } }));
+    expect(bladO(nieLisc, 'kategoria-nie-lisc').kategoriaId).toBe(KAT);
+    const bez = ofertaAllegroZKarty(
+      wejscie({ opisyKategorii: { [KAT]: opisKategorii({ tworzenieProduktu: false }) } }),
+    );
+    expect(bladO(bez, 'kategoria-bez-produktow').kategoriaId).toBe(KAT);
+  });
+
+  it('odmowy bez dodatków nie mają pól undefined', () => {
+    const w = ofertaAllegroZKarty(wejscie({ ustawienia: { zwrotyId: null } }));
+    for (const b of w.bledy) expect(Object.values(b)).not.toContain(undefined);
+  });
+
+  it('cennik bez wymiarów karty → powód brak-wymiarow', () => {
+    const cenniki = [{ cennik: 'cennik-m', doMm: [300, 300, 300], doG: 5000 }, { cennik: 'cennik-d' }];
+    const w = ofertaAllegroZKarty(wejscie({ ustawienia: { cenniki }, karta: { waga_g: null } }));
+    expect(bladO(w, 'cennik').powod).toBe('brak-wymiarow');
+  });
+
+  it('cennik z karty zniknął z konta → powód cennik-konta', () => {
+    const w = ofertaAllegroZKarty(
+      wejscie({ tworzenie: true, wyjatekCennika: 'zniknal', ustawienia: { slowniki: { cenniki: [{ id: 'inny' }] } } }),
+    );
+    expect(bladO(w, 'cennik').powod).toBe('cennik-konta');
+  });
+
+  it('cena: karta bez ceny → cena-karty, zła ręczna → cena-konta, poza zakresem → zakres', () => {
+    expect(bladO(ofertaAllegroZKarty(wejscie({ karta: { cena_gr: 0 } })), 'cena').powod).toBe('cena-karty');
+    expect(bladO(ofertaAllegroZKarty(wejscie({ recznaGr: -100 })), 'cena').powod).toBe('cena-konta');
+    const zakres = ofertaAllegroZKarty(
+      wejscie({ karta: { cena_gr: Number.MAX_SAFE_INTEGER }, ustawienia: { narzutBp: 5000 } }),
+    );
+    expect(bladO(zakres, 'cena').powod).toBe('zakres');
   });
 });

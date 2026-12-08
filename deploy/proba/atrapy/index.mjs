@@ -15,7 +15,9 @@
 import { otworzBazeStartu } from '../../../src/oms/db/db.ts';
 import { uruchomAplikacje } from '../../../src/core/uruchomienie.ts';
 import { sprawdzKonfiguracjeModulow } from '../../../src/core/aplikacja.ts';
-import { modulyDla } from '../../../src/moduly/lista.ts';
+import { wczytajSzew } from '../../../src/core/wczytaj-szew.ts';
+import { MODULY, modulyDla } from '../../../src/moduly/lista.ts';
+import { SZWY_PRYWATNE } from '../../../src/moduly/szwy-prywatne.ts';
 import { createModulFaktury } from '../../../src/moduly/faktury/modul.ts';
 import {
   SCIEZKA_PROFILU_FAKTUROWNI,
@@ -32,7 +34,6 @@ import { createAtrapaInfaktu, createAtrapaVies } from './infakt.mjs';
 import { createAtrapaFakturowni } from './fakturownia.mjs';
 import { createAtrapaGus } from './gus.mjs';
 import { createAtrapaKsef } from './ksef.mjs';
-import { createAtrapaKsefWysylki } from './ksef-wysylka.mjs';
 import { createModulKoszty } from '../../../src/moduly/koszty/modul.ts';
 import { MODULY_KURIEROW } from '../../../src/domena/moduly-kurierow.ts';
 import { createModulWysylka } from '../../../src/moduly/wysylka/modul.ts';
@@ -41,6 +42,26 @@ import { createAtrapaLacznosci } from './lacznosc.mjs';
 import { zbudujAtrapyKanalow, scalUslugiKanalow } from './kanaly.mjs';
 import { wymagajTrybuProby } from './tryb.mjs';
 import { uruchomPulsPollerow } from './pollery.mjs';
+
+/** Wpis atrapy eksportuje `zbudujModul(modul, { env, baza })`.
+ * @param {readonly string[]} nazwy @param {URL} [katalog] */
+export async function wczytajAtrapyPrywatne(nazwy, katalog = new URL('./', import.meta.url)) {
+  const wpisy = await Promise.all(
+    nazwy.map(async (nazwa) => {
+      const wczytaj = (plik) => wczytajSzew(new URL(`${nazwa}/${plik}`, katalog), 'zbudujModul');
+      const modulTs = await wczytaj('index.ts');
+      const zbudujModul = modulTs === null ? await wczytaj('index.mjs') : modulTs;
+      if (zbudujModul !== null && typeof zbudujModul !== 'function') throw Error(`Brak eksportu zbudujModul: ${nazwa}`);
+      return [nazwa, zbudujModul];
+    }),
+  );
+  return new Map(wpisy);
+}
+
+const atrapyPrywatne = await wczytajAtrapyPrywatne(SZWY_PRYWATNE.map(({ modul }) => modul.nazwa));
+const createAtrapaKsefWysylki = MODULY.some(({ nazwa }) => nazwa === 'twojefaktury')
+  ? await wczytajSzew(new URL('./ksef-wysylka.mjs', import.meta.url), 'createAtrapaKsefWysylki')
+  : null;
 
 // Ścieżki w rejestrze są względem korzenia repozytorium; import wykonujemy raz, bez uruchamiania serwera.
 const atrapyKurierow = await Promise.all(
@@ -74,12 +95,14 @@ export function modulyPiaskownicy(env, { baza = () => null, profilFakturowni = S
   // Szew składa KSeF raz. Pamiętamy instancję także przy ponownym wywołaniu fabryki: numery i awaria zostają.
   let ksefWysylki;
   const fabryki = {
-    atrapaKsefWysylki: () =>
-      (ksefWysylki ??= {
-        ...createAtrapaKsefWysylki({ env }),
-        fabryka: ({ token }) => createAtrapaKsef({ env, token }),
-        spij: async () => {},
-      }),
+    ...(createAtrapaKsefWysylki && {
+      atrapaKsefWysylki: () =>
+        (ksefWysylki ??= {
+          ...createAtrapaKsefWysylki({ env }),
+          fabryka: ({ token }) => createAtrapaKsef({ env, token }),
+          spij: async () => {},
+        }),
+    }),
     createInfaktClient: ({ db, teraz }) => createAtrapaInfaktu({ db, teraz, env }),
     ...(profil
       ? // Konto próbne: klient z tokenem z ekranu, transport tylko na domenę z pliku; znacznik bazy do `oid`.
@@ -132,7 +155,9 @@ export function modulyPiaskownicy(env, { baza = () => null, profilFakturowni = S
     if (m.nazwa === 'zamowienia')
       return createModulZamowienia({ zWiadomosciami: m.wymaga.includes('wiadomosci'), fabryki: gus });
     if (m.nazwa === 'wysylka') return createModulWysylka({ fabryki: fabrykiKurierowPiaskownicy({ env, baza }) });
-    return m;
+    const zbudujModul = atrapyPrywatne.get(m.nazwa);
+    if (zbudujModul === null) throw new Error(`Brak atrapy modułu prywatnego: ${m.nazwa}`);
+    return zbudujModul ? zbudujModul(m, { env, baza }) : m;
   });
 }
 

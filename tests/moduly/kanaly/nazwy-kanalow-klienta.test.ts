@@ -174,7 +174,11 @@ const surowyAllegro = {
       countryCode: 'PL',
     },
   },
-  payment: { type: 'ONLINE', finishedAt: '2026-10-05T06:01:00.000Z' },
+  payment: {
+    type: 'ONLINE',
+    finishedAt: '2026-10-05T06:01:00.000Z',
+    paidAmount: { amount: '50.00', currency: 'PLN' },
+  },
   summary: { totalToPay: { amount: '50.00', currency: 'PLN' } },
 };
 const surowyWoo = {

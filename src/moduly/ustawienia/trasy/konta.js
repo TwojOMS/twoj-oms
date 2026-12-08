@@ -15,13 +15,13 @@ import {
   ostatnieLogowania,
   kontoPoLoginie,
 } from '../../../core/bezpieczenstwo/konta.js';
-import { EKRANY, ROLE, ekranyRoli } from '../../../domena/ekrany.js';
+import { ekrany as listaEkranow, ROLE, ekranyRoli } from '../../../domena/ekrany.js';
 import { nawigacjaUstawien } from '../nawigacja.js';
 import { podmienSekret, sekretZmienionyAt } from '../../../core/bezpieczenstwo/sekret-sesji.js';
 import { ciasteczkoWyczyszczenia, NAZWA_CIASTECZKA_OMS } from '../../../core/bezpieczenstwo/sesja.js';
 import { polaczenieBezpieczne } from '../../../core/bezpieczenstwo/logowanie-wspolne.js';
 // Role w bazie — lista ról, przypisanie roli i stara trasa ptaszków przez rolę osobistą.
-import { listaRol, rolaPoKluczu, przypiszRole, ustawPtaszkiPrzezRole, opisRoliKonta } from '../role.js';
+import { listaRol, rolaPoKluczu, przypiszRole, ustawPtaszkiPrzezRole, opisRoliKonta, kluczeEkranow } from '../role.js';
 // E-mail konta, zaproszenia i reset hasła jednorazowym linkiem (mail albo „Pokaż link”).
 import { wydajLink, uniewaznijLinkiKonta, zastapPoprzednieLinki, wycofajLink } from '../linki-hasla.js';
 import {
@@ -355,7 +355,7 @@ export function registerKontaRoutes(
     return reply.view('konta.ejs', {
       title: 'Użytkownicy i uprawnienia',
       konta: podglad ? konta.map((k) => kontoWPodgladzieDemo(k, k.admin)) : konta,
-      EKRANY,
+      listaEkranow: listaEkranow(),
       nawigacja: nawigacjaUstawien(req, reply),
       role: listaRol(db).map((r) => ({ klucz: r.klucz, etykieta: r.nazwa })),
       // `ip` już płynie z ostatnieLogowania — dołączamy tylko czytelny opis wyniku.
@@ -445,11 +445,8 @@ export function registerKontaRoutes(
     // zero — nie przychodzi wcale. Wszystkie trzy postacie to ta sama rzecz.
     const surowe = req.body?.ekran;
     const wybrane = surowe == null ? [] : Array.isArray(surowe) ? surowe : [surowe];
-    const znane = new Set(EKRANY.map((e) => e.klucz));
-    // ⚠️ `'api'` NIE JEST W `EKRANY` (to syntetyczny klucz z `ekranDlaAdresu` w domena/ekrany.js
-    // dla `/api/*` — trasy programu zewnętrznego), więc dostaje wyjątek TUTAJ, zamiast
-    // zostać po cichu odfiltrowany razem z każdym innym nieznanym słowem z formularza.
-    const ekrany = wybrane.filter((e) => znane.has(e) || e === 'api');
+    const znane = new Set(kluczeEkranow());
+    const ekrany = wybrane.filter((e) => znane.has(e));
     const admin = req.body?.admin === '1';
 
     // ⚠️⚠️ TRZECI BEZPIECZNIK PRZED DWOMA PONIZEJ (patrz komentarz przy funkcji): liczy sie

@@ -7,11 +7,18 @@
 // Warianty to pary, które w katalogu są już osobnymi SKU (zamówienia
 // demo nadal trafiają w te same SKU). Adresy w domenie .invalid — żaden link nie prowadzi do działającego sklepu.
 import { KANALY, PRODUKTY, PRODUKTY_KATALOGU, USTAWIENIA_WOO_DEMO } from './demo-dane-firma.mjs';
-import { wstawOferte, zmienOferte, zapiszUstawieniaOfertKonta } from '../src/oms/db/oferty-kanalow.ts';
+import {
+  wstawOferte,
+  zmienOferte,
+  ustawieniaOfertKonta,
+  zapiszUstawieniaOfertKonta,
+} from '../src/oms/db/oferty-kanalow.ts';
 import { dodajProducenta, przypiszMarki, ustawDomyslnego } from '../src/oms/db/producenci.js';
 import { utworzKarte, powiazProdukt, zapiszKarte } from '../src/oms/db/magazyn.js';
 import { dodajCennikOms, ustawCennikKarty, ustawPowiazanieCennika } from '../src/oms/db/cenniki-oms.ts';
 import { zapiszWyjatekCennika } from '../src/oms/db/cenniki-kart.ts';
+import { zapiszSzablonOpisu } from '../src/moduly/magazyn/services/szablony-opisow.js';
+import { opisKategoriiAllegro } from '../src/moduly/magazyn/services/kategorie-allegro.js';
 
 const ADRES_SKLEPU = 'https://sklep-polcien.example.invalid';
 const YOAST_KATEGORIA = '_yoast_wpseo_primary_product_cat';
@@ -330,12 +337,13 @@ export function ofertyAllegro(kanal) {
 }
 
 // Pełna oferta (`GET /sale/product-offers/{id}`), kategoria i jej parametry w kształcie z pomiaru P8.
-// Drzewo demo: Dom i Ogród → Oświetlenie → Lampy (id jak `category.id` z ofertyAllegro). EAN-y z prefiksu 200
+// Drzewo demo: Dom i Ogród → Oświetlenie → Lampy (id jak `category.id` z ofertyAllegro) i Abażury. EAN-y z prefiksu 200
 // (GS1 zostawia 200–299 do użytku wewnętrznego — żaden nie trafi w prawdziwy towar).
 const KATEGORIE_ALLEGRO_DEMO = {
   5: { id: '5', name: 'Dom i Ogród', parent: null, leaf: false, options: { productCreationEnabled: false } },
   256: { id: '256', name: 'Oświetlenie', parent: { id: '5' }, leaf: false, options: { productCreationEnabled: false } },
   257: { id: '257', name: 'Lampy', parent: { id: '256' }, leaf: true, options: { productCreationEnabled: true } },
+  258: { id: '258', name: 'Abażury', parent: { id: '256' }, leaf: true, options: { productCreationEnabled: true } },
 };
 const parametrDemo = (id, name, type, describesProduct, dodatki = {}) => ({
   id,
@@ -372,6 +380,24 @@ const PARAMETRY_LAMP = [
   parametrDemo('225693', 'EAN (GTIN)', 'string', true, { restrictions: { minLength: 8, maxLength: 14 } }),
   parametrDemo('17448', 'Waga produktu z opakowaniem jednostkowym', 'float', true, { unit: 'kg' }),
 ];
+// Abażury (258): parametry lamp i dwa wymagane dla nowego produktu — liczba z jednostką i słownik. Bez reguł
+// kategorii w demo, więc karta bez EAN (nowy produkt) dostaje na podglądzie odmowę „parametr” do wpisania w miejscu.
+const PARAMETRY_ABAZUROW = [
+  ...PARAMETRY_LAMP,
+  parametrDemo('258001', 'Szerokość produktu', 'float', true, {
+    unit: 'cm',
+    requiredForProduct: true,
+    restrictions: { min: 1, max: 200, precision: 1, range: false },
+  }),
+  parametrDemo('258002', 'Kształt abażuru', 'dictionary', true, {
+    requiredForProduct: true,
+    dictionary: [
+      { id: '258002_1', value: 'walec', dependsOnValueIds: [] },
+      { id: '258002_2', value: 'stożek', dependsOnValueIds: [] },
+      { id: '258002_3', value: 'kula', dependsOnValueIds: [] },
+    ],
+  }),
+];
 
 export function eanDemo(nr) {
   const cyfry = `200${String(nr).padStart(9, '0')}`;
@@ -387,7 +413,8 @@ export function kategoriaAllegroDemo(id) {
 
 /** Parametry kategorii (`GET /sale/categories/{id}/parameters`) albo null dla id spoza drzewa demo. */
 export function parametryKategoriiAllegroDemo(id) {
-  return KATEGORIE_ALLEGRO_DEMO[String(id)] ? { parameters: structuredClone(PARAMETRY_LAMP) } : null;
+  if (!KATEGORIE_ALLEGRO_DEMO[String(id)]) return null;
+  return { parameters: structuredClone(String(id) === '258' ? PARAMETRY_ABAZUROW : PARAMETRY_LAMP) };
 }
 
 const idProduktuDemo = (nr) => `00000000-0000-4000-8000-${String(nr).padStart(12, '0')}`;
@@ -726,4 +753,132 @@ export function zasiejProducentowDemo(db, { teraz }) {
     if (!kartaId) throw new Error(`DEMO_PRODUCENCI: brak karty ${sku}`);
     zapiszKarte(db, kartaId, { informacja_bezpieczenstwa: JSON.stringify({ typ: 'TEXT', tekst }) }, { at });
   }
+}
+
+const tekstDemo = (html) => ({ typ: 'tekst', html });
+const slotDemo = (n) => ({ typ: 'zdjecie', adres: n ? `karta:${n}` : '' });
+const SZABLONY_OPISOW_DEMO = [
+  {
+    nazwa: 'Standardowy opis lampy',
+    opisKrotki: '3 sekcje · tekst ze zdjęciem, dwa zdjęcia, specyfikacja',
+    sekcje: [
+      {
+        elementy: [
+          tekstDemo(
+            '<h1>Najważniejsze cechy lampy</h1><p><b>Ręcznie szyty abażur</b> Pracowni Półcień daje ciepłe, rozproszone światło.</p><ul><li>Gotowa do użycia po rozpakowaniu</li><li>Trwały materiał abażuru</li></ul>',
+          ),
+          slotDemo(1),
+        ],
+      },
+      { elementy: [slotDemo(2), slotDemo(3)] },
+      {
+        elementy: [
+          tekstDemo(
+            '<h2>Zawartość zestawu i wymiary</h2><p>Wymiary znajdziesz w parametrach oferty.</p><ol><li>Lampa z abażurem</li><li>Instrukcja użytkowania</li></ol>',
+          ),
+        ],
+      },
+    ],
+  },
+  {
+    nazwa: 'Sekcja: Pakowanie i wysyłka',
+    opisKrotki: '1 sekcja · zdjęcie i opis bezpiecznej dostawy',
+    sekcje: [
+      {
+        elementy: [
+          slotDemo(2),
+          tekstDemo('<h2>Bezpieczna dostawa</h2><p>Każdą lampę pakujemy w karton z przekładkami, a abażur osobno.</p>'),
+        ],
+      },
+    ],
+  },
+  {
+    nazwa: 'Sekcja: Pielęgnacja i gwarancja',
+    opisKrotki: '2 sekcje · sam tekst i pusty slot zdjęcia',
+    sekcje: [
+      {
+        elementy: [
+          tekstDemo(
+            '<h2>Pielęgnacja</h2><p>Abażur czyść suchą, miękką szczotką. Przed czyszczeniem odłącz lampę od prądu.</p>',
+          ),
+        ],
+      },
+      {
+        elementy: [tekstDemo('<h2>Gwarancja</h2><p>Pracownia Półcień udziela 24 miesięcy gwarancji.</p>'), slotDemo(0)],
+      },
+    ],
+  },
+];
+
+/**
+ * Trzy szablony opisów Allegro w bazie demo — tylko gdy tabela jest pusta, więc powtórne wywołanie niczego nie
+ * dokłada i nie nadpisuje szablonów zmienionych w panelu. Zapis przez serwis (ta sama walidacja co ekran).
+ */
+export function zasiejSzablonyOpisowDemo(db, { teraz }) {
+  if (db.prepare('SELECT COUNT(*) AS n FROM szablony_opisow').get().n > 0) return;
+  for (const szablon of SZABLONY_OPISOW_DEMO) {
+    const wynik = zapiszSzablonOpisu(db, { ...szablon, aktor: 'demo', teraz: teraz() });
+    if ('blad' in wynik) throw new Error(`DEMO_SZABLONY_OPISOW: ${wynik.blad}`);
+  }
+}
+
+// Karty abażurów bez EAN i bez oferty na koncie `allegro` w demo.
+const KARTY_PODGLADU_ALLEGRO_DEMO = ['LMP-ABA-002', 'LMP-KAT-062'];
+
+/**
+ * Podgląd ofert Allegro z blokadami do poprawy w miejscu: konto `allegro` z kompletem ustawień ofert (wartości
+ * ze słowników atrapy), kategoria 258 „Abażury” (bez reguł parametrów) na dwóch kartach abażurów bez EAN i bez
+ * oferty na koncie oraz opis kategorii w pamięci konta. Te karty (nowy produkt) dostają te same odmowy wymaganych
+ * parametrów; karty kategorii bez mapy (np. Akcesoria) — odmowę kategorii.
+ */
+export async function zasiejPodgladAllegroDemo(db, { teraz }) {
+  const at = teraz();
+  const konto = 'allegro';
+  const slowniki = ustawieniaOfertKonta(db, konto).slowniki ?? {};
+  zapiszUstawieniaOfertKonta(
+    db,
+    konto,
+    {
+      stalaIlosc: 5,
+      czasWysylkiDni: 2,
+      stawkaVat: '23',
+      zwrotyId: 'atrapa-zwroty-30',
+      reklamacjeId: 'atrapa-rekojmia',
+      slowniki: {
+        ...slowniki,
+        pobranoAt: slowniki.pobranoAt ?? at,
+        zwroty: [{ id: 'atrapa-zwroty-30', nazwa: '30 dni' }],
+        reklamacje: [{ id: 'atrapa-rekojmia', nazwa: 'Rękojmia' }],
+      },
+    },
+    { teraz: at, aktor: 'demo' },
+  );
+  // Kategoria Allegro jako nadpisanie na dwóch kartach (jak wybór w sekcji Allegro karty) — mapa kategorii demo
+  // zostaje bez zmian, inne abażury dalej nie mają kategorii Allegro.
+  const nadpisz = db.prepare(
+    `INSERT INTO karty_allegro (karta_id, kategoria_id, zmieniono_at) VALUES (?, '258', ?)
+    ON CONFLICT (karta_id) DO UPDATE SET kategoria_id = excluded.kategoria_id, zmieniono_at = excluded.zmieniono_at`,
+  );
+  const zrodlo = db.prepare(
+    `INSERT INTO karty_zrodla_pol (karta_id, pole, zrodlo, reczne, zmieniono_at) VALUES (?, 'allegro:kategoria', 'reczne', 1, ?)
+    ON CONFLICT (karta_id, pole) DO UPDATE SET zrodlo = 'reczne', reczne = 1, zmieniono_at = excluded.zmieniono_at`,
+  );
+  for (const sku of KARTY_PODGLADU_ALLEGRO_DEMO) {
+    const karta = db.prepare('SELECT id, ean FROM karty_produktow WHERE sku = ?').get(sku);
+    if (!karta || karta.ean) throw new Error(`DEMO_PODGLAD_ALLEGRO: karta ${sku} nie istnieje albo ma EAN`);
+    nadpisz.run(karta.id, at);
+    zrodlo.run(karta.id, at);
+  }
+  const klient = {
+    pobierzKategorie: async (id) => kategoriaAllegroDemo(id),
+    pobierzParametryKategorii: async (id) => parametryKategoriiAllegroDemo(id),
+  };
+  const opis = await opisKategoriiAllegro({
+    db,
+    klient,
+    polaczenie: konto,
+    kategoriaId: '258',
+    teraz: () => new Date(at),
+  });
+  if (!opis?.lisc) throw new Error('DEMO_PODGLAD_ALLEGRO: brak opisu kategorii 258');
 }

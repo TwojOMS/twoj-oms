@@ -27,7 +27,23 @@ import {
   tekstBrakuCennikaKonta,
 } from '../../domena/cennik-dostaw.js';
 import { trescOferty } from './services/tresc-oferty.js';
-import { bladWyboruCennika, kontaZCennikami, odmowaDlaKonta, TEKST_LISTA_NIEPOBRANA } from './services/cenniki-kont.js';
+import {
+  bladWyboruCennika,
+  kontaZCennikami,
+  nazwaCennikaKonta,
+  odmowaDlaKonta,
+  TEKST_LISTA_NIEPOBRANA,
+} from './services/cenniki-kont.js';
+import { opisKategoriiAllegro } from './services/kategorie-allegro.js';
+import {
+  grupyWspolnychBrakow,
+  kontekstPoprawki,
+  nazwaCennikaWiersza,
+  nazwaPolaWiersza,
+  nazwaPolaWspolnego,
+  polePoprawki,
+  zapiszPoprawkiZPodgladu,
+} from './poprawki-podgladu-allegro.js';
 import { idProduktuErli } from './services/petla-ofert.js';
 import { stronaOdmowy } from '../../core/web/odmowa.js';
 import { fmtDataCzas } from '../../domena/format-daty.js';
@@ -43,6 +59,10 @@ import { BRAK_ZGODY_OFERT, gotowoscOfertAllegro } from '../kanaly/services/ofert
 import { migawkaStanow, przelacznikStanow } from '../../oms/db/stany-magazynowe.js';
 
 const LIMIT_KART_PODGLADU = 200;
+/** Najwięcej opisów kategorii pobieranych z Allegro na jeden podgląd (tylko odczyt). */
+const LIMIT_OPISOW_KATEGORII = 20;
+const TYLKO_ADMIN_POPRAWKI = 'Tylko administrator może zmieniać dane Allegro karty.';
+const ZAPISANO_POPRAWKI = 'Zapisano poprawki — sprawdź podgląd i wystaw';
 const DAWNA_ODMOWA_CENNIKA_ERLI = 'Ustaw cennik dostaw w konfiguratorze konta ERLI.';
 
 /**
@@ -59,17 +79,52 @@ export function mozeWystawiacHurtem(konto) {
 // tylko karta. Domena nie rozróżnia tych przypadków kodem, więc rozpoznajemy je po początku zdania.
 const NAPRAWI_TEKST_KONTA = /^(?:Wpisz informację o bezpieczeństwie|Załączniki bezpieczeństwa należą)/u;
 
+// Adresy odmów domeny (`blad.adres`) i napis odnośnika — człowiek widzi ścieżkę menu, nie adres.
+const NAPISY_ADRESOW = Object.freeze({
+  '/magazyn/kategorie': 'Magazyn → Kategorie Allegro',
+  '/magazyn/producenci#marki': 'Magazyn → Producenci → Marki',
+});
+// Kotwice sekcji karty (`_karta-galeria.ejs`, `_karta-opis.ejs`, `_karta-gpsr.ejs`) dla odmów naprawianych na karcie.
+const KOTWICE_KARTY = Object.freeze({
+  zdjecia: 'zdjecia-karty',
+  'zdjecie-ai': 'zdjecia-karty',
+  opis: 'opis-karty',
+  producent: 'gpsr-karty',
+});
+// Odmowy naprawiane w kroku „Oferty” konfiguratora konta.
+const KODY_KONFIGURATORA = new Set(['ustawienia', 'narzut', 'czas-wysylki', 'ilosc']);
+
 /**
- * Odnośniki przy odmowie podglądu Allegro: gdzie uzupełnić informację o bezpieczeństwie. Ustawienia konta widzi
- * tylko admin — gość demo i inni dostają zdanie, kto to ustawia, zamiast odnośnika, który i tak by ich odbił.
- * @param {{kod: string, tekst: string}} blad
+ * Odnośniki przy odmowie podglądu Allegro: adres z domeny (kategorie, marki), sekcja karty (zdjęcia, opis, GPSR)
+ * albo konfigurator konta. Ustawienia konta widzi tylko admin — gość demo i inni dostają zdanie, kto to ustawia,
+ * zamiast odnośnika, który i tak by ich odbił.
+ * @param {{kod: string, tekst: string, adres?: string}} blad
  * @param {number} kartaId
  * @param {{klucz: string, nazwa?: string}} konto
  * @param {boolean} admin
  * @returns {Array<{adres?: string, napis: string}>}
  */
 export function odnosnikiBledu(blad, kartaId, konto, admin) {
-  if (blad.kod !== 'bezpieczenstwo') return [];
+  const nazwaKonta = konto.nazwa || konto.klucz;
+  if (blad.kod !== 'bezpieczenstwo') {
+    /** @type {Array<{adres?: string, napis: string}>} */
+    const wynik = [];
+    if (blad.adres) wynik.push({ adres: blad.adres, napis: NAPISY_ADRESOW[blad.adres] ?? 'Otwórz' });
+    const kotwica = KOTWICE_KARTY[blad.kod];
+    if (kotwica) wynik.push({ adres: `/magazyn/${kartaId}#${kotwica}`, napis: 'Uzupełnij na karcie' });
+    if (KODY_KONFIGURATORA.has(blad.kod))
+      wynik.push(
+        admin
+          ? {
+              adres: `/ustawienia/integracje/allegro/${encodeURIComponent(konto.klucz)}/oferty`,
+              napis: `Konfigurator konta ${nazwaKonta} — krok Oferty`,
+            }
+          : {
+              napis: `(ustawia administrator: Ustawienia → Integracje → Allegro → konto ${nazwaKonta} → krok Oferty)`,
+            },
+      );
+    return wynik;
+  }
   const odnosniki = [{ adres: `/magazyn/${kartaId}#gpsr-informacja-tytul`, napis: 'Uzupełnij na karcie' }];
   if (!NAPRAWI_TEKST_KONTA.test(blad.tekst)) return odnosniki;
   const nazwa = konto.nazwa || konto.klucz;
@@ -310,6 +365,18 @@ export function opisDostawy(ustawienia, rodzaj, dostawa, karta = null, nazwaWyja
     powod: (powod ?? '') + dopisek,
     odmowa,
   };
+}
+
+/**
+ * Deskryptor pola poprawki z nazwą pola formularza wiersza (`pole.nazwa`, a przy wymiarach `pole.pola[].nazwa`).
+ * @param {number} kartaId
+ * @param {any} pole
+ */
+function poleZNazwami(kartaId, pole) {
+  if (!pole) return null;
+  if (Array.isArray(pole.pola))
+    return { ...pole, pola: pole.pola.map((p) => ({ ...p, nazwa: nazwaPolaWiersza(kartaId, p.pole) })) };
+  return { ...pole, nazwa: nazwaPolaWiersza(kartaId, pole.pole) };
 }
 
 /** Napis drogi produktu (D16) dla podglądu Allegro. */
@@ -602,6 +669,8 @@ export function registerOfertyMagazynu(
         .all(konto.klucz)
         .map((w) => Number(w.karta_id)),
     );
+    const kontoCennikow = kontaZCennikami(db, { kontaAllegro: [{ klucz: konto.klucz }], kontaErli: [], definicje })[0];
+    const reguly = regulyKonta(ustawienia);
     const wiersze = braki.length
       ? []
       : ids.map((id) => {
@@ -612,7 +681,17 @@ export function registerOfertyMagazynu(
             { klucz: konto.klucz, nazwa: konto.nazwa, srodowisko: konto.srodowisko },
             { kontaSrodowiska, migawka, tworzenie: true },
           );
-          const bledy = w.bledy.map((b) => ({ tekst: b.tekst, odnosniki: odnosnikiBledu(b, id, konto, admin) }));
+          // Pola poprawek tylko dla administratora (jak sekcja Allegro karty); reszta widzi tekst i odnośnik.
+          const kontekst = admin && w.karta ? kontekstPoprawki(db, id, konto.srodowisko) : null;
+          // Jeden klucz pola = jedna kontrolka w wierszu (np. `gtin` i `kategoria-bez-produktow` → EAN): pole
+          // rysuje pierwsza odmowa, kolejne zostają z tekstem i odnośnikami — inaczej dwa pola o tej samej nazwie.
+          const klucze = new Set();
+          const bledy = w.bledy.map((b) => {
+            const pole = kontekst ? poleZNazwami(id, polePoprawki(b, kontekst)) : null;
+            const powtorzone = pole != null && klucze.has(pole.pole);
+            if (pole) klucze.add(pole.pole);
+            return { ...b, odnosniki: odnosnikiBledu(b, id, konto, admin), pole: powtorzone ? null : pole };
+          });
           const dostawa = opisDostawy(
             ustawienia,
             'allegro',
@@ -620,9 +699,11 @@ export function registerOfertyMagazynu(
             w.karta,
             nazwaCennikaKarty(db, id, konto.klucz),
           );
-          if (w.karta?.wycofana) bledy.push({ tekst: 'Karta jest wycofana.', odnosniki: [] });
+          if (w.karta?.wycofana)
+            bledy.push({ kod: 'wycofana', tekst: 'Karta jest wycofana.', odnosniki: [], pole: null });
           const maOferte = ofertyKarty(db, id).some((o) => o.kanal === konto.klucz) || wLustrze.has(id);
-          if (maOferte) bledy.push({ tekst: 'Karta ma już ofertę na tym koncie.', odnosniki: [] });
+          if (maOferte)
+            bledy.push({ kod: 'ma-oferte', tekst: 'Karta ma już ofertę na tym koncie.', odnosniki: [], pole: null });
           const zadanie = bledy.length ? null : w.zadanie;
           return {
             id,
@@ -631,6 +712,8 @@ export function registerOfertyMagazynu(
             ostrzezenia: w.ostrzezenia.map((o) => o.tekst),
             zadanie,
             dostawa,
+            cennikWiersza:
+              w.karta && kontoCennikow.cenniki ? cennikWierszaAllegro(id, konto.klucz, w, kontoCennikow, reguly) : null,
             allegro: {
               droga: w.droga ? (DROGI[w.droga] ?? w.droga) : null,
               kategoria: w.zadanie?.category?.id ?? null,
@@ -640,7 +723,30 @@ export function registerOfertyMagazynu(
             },
           };
         });
-    return { ustawienia, braki, wiersze, konfigurator: krok, zrodloIlosci: zrodloIlosci(migawka, ustawienia) };
+    return {
+      ustawienia,
+      braki,
+      wiersze,
+      // Wspólne braki liczone z deskryptorów pól — nie-admin ich nie ma, więc i grup nie dostaje.
+      grupyBrakow: grupyWspolnychBrakow(wiersze),
+      kontoCennikow,
+      konfigurator: krok,
+      zrodloIlosci: zrodloIlosci(migawka, ustawienia),
+    };
+  }
+  /**
+   * Cennik wiersza Allegro w kształcie ERLI: wybór = wyjątek karty dla tego konta, `zKonta` = co dostałaby karta
+   * bez tego wyboru (cennik OMS karty, potem reguły konta), nazwą z listy konta.
+   */
+  function cennikWierszaAllegro(kartaId, konto, w, kontoCennikow, reguly) {
+    const klucz = { kartaId, konto };
+    const wybor = zrodloWyjatkuCennika(db, klucz)?.rodzaj === 'konto' ? (wyjatekCennika(db, klucz) ?? '') : '';
+    const zKonta = wybor
+      ? ((maCennikiOms(db) ? wyjatekKartyOms(db, klucz)?.cennik : null) ??
+        dobierzCennik({ karta: w.karta, reguly }).cennik ??
+        'brak')
+      : (w.dostawa?.cennik ?? 'brak');
+    return { wybor, zKonta: nazwaCennikaKonta(kontoCennikow, zKonta) ?? zKonta, opcje: kontoCennikow.cenniki };
   }
   const zlotowki = (kwota) => `${String(kwota).replace('.', ',')} zł`;
   // Braki konta ERLI, które da się uzupełnić bezpośrednio z podglądu.
@@ -693,16 +799,73 @@ export function registerOfertyMagazynu(
     }
     return { bledy, wpisane };
   }
+  /**
+   * Czy nie-admin przysłał poprawkę Allegro: niepuste pole poprawki (wiersz albo wspólne) albo cennik wiersza inny
+   * niż zapisany. Trasa odmawia wtedy w całości — pola poprawek ma tylko administrator.
+   */
+  function przyslanoPoprawkiAllegro(body, ids, konto) {
+    const niepusty = (v) => (Array.isArray(v) ? v : [v]).some((x) => x != null && String(x).trim() !== '');
+    if (Object.entries(body ?? {}).some(([k, v]) => /^(?:poprawka_\d+__|wspolne__)/.test(k) && niepusty(v)))
+      return true;
+    return ids.some((kartaId) => {
+      const v = body?.[nazwaCennikaWiersza(kartaId)];
+      if (v == null) return false;
+      const klucz = { kartaId, konto };
+      const obecny = zrodloWyjatkuCennika(db, klucz)?.rodzaj === 'konto' ? (wyjatekCennika(db, klucz) ?? '') : '';
+      return String(Array.isArray(v) ? v[0] : v).trim() !== obecny;
+    });
+  }
+  /**
+   * Odmowa „opis kategorii” na podglądzie Allegro: pobiera brakujące opisy (GET, najwyżej LIMIT_OPISOW_KATEGORII
+   * na podgląd) przez klienta konta i przelicza zestaw. Kategoria, której opisu nadal brak (błąd, odmowa Allegro),
+   * zostawia odmowę i dostaje ostrzeżenie w wierszu. Konto bez klienta — bez pobierania.
+   */
+  async function zOpisamiKategorii(req, wybrane, konto, ids, dane) {
+    const klient = wybrane.konto.klient;
+    const kategorieOdmow = (w) =>
+      w.bledy.filter((b) => b.kod === 'opis-kategorii' && b.kategoriaId != null).map((b) => String(b.kategoriaId));
+    const kategorie = [...new Set(dane.wiersze.flatMap(kategorieOdmow))].slice(0, LIMIT_OPISOW_KATEGORII);
+    if (!klient || !kategorie.length) return dane;
+    let pobrano = false;
+    for (const kategoriaId of kategorie) {
+      try {
+        if (await opisKategoriiAllegro({ db, klient, polaczenie: wybrane.konto.klucz, kategoriaId })) pobrano = true;
+      } catch {
+        // Odmowa zostaje, wiersz dostaje ostrzeżenie niżej.
+      }
+    }
+    const nowe = pobrano ? danePodgladu(req, wybrane, konto, ids) : dane;
+    for (const w of nowe.wiersze)
+      for (const kategoriaId of new Set(kategorieOdmow(w)))
+        if (kategorie.includes(kategoriaId))
+          w.ostrzezenia.push(
+            `Nie udało się pobrać opisu kategorii ${kategoriaId} z Allegro — odśwież podgląd później albo pobierz opis w Magazyn → Kategorie.`,
+          );
+    return nowe;
+  }
   function widokPodgladu(
     req,
     reply,
-    { wybrane, konto, ids, dane, token, bledyPol = {}, wpisane = {}, bledyCennikow = {}, wpisaneCenniki = {} },
+    {
+      wybrane,
+      konto,
+      ids,
+      dane,
+      token,
+      bledyPol = {},
+      wpisane = {},
+      bledyCennikow = {},
+      wpisaneCenniki = {},
+      poprawki = {},
+    },
   ) {
     const allegro = wybrane.rodzaj === 'allegro';
     const brakCennika = allegro ? dane.braki.includes('cennik dostaw') : dane.brakCennika;
+    const { grupyBrakow = [], kontoCennikow: _kontoCennikow, ...reszta } = dane;
+    const nazwaKarty = (id) => dane.wiersze.find((w) => w.id === id)?.nazwa ?? `Karta ${id}`;
     return reply.view('magazyn-oferty-podglad.ejs', {
       title: allegro ? 'Oferty Allegro — podgląd' : 'Oferty ERLI — podgląd',
-      ...dane,
+      ...reszta,
       wskazowkaCennika: brakCennika ? czesciTekstuBrakuCennikaKonta(wybrane.konto.nazwa || konto) : null,
       rodzaj: wybrane.rodzaj,
       etykieta: `${allegro ? pomoc.adresKanalu(konto) : `ERLI · ${wybrane.konto.nazwa || konto}`}${allegro && wybrane.konto.srodowisko === 'sandbox' ? ' (sandbox)' : ''}`,
@@ -714,6 +877,21 @@ export function registerOfertyMagazynu(
       // Po odrzuceniu formularz pokazuje wybory operatora, żeby poprawił tylko błędne pole.
       wpisaneCenniki: Object.keys(bledyCennikow).length ? wpisaneCenniki : {},
       aktywacja: null,
+      poprawki: allegro
+        ? {
+            mozeZapisac: uprawniony(req),
+            srodowisko: wybrane.konto.srodowisko,
+            grupy: grupyBrakow.map((g) => ({
+              ...g,
+              nazwa: nazwaPolaWspolnego(g.klucz),
+              pole: { ...g.pole, nazwa: nazwaPolaWspolnego(g.klucz) },
+              karty: g.kartaIds.map((id) => ({ id, nazwa: nazwaKarty(id) })),
+            })),
+            bledy: poprawki.bledy ?? {},
+            wpisane: poprawki.wpisane ?? {},
+            komunikat: poprawki.komunikat ?? null,
+          }
+        : null,
       uzupelnianie: allegro
         ? null
         : {
@@ -754,6 +932,11 @@ export function registerOfertyMagazynu(
       } else {
         token = tokenPodgladu(req, wybrane, konto, ids);
       }
+      const allegro = wybrane.rodzaj === 'allegro';
+      // Poprawki Allegro zapisuje tylko administrator (jak sekcja Allegro karty) — gość demo wystawia hurtem,
+      // ale danych karty nie zmienia.
+      if (allegro && !uprawniony(req) && przyslanoPoprawkiAllegro(req.body, ids, konto))
+        return odmowa(reply, 403, TYLKO_ADMIN_POPRAWKI);
       // Cenniki z wierszy zapisujemy przed budową treści, żeby „Wystaw oferty” wstawił oferty już z nowym cennikiem.
       const cenniki = zapiszCennikiZPodgladu(req, wybrane, konto, ids);
       if (Object.keys(cenniki.bledy).length)
@@ -767,8 +950,48 @@ export function registerOfertyMagazynu(
           wpisaneCenniki: cenniki.wpisane,
         });
       // E2.06: zawsze odczyt i walidacja na nowo, także przy zatwierdzeniu.
-      const allegro = wybrane.rodzaj === 'allegro';
-      const dane = danePodgladu(req, wybrane, konto, ids);
+      let dane = danePodgladu(req, wybrane, konto, ids);
+      if (allegro && akcja === 'podglad') dane = await zOpisamiKategorii(req, wybrane, konto, ids, dane);
+      if (allegro && uprawniony(req)) {
+        // Poprawki z wierszy i wspólnych braków: tylko pola, które podgląd oferuje, całość w jednej transakcji.
+        const wynik = zapiszPoprawkiZPodgladu({
+          db,
+          pomoc,
+          body: req.body,
+          wiersze: dane.wiersze,
+          grupy: dane.grupyBrakow,
+          srodowisko: wybrane.konto.srodowisko,
+          konto,
+          kontoCennikow: dane.kontoCennikow ?? null,
+          aktor: req.konto?.login ?? null,
+        });
+        if (wynik.poprawki && Object.keys(wynik.bledy).length) {
+          // Odrzucony zapis pokazuje wiersze jak zwykły podgląd — z prowizją gotowych ofert.
+          await oplaty.prowizje(wybrane.konto, dane.wiersze);
+          return widokPodgladu(req, reply.code(400), {
+            wybrane,
+            konto,
+            ids,
+            dane,
+            token: tokenPodgladu(req, wybrane, konto, ids),
+            poprawki: { bledy: wynik.bledy, wpisane: wynik.wpisane },
+          });
+        }
+        if (wynik.poprawki) {
+          // Także przy „Wystaw oferty”: po poprawkach wraca podgląd — oferta nie wychodzi z danymi, których
+          // człowiek nie widział w czystym podglądzie.
+          const nowe = await zOpisamiKategorii(req, wybrane, konto, ids, danePodgladu(req, wybrane, konto, ids));
+          await oplaty.prowizje(wybrane.konto, nowe.wiersze);
+          return widokPodgladu(req, reply, {
+            wybrane,
+            konto,
+            ids,
+            dane: nowe,
+            token: tokenPodgladu(req, wybrane, konto, ids),
+            poprawki: { komunikat: ZAPISANO_POPRAWKI },
+          });
+        }
+      }
       if (akcja === 'zatwierdz' && !dane.braki.length) {
         transakcjaOfert(db, () => {
           for (const w of dane.wiersze) {

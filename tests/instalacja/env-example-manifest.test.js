@@ -16,6 +16,10 @@ const WYJATKI = {
   OMS_PROBA_ALLEGRO_SANDBOX: 'piaskownica',
   OMS_HISTORIA_KLASYFIKACJA: 'historia',
   OMS_TWOJEFAKTURY: 'moduł-poza-kopią',
+  // Zmienne modułu Indywidualne znikają z manifestu razem z modułem, więc wyjątki biorą się z manifestu.
+  ...Object.fromEntries(
+    manifest.zmienne.filter((z) => z.wlasciciel === 'indywidualne').map((z) => [z.nazwa, 'moduł-poza-kopią']),
+  ),
 };
 
 const wystepuje = (nazwa) => new RegExp(`^#? ?${nazwa}=`, 'm').test(env);

@@ -1,5 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { DatabaseSync } from 'node:sqlite';
+import type { Ekran } from '../domena/rejestr-ekranow.ts';
+import type { PozycjaUstawien } from '../domena/rejestr-ustawien.ts';
+
+export type { PozycjaUstawien } from '../domena/rejestr-ustawien.ts';
 
 export type Srodowisko = Readonly<Record<string, string | undefined>>;
 
@@ -16,6 +20,18 @@ export type Uprawnienie = {
   readonly role: readonly string[];
 };
 
+export type EkranModulu = Ekran & Uprawnienie;
+
+export type KontekstLicznikaMenu = {
+  readonly db: DatabaseSync;
+  readonly url: string;
+  readonly konto: {
+    readonly id?: number;
+    readonly admin: boolean;
+    readonly uprawnienia: ReadonlySet<string>;
+  } | null;
+};
+
 export type PozycjaMenu = {
   readonly dzial: string;
   readonly grupa?: string;
@@ -23,6 +39,7 @@ export type PozycjaMenu = {
   readonly adres: string;
   readonly uprawnienie: string;
   readonly kolejnosc: number;
+  readonly licznik?: (kontekst: KontekstLicznikaMenu) => number;
 };
 
 export type Zegar = {
@@ -61,6 +78,9 @@ export type ModulOms<K = unknown> = {
   readonly konfiguracja: (env: Srodowisko) => K;
   readonly migracje: readonly Migracja[];
   readonly uprawnienia: readonly Uprawnienie[];
+  /** Ekrany załadowanego modułu oraz role, którym domyślnie przypada ich klucz. */
+  readonly ekrany?: readonly EkranModulu[];
+  readonly ustawienia?: readonly PozycjaUstawien[];
   readonly menu: readonly PozycjaMenu[];
   readonly zbuduj: (ctx: KontekstModulu<K>) => ZbudowanyModul;
 };

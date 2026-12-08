@@ -23,6 +23,7 @@ import { metodaWysylkiZWyboru, PLATNOSCI } from './nowe-zamowienie.js';
 // `stawkaDomyslna` (z Ustawień) podaje trasa — pozycje bez pola `vat` dostają ją, nie wbudowane 23.
 // `zw` (flaga programu wbudowanego) dopuszcza stawkę „zw” — jak na karcie; bez flagi jak dotąd.
 // `zwolniona` (firma zwolniona z VAT) — numer UE nabywcy to nie WDT, ceny bez stawki 0.
+/** @param {unknown} body @param {{stawkaDomyslna?: string|number, zw?: boolean, zwolniona?: boolean}} opcje */
 export function parsujZamowienieZKarty(body = {}, { stawkaDomyslna, zw = false, zwolniona = false } = {}) {
   const kartaId = String(body?.kartaId ?? '').trim();
   if (!kartaId) throw bladOperatora('Żądanie bez identyfikatora karty — nie ma czego oznaczyć.');

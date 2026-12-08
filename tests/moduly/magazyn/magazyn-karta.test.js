@@ -85,7 +85,8 @@ const ilePowiazan = () => db.prepare('SELECT COUNT(*) AS c FROM produkty_sklepow
  * `not.toContain` przechodziloby na pustym napisie.
  */
 function sekcja(body, id) {
-  const wzorzec = new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`);
+  // „Dopisz istniejącą ofertę Allegro” jest zwijanym <details>, reszta paneli to <section>.
+  const wzorzec = new RegExp(`<(section|details)[^>]*id="${id}"[\\s\\S]*?</\\1>`);
   const trafienie = wzorzec.exec(body);
   if (!trafienie) throw new Error(`Na karcie produktu nie ma sekcji „${id}"`);
   return trafienie[0];

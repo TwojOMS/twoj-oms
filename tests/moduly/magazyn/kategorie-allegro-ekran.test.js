@@ -289,6 +289,8 @@ it('podpowiedzi: tylko liście, bez powtórzeń, z nazw kart; marka podpowiada d
   expect(r.statusCode).toBe(200);
   expect(r.body).toContain('Lampy wiszące');
   expect(r.body).toContain('value="257"');
+  // Podpowiedzi radio zostają obok wyszukiwarki kategorii (ten sam formularz).
+  expect(r.body).toMatch(/name="kategoria_id" value="257"[\s\S]*?data-kat-allegro[\s\S]*?name="kategoria_reczna"/);
   expect(r.body).not.toContain('value="256"');
   expect(klienci['allegro-polcien'].dopasujKategorie).toHaveBeenCalledWith('Lampy stołowe');
   expect(klienci['allegro-polcien'].dopasujKategorie).toHaveBeenCalledWith('Lampka biurkowa Półcień');

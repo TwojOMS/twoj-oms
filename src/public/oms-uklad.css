@@ -1016,6 +1016,13 @@
     /* Pole na CALA szerokosc siatki — opis karty scisniety do jednej kolumny z dwunastu
        znakow nie daje sie przeczytac, a to on trafia potem do opisu produktu. */
     .pola--siatka .pole-szerokie { grid-column: 1 / -1; }
+    /* Pole poprawki odmowy Allegro na podgladzie ofert: tuz pod tekstem odmowy, nie na cala szerokosc
+       panelu; wymiary to jedna grupa z legenda. Wspolne braki: karty grupy jako krotka lista. */
+    .pole-poprawki { max-inline-size: 32rem; margin-block: .4rem .9rem; }
+    fieldset.pole-poprawki { min-inline-size: 0; padding: .5rem .8rem .7rem; border: 1px solid var(--ramka); border-radius: .4rem; }
+    fieldset.pole-poprawki legend { padding-inline: .3rem; font-size: .8rem; color: var(--tekst-przygaszony); }
+    .grupa-brakow + .grupa-brakow { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--ramka); }
+    .grupa-brakow__karty { margin: .2rem 0 .5rem; padding-inline-start: 1.2rem; }
     /* Podpowiedz POD polem, nie w etykiecie: wpleciona w etykiete rozpychala ja na dwa
        wiersze i sasiednie pola przestawaly stac w jednej linii. */
     .pola--siatka label .wyjasnienie { font-size: .72rem; line-height: 1.25; }
@@ -2683,3 +2690,27 @@ div.karta-galeria-glowne { display: grid; place-items: center; aspect-ratio: 1; 
 #producent-formularz fieldset { min-inline-size: 0; margin: 0; padding: .6rem .9rem .8rem; border: 1px solid var(--ramka); border-radius: .4rem; }
 #producent-formularz legend { font-weight: 600; padding: 0 .3rem; }
 #producent-formularz fieldset > .podpowiedz { margin: 0 0 .55rem; }
+/* Magazyn → Ustawienia → Szablony opisów Allegro: lepka lista po lewej, formularz z edytorem sekcji po prawej;
+   przy węższym oknie kolumny układają się jedna pod drugą. Edytor sekcji wygląda jak edytor opisu karty. */
+.szab-uklad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.szab-uklad > .panel { margin: 0; min-inline-size: 0; }
+@media (min-width: 64rem) {
+  .szab-uklad { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); }
+  .szab-lista-panel { position: sticky; top: 1rem; }
+}
+.szab-edycja > .panel-glowa { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.szab-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.szab-pozycja { display: grid; gap: .15rem; padding: .6rem .75rem; border: 1px solid var(--ramka); border-radius: .4rem; color: var(--tekst); text-decoration: none; }
+.szab-pozycja:hover { background: var(--hover-wiersza); }
+.szab-pozycja[aria-current] { background: var(--oms-aktywne-tlo); border-color: var(--link); }
+.szab-pozycja span { font-size: .8rem; color: var(--tekst-przygaszony); }
+.szab-meta { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem 1rem; margin-block-end: 1rem; }
+@media (min-width: 48rem) {
+  .szab-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: auto auto; }
+}
+.szab-meta input { min-inline-size: 0; inline-size: 100%; }
+.szab-edytor fieldset { min-inline-size: 0; margin-block: 1rem; padding: 1rem; border: 1px solid var(--ramka-pola); border-radius: .3rem; }
+.szab-edytor .pola { margin-block-end: 1rem; }
+.szab-edytor .pola p { margin-block: 0 .5rem; color: var(--tekst-przygaszony); font-size: .85rem; }
+.szab-edytor .pola :is(textarea, select) { min-inline-size: 0; max-inline-size: 100%; font-size: 1rem; }
+.szab-edytor .przyciski { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .5rem; }

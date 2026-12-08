@@ -1,1 +1,3 @@
-<% if (zrodlaPol[pole]) { %><small class="zrodlo-pola"><%= zrodlaPol[pole] %></small><% } %>
+<%# Źródło pola. W odczycie widać tylko ikonkę „i” (pełny opis w title); tekst stoi obok dopiero w panelu w edycji
+    (.panel--edycja) — w odczycie CSS chowa go wizualnie, czytnik ekranu dalej go czyta. -%>
+<% if (zrodlaPol[pole]) { %><small class="zrodlo-pola" title="Źródło: <%= zrodlaPol[pole] %>"><span class="zrodlo-pola-ikona" aria-hidden="true">i</span><span class="zrodlo-pola-tekst"><%= zrodlaPol[pole] %></span></small><% } %>

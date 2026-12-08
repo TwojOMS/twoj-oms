@@ -74,7 +74,7 @@ function post(url, pola) {
 async function okienkoErli() {
   const r = await app.inject({ url: `/magazyn/${karta}`, headers: jako(db, 'opiekun') });
   expect(r.statusCode).toBe(200);
-  const okienko = [...r.body.matchAll(/<article class="sprzedaz-kanalow-okienko">[\s\S]*?<\/article>/gu)].find(
+  const okienko = [...r.body.matchAll(/<article class="sprzedaz-kanalow-okienko[^"]*">[\s\S]*?<\/article>/gu)].find(
     ([html]) => html.includes('ERLI Półcień'),
   )?.[0];
   expect(okienko).toBeDefined();
@@ -123,13 +123,13 @@ it('blokuje wybór i wysłanie ceny na koncie ERLI tylko do odczytu', async () =
 it('w okienku zarządzanej oferty ERLI pokazuje narzut i przyjmuje ręczną cenę', async () => {
   oferta(ERLI, 'E-1');
   const przed = await okienkoErli();
-  expect(przed).toContain('z karty + 10% (110,00 zł)');
+  expect(przed).toMatch(/kp-kanal-karta-kwota">110,00 zł<\/p>\s*<p class="kp-kanal-karta-sub">\s*z karty \+ 10%/);
   expect(przed).not.toContain('bez ceny');
   const url = `/magazyn/${karta}/cena-kanalu`;
   expect((await post(url, { kanal: ERLI, cena_zl: '106,00' })).statusCode).toBe(303);
   expect(cenyReczneKarty(db, karta).get(ERLI)).toBe(10600);
   const html = await okienkoErli();
-  expect(html).toContain('ręczna 106,00 zł');
+  expect(html).toMatch(/kp-kanal-karta-kwota">106,00 zł<\/p>\s*<p class="kp-kanal-karta-sub">\s*cena ręczna/);
   expect(html).toContain(`action="${url}"`);
   expect(html).toContain(`name="kanal" value="${ERLI}"`);
   expect(html).toMatch(/name="cena_zl"[^>]*value="106,00"/u);
@@ -140,7 +140,7 @@ it('dla niezarządzanej oferty ERLI ukrywa cenę docelową i odmawia zapisu ręc
   const o = oferta(ERLI, 'E-1', 'przejeta');
   zmienOferte(db, o.id, { cenaZOms: true });
   const html = await okienkoErli();
-  expect(html).not.toContain('Cena w kanale:');
+  expect(html).not.toMatch(/z karty \+|cena ręczna|cena nieustalona/);
   expect(html).not.toContain('name="cena_zl"');
   expect((await post(`/magazyn/${karta}/cena-kanalu`, { kanal: ERLI, cena_zl: '106' })).statusCode).toBe(404);
   expect(cenyReczneKarty(db, karta).size).toBe(0);

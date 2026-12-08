@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  EKRANY,
+  ekrany,
   ROLE,
   ekranDlaAdresu,
   ekranyRoli,
@@ -8,10 +8,10 @@ import {
   maDostepDoAdresu,
 } from '../../src/domena/ekrany.js';
 
-describe('EKRANY', () => {
+describe('ekrany rdzenia', () => {
   it('ma 16 ekranow o unikalnych kluczach', () => {
-    expect(EKRANY).toHaveLength(16);
-    expect(new Set(EKRANY.map((e) => e.klucz)).size).toBe(16);
+    expect(ekrany()).toHaveLength(16);
+    expect(new Set(ekrany().map((e) => e.klucz)).size).toBe(16);
   });
 });
 
@@ -35,6 +35,18 @@ describe('ekranDlaAdresu', () => {
     expect(ekranDlaAdresu('/powiadomienia/przesylka%3Ap1/otworz')).toBe('kazdy');
     // Sam prefiks nazwy nie wystarcza — inna trasa o podobnym poczatku zostaje zamknieta.
     expect(ekranDlaAdresu('/powiadomieniax')).toBe(null);
+  });
+
+  it('podgląd opisu jak na Allegro przechodzi bramkę adresu, prawo do rodzaju sprawdza trasa', () => {
+    expect(ekranDlaAdresu('/magazyn/oferty/podglad-opisu')).toBe('kazdy');
+    expect(ekranDlaAdresu('/magazyn/oferty/podglad')).toBe('magazyn');
+    expect(ekranDlaAdresu('/magazyn/oferty/podglad-opisux')).toBe('magazyn');
+  });
+
+  it('podpowiedzi kart przechodzą bramkę adresu, prawo (Magazyn albo szablony opisów) sprawdza trasa', () => {
+    expect(ekranDlaAdresu('/magazyn/karty/podpowiedzi')).toBe('kazdy');
+    expect(ekranDlaAdresu('/magazyn/karty/podpowiedzix')).toBe('magazyn');
+    expect(ekranDlaAdresu('/magazyn/karty/podpowiedzi/1')).toBe('magazyn');
   });
 
   it('SPECYFIKACJA PACZKI zostaje przy zamowieniach, mimo ze brzmi jak dokument', () => {
@@ -130,7 +142,7 @@ describe('wspolne sprawdzenie uprawnienia', () => {
 
   it('trzy bezlinkowe zakresy dokumentow zachowuja kontekst Sprzedazy', () => {
     for (const klucz of ['faktury-zamowienia', 'zwroty-zamowienia', 'pozostale-dokumenty-zamowienia']) {
-      const ekran = EKRANY.find((pozycja) => pozycja.klucz === klucz);
+      const ekran = ekrany().find((pozycja) => pozycja.klucz === klucz);
       expect(ekran).toMatchObject({ href: null, nawigacja: { dzial: 'sprzedaz' } });
     }
   });
@@ -162,8 +174,8 @@ describe('ROLE jako presety', () => {
     expect(ekranyRoli('ksiegowa')).toEqual([]);
   });
 
-  it('ROLE nie wymienia ekranu, ktorego nie ma w EKRANY', () => {
-    const znane = new Set(EKRANY.map((e) => e.klucz));
+  it('ROLE wymienia wyłącznie ekrany z rejestru', () => {
+    const znane = new Set(ekrany().map((e) => e.klucz));
     for (const rola of Object.keys(ROLE)) {
       for (const klucz of ekranyRoli(rola)) expect(znane.has(klucz)).toBe(true);
     }

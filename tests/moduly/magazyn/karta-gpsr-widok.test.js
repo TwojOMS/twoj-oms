@@ -120,13 +120,13 @@ describe('sekcja GPSR na karcie', () => {
     // Po danych karty idzie okno Parametry (to samo kolumna układu), zaraz za nim GPSR — nic innego pomiędzy.
     const sekcje = [...html.slice(dane).matchAll(/<section[^>]*id="([^"]+)"/g)].map((m) => m[1]);
     expect(sekcje.slice(0, 2)).toEqual(['parametry-karty', 'gpsr-karty']);
-    expect(sekcja(html)).toContain('Bezpieczeństwo produktu (GPSR)');
+    expect(sekcja(html)).toContain('<h2 id="gpsr-tytul">Bezpieczeństwo (GPSR)</h2>');
   });
 
   it('bez producenta: komunikat braku z odnośnikiem do słownika producentów', async () => {
     const s = sekcja(await ekran(`/magazyn/${karta()}`));
     expect(s).toContain(`Przypisz producenta marce ${MARKA}`);
-    expect(s).toMatch(/<a href="\/magazyn\/producenci">/);
+    expect(s).toMatch(/<a [^>]*href="\/magazyn\/producenci">/);
   });
 
   it('producent z marki: nazwa, źródło i odnośnik do słownika', async () => {
@@ -140,10 +140,10 @@ describe('sekcja GPSR na karcie', () => {
     }).id;
     przypiszMarki(db, [{ marka: MARKA, producentId: p }]);
     const s = sekcja(await ekran(`/magazyn/${karta()}`));
-    expect(s).toMatch(/Producent:\s*<strong>Pracownia Półcień<\/strong>/);
+    expect(s).toMatch(/<dt>Producent<\/dt>\s*<dd>\s*<strong>Pracownia Półcień<\/strong>/);
     expect(s).toContain(`z marki ${MARKA}`);
     expect(s).toContain('ul. Cienista 2');
-    expect(s).toMatch(/<a href="\/magazyn\/producenci">/);
+    expect(s).toMatch(/<a [^>]*href="\/magazyn\/producenci">/);
     expect(s).not.toContain('Brak producenta');
   });
 
@@ -151,12 +151,14 @@ describe('sekcja GPSR na karcie', () => {
     przypiszAllegro('konto');
     const id = karta();
     let s = sekcja(await ekran(`/magazyn/${id}`));
-    expect(s).toMatch(/Allegro Półcień:\s*producent <strong>Pracownia Półcień sp\. z o\.o\.<\/strong>/);
+    expect(s).toMatch(
+      /<span class="kp-mini-lista-nazwa">Allegro Półcień<\/span>\s*<span>producent <strong>Pracownia Półcień sp\. z o\.o\.<\/strong>/,
+    );
 
     db.prepare('DELETE FROM allegro_marki_gpsr').run();
     s = sekcja(await ekran(`/magazyn/${id}`));
-    const linia = s.match(/<p[^>]*data-konto="allegro_polcien"[^>]*>[\s\S]*?<\/p>/)[0];
-    expect(linia).toContain('class="pasek-uwaga');
+    const linia = s.match(/<li[^>]*data-konto="allegro_polcien"[^>]*>[\s\S]*?<\/li>/)[0];
+    expect(linia).toContain('class="znacznik znacznik--uwaga">brak producenta');
     expect(linia).toContain(MARKA);
     expect(linia).not.toContain('<strong>Pracownia Półcień sp. z o.o.</strong>');
   });
@@ -179,12 +181,12 @@ describe('sekcja GPSR na karcie', () => {
     expect(s).toContain('pusty = tekst domyślny konta');
   });
 
-  it('załączniki z Allegro: liczba i „Zamień na tekst” w zwiniętym formularzu', async () => {
+  it('załączniki z Allegro: liczba i „Zamień na tekst” w ukrytym formularzu edycji', async () => {
     const s = sekcja(await ekran(`/magazyn/${karta(ZALACZNIKI)}`));
     expect(s).toContain('Załączniki z Allegro Półcień (2)');
     expect(s).toMatch(/<button[^>]*name="zastap"[^>]*value="zalaczniki"[^>]*>Zamień na tekst<\/button>/);
-    // Pole tekstu dopiero po rozwinięciu — w środku <details>, nie obok.
-    const zwiniete = s.match(/<details[^>]*>[\s\S]*?<\/details>/)[0];
+    // Pole tekstu dopiero po „Edytuj” — w ukrytym ciele edycji, nie w odczycie.
+    const zwiniete = s.match(/<div[^>]*data-kp-edycja-cialo="gpsr"[^>]*hidden[^>]*>[\s\S]*<\/form>\s*<\/div>/)[0];
     expect(zwiniete).toContain('<textarea');
     expect(s.replace(zwiniete, '')).not.toContain('<textarea');
     // Pusty tekst przy zamianie załączników to odmowa — podpowiedź o tekście domyślnym nie pasuje.
@@ -217,7 +219,7 @@ describe('sekcja GPSR na karcie', () => {
     expect(s).not.toContain('Stary tekst.');
   });
 
-  it('odmowa 400 przy załącznikach: formularz rozwinięty, z wpisanym tekstem', async () => {
+  it('odmowa 400 przy załącznikach: panel w edycji, formularz odsłonięty, z wpisanym tekstem', async () => {
     const id = karta(ZALACZNIKI);
     const za = 'y'.repeat(LIMIT_INFORMACJI_BEZPIECZENSTWA + 1);
     const r = await app.inject({
@@ -228,7 +230,10 @@ describe('sekcja GPSR na karcie', () => {
     });
     expect(r.statusCode).toBe(400);
     const s = sekcja(r.body);
-    expect(s).toMatch(/<details[^>]* open/);
+    expect(s).toContain('class="panel panel--edycja"');
+    const cialo = s.match(/<div[^>]*data-kp-edycja-cialo="gpsr"[^>]*>/)[0];
+    expect(cialo).not.toContain('hidden');
+    expect(s).toMatch(/<button[^>]*data-kp-przelacz="gpsr"[^>]*aria-expanded="true"[^>]*>Zamknij<\/button>/);
     expect(s).toContain(za);
   });
 

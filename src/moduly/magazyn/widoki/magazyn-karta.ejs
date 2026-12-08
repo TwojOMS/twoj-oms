@@ -5,6 +5,13 @@
     sprzedaja (z cenami, odnosnikami i zdjeciami z KAZDEGO kanalu osobno) oraz dopisanie
     oferty Allegro, ktorej dopasowanie nie zlapalo.
 
+    UKŁAD. U góry nagłówek (nazwa, miniatura, „+ Wystaw ofertę”, „Więcej”) z pasem liczb i kont sprzedaży; niżej
+    zakładki WAI-ARIA: Podstawowe, Kanały i oferty, Allegro i opis oraz — tylko przy włączonych stanach — Magazyn
+    i ruchy. Wszystkie panele są w HTML-u od razu: ukryte mają `hidden="until-found"`, więc Ctrl+F i kotwice
+    (#allegro-karty, #stan-karty…) je odkrywają, a bez JavaScriptu `<noscript>` pokazuje całość pod sobą.
+    Otwartą zakładkę wybiera serwer (`aktywnaZakladka` z karta.js) — po odmowie formularza człowiek wraca tam,
+    gdzie pisał.
+
     ⚠️⚠️ EKRAN KARTY JEST DOMYSLNIE DO ODCZYTU. Formularz otwiera dopiero
     „Edytuj" — parametr `?edytuj=dane`, BEZ JavaScriptu, dokladnie tak jak trzy panele karty
     zamowienia (`moduly/zamowienia/widoki/zamowienie.ejs`). Panel w trybie edycji dostaje `panel--edycja`, bo inaczej
@@ -17,7 +24,7 @@
 
     ⚠️ ANI JEDNEGO KOLORU WPISANEGO WPROST — wszystko z palety w public/oms-uklad.css. Paleta ma
     wariant jasny i ciemny, wiec wartosc wpisana tutaj zadzialalaby w jasnym i po cichu
-    zniknela w ciemnym (nikt nie oglada obu naraz).
+    zniknela w ciemnym (nikt nie oglada obu naraz). Układ karty: public/magazyn-karta.css.
 
     ⚠️⚠️ FORMULARZ DANYCH KARTY NIE PISZE DO SKLEPU ANI NA ALLEGRO. Zapis SKU i wymiarow do
     sklepu ma wlasny, obowiazkowy podglad (moduly/magazyn/zapis.js). %>
@@ -25,14 +32,17 @@
 <%# Adres powrotu — `wroc` zwalidowany w trasie (`bezpiecznyWroc`), albo goly
     „/magazyn", gdy go nie bylo albo nie przeszedl bariery adresu. Widok niczego tu nie
     rozstrzyga — dostaje juz gotowy `adresPowrotu`. %>
-<p class="wroc"><a href="<%= adresPowrotu %>">← Magazyn</a></p>
+<p class="wroc"><a href="<%= adresPowrotu %>">← Wróć do listy</a></p>
 
+<%# Nagłówek z h1 idzie przez wspólny partial (jedno miejsce na h1 ekranu); miniatura z metą, akcje i pas liczb
+    to wkładki tej karty. %>
 <%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {
   tytul: karta.nazwa,
-  podtytul: karta.sku || 'bez SKU',
   idNaglowka: 'naglowek-karty',
-  opisHtml: karta.wycofana ? '<span class="plakietka plakietka--wycofana">wycofana ze sprzedaży</span>' : '',
-  akcje: include('_karta-wiecej.ejs', { pasek: false }).trim(),
+  klasaNaglowka: 'kp-hero',
+  opisHtml: include('_karta-naglowek-meta.ejs').trim(),
+  akcje: include('_karta-naglowek-akcje.ejs').trim(),
+  zakladki: include('_karta-pasek-kpi.ejs').trim(),
 }) %>
 
 <% if (wycofanieSprzedazy) { %>
@@ -41,13 +51,50 @@
 <% if (usuniecieOferty) { %>
   <%- include('_karta-usun-oferte.ejs') %>
 <% } %>
-<%- include('_karta-sprzedaz-kanalow.ejs') %>
 
-<%# ——— DANE KARTY ————————————————————————————————————————————————————————————————— %>
-<%# Galeria stoi przed danymi w kodzie: na wąskim ekranie zdjęcie jest pierwsze, a od szerokiego CSS przenosi ją do
-    prawej kolumny obok danych — także w trybie edycji, żeby zdjęcie było widać przy poprawianiu nazwy i opisu. %>
-<div class="karta-dane-uklad">
-<%- include('_karta-galeria.ejs') %>
+<%# ——— ZAKŁADKI ——————————————————————————————————————————————————————————————————
+    Przyciski zakładek działają dopiero z JavaScriptem (public/magazyn-karta.js); bez niego <noscript> niżej chowa
+    pasek i odkrywa wszystkie panele. Zakładka „Magazyn i ruchy” istnieje tylko przy włączonych stanach. %>
+<%
+  const zakladkiKarty = [
+    { klucz: 'podstawowe', etykieta: 'Podstawowe' },
+    { klucz: 'kanaly', etykieta: 'Kanały i oferty', licznik: produkty.length + ofertyKanalu.length },
+    { klucz: 'allegro', etykieta: 'Allegro i opis' },
+  ];
+  if (stanMagazynowy) {
+    zakladkiKarty.push({
+      klucz: 'magazyn',
+      etykieta: 'Magazyn i ruchy',
+      licznik: stanMagazynowy.stan,
+      ton: stanMagazynowy.naMinusie ? 'blad' : stanMagazynowy.plakietka ? 'uwaga' : null,
+    });
+  }
+  // Otwarty panel przyjmuje fokus z klawiatury; ukryty (hidden="until-found" zostaje w układzie) ma tabindex="-1",
+  // żeby Tab nie stawał na pustym, niewidocznym panelu. Przełączanie przestawia to w magazyn-karta.js.
+  const ukryty = (klucz) =>
+    klucz === aktywnaZakladka ? ' tabindex="0"' : ' tabindex="-1" hidden="until-found"';
+%>
+<div class="kp-zakladki-kontener" data-kp-zakladki>
+  <div class="kp-zakladki-pasek" role="tablist" aria-label="Sekcje karty produktu">
+    <% zakladkiKarty.forEach((z) => { const wybrana = z.klucz === aktywnaZakladka; %>
+      <button type="button" role="tab" class="kp-zakladka" id="kp-tab-<%= z.klucz %>" data-kp-tab="<%= z.klucz %>" aria-controls="kp-panel-<%= z.klucz %>" aria-selected="<%= wybrana ? 'true' : 'false' %>" tabindex="<%= wybrana ? 0 : -1 %>">
+        <%= z.etykieta %>
+        <% if (z.licznik !== undefined) { %><span class="kp-zakladka-badge<%= z.ton ? ` kp-zakladka-badge--${z.ton}` : '' %>"><%= z.licznik %></span><% } %>
+      </button>
+    <% }); %>
+  </div>
+
+  <div class="kp-panele">
+    <%# ——— 1. PODSTAWOWE: dane, parametry, GPSR i cennik dostaw po lewej, galeria po prawej ——— %>
+    <div role="tabpanel" class="kp-panel-zakladki" id="kp-panel-podstawowe" data-kp-panel="podstawowe" aria-labelledby="kp-tab-podstawowe"<%- ukryty('podstawowe') %>>
+      <div class="kp-panel-tresc">
+        <div class="kp-siatka-podstawowe">
+          <%# Galeria stoi przed danymi w kodzie: na wąskim oknie zdjęcie jest pierwsze, od szerokiego CSS przenosi ją do
+              prawej, lepkiej kolumny — także w trybie edycji, żeby zdjęcie było widać przy poprawianiu nazwy. %>
+          <aside class="kp-kolumna-prawa" aria-label="Zdjęcia produktu">
+            <%- include('_karta-galeria.ejs') %>
+          </aside>
+          <div class="kp-kolumna-lewa">
 <section class="panel<%= edytujDane ? ' panel--edycja' : '' %>" id="dane-karty">
   <div class="panel-glowa">
     <h2>Dane karty</h2>
@@ -132,36 +179,48 @@
         </div>
       </form>
     <% } else { %>
-      <dl class="dane">
-        <dt>Nazwa</dt><dd><%= karta.nazwa %> <%- include('_zrodlo-pola.ejs', { pole: 'nazwa' }) %></dd>
-        <dt>SKU</dt>
-        <dd><% if (karta.sku) { %><%= karta.sku %><% } else { %><span class="magazyn-brak">bez SKU</span><% } %></dd>
-        <dt>EAN</dt>
-        <dd><% if (karta.ean) { %><%= karta.ean %><% } else { %><span class="magazyn-brak">—</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'ean' }) %></dd>
-        <dt>Cena katalogowa</dt>
-        <dd><% if (karta.cena) { %><%= karta.cena %><% } else { %><span class="magazyn-brak">—</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'cena_gr' }) %></dd>
-        <dt>Stawka VAT</dt>
-        <dd><% if (karta.stawkaVat) { %><%= karta.stawkaVat %>%<% } else { %><span class="magazyn-brak">—</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'stawka_vat' }) %></dd>
-        <%- include('_karta-cena-zakupu.ejs', { podgladCeny: true }) %>
-        <dt>Kategoria główna</dt>
-        <dd><% if (karta.kategoria) { %><%= karta.kategoria %><% } else { %><span class="magazyn-brak">niewybrana</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'kategoria_glowna' }) %></dd>
-        <dt>Marka</dt>
-        <dd><% if (karta.marka) { %><%= karta.marka %><% } else { %><span class="magazyn-brak">niewybrana</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'marka' }) %></dd>
-        <dt>Opis</dt>
-        <dd><% if (karta.opis) { %><%= karta.opis %><% } else { %><span class="magazyn-brak">bez opisu</span><% } %><%- include('_zrodlo-pola.ejs', { pole: zrodlaPol.opis_sekcje_json ? 'opis_sekcje_json' : 'opis' }) %></dd>
-      </dl>
+      <%# Zwarty odczyt: dwie listy obok siebie, gdy lewa kolumna ma miejsce (.kp-dane-siatka), opis pod spodem. %>
+      <div class="kp-dane-siatka">
+        <dl class="kp-dl">
+          <dt>Nazwa</dt><dd><strong><%= karta.nazwa %></strong> <%- include('_zrodlo-pola.ejs', { pole: 'nazwa' }) %></dd>
+          <dt>SKU</dt>
+          <dd><% if (karta.sku) { %><span class="kp-mono"><%= karta.sku %></span><% } else { %><span class="magazyn-brak">bez SKU</span><% } %></dd>
+          <dt>EAN</dt>
+          <dd><% if (karta.ean) { %><%= karta.ean %><% } else { %><span class="magazyn-brak">—</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'ean' }) %></dd>
+          <dt>Kategoria główna</dt>
+          <dd><% if (karta.kategoria) { %><%= karta.kategoria %><% } else { %><span class="magazyn-brak">niewybrana</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'kategoria_glowna' }) %></dd>
+          <dt>Marka</dt>
+          <dd><% if (karta.marka) { %><%= karta.marka %><% } else { %><span class="magazyn-brak">niewybrana</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'marka' }) %></dd>
+        </dl>
+        <dl class="kp-dl">
+          <dt>Cena katalogowa</dt>
+          <dd><% if (karta.cena) { %><strong><%= karta.cena %></strong><% } else { %><span class="magazyn-brak">—</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'cena_gr' }) %></dd>
+          <dt>Stawka VAT</dt>
+          <dd><% if (karta.stawkaVat) { %><%= karta.stawkaVat %>%<% } else { %><span class="magazyn-brak">—</span><% } %><%- include('_zrodlo-pola.ejs', { pole: 'stawka_vat' }) %></dd>
+          <%- include('_karta-cena-zakupu.ejs', { podgladCeny: true }) %>
+        </dl>
+      </div>
+      <div class="kp-opis-katalogowy">
+        <span class="kp-opis-katalogowy-et">Opis<%- include('_zrodlo-pola.ejs', { pole: zrodlaPol.opis_sekcje_json ? 'opis_sekcje_json' : 'opis' }) %></span>
+        <p><% if (karta.opis) { %><%= karta.opis %><% } else { %><span class="magazyn-brak">bez opisu</span><% } %></p>
+      </div>
       <%- include('_karta-cena-zakupu.ejs', { podgladCeny: false }) %>
     <% } %>
     <% if (zrodlaPol.zdjecia) { %><p class="podpowiedz">Zdjęcia <%- include('_zrodlo-pola.ejs', { pole: 'zdjecia' }) %></p><% } %>
   </div>
 </section>
-<%# Okno Parametry stoi w tym samym układzie, pod danymi: CSS daje mu szerokość kolumny danych. %>
-<%- include('_karta-parametry.ejs') %>
-</div>
-<%- include('_karta-gpsr.ejs') %>
-<%- include('_karta-opis.ejs') %>
-<%- include('_karta-allegro.ejs') %>
-<%- include('_karta-cenniki.ejs') %>
+            <%- include('_karta-parametry.ejs') %>
+            <%- include('_karta-gpsr.ejs') %>
+            <%- include('_karta-cenniki.ejs') %>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <%# ——— 2. KANAŁY I OFERTY: ceny i sprzedaż w kanałach, produkty i oferty, dopisanie oferty Allegro ——— %>
+    <div role="tabpanel" class="kp-panel-zakladki" id="kp-panel-kanaly" data-kp-panel="kanaly" aria-labelledby="kp-tab-kanaly"<%- ukryty('kanaly') %>>
+      <div class="kp-panel-tresc">
+<%- include('_karta-sprzedaz-kanalow.ejs') %>
 
 <%# ——— PRODUKTY I OFERTY TEJ KARTY ————————————————————————————————————————————————
     ⚠️ ODNOSNIKI NA ZEWNATRZ ZYJA TUTAJ, na karcie — kazdy produkt prowadzi DO SIEBIE:
@@ -171,57 +230,6 @@
     ⚠️ GALERIA OSOBNO PER PRODUKT, a nie jednym workiem: ta sama karta bywa sfotografowana
     inaczej na sklepie B, inaczej na sklepie A i inaczej na Allegro, a przy kazdym uzyciu zdjecia
     trzeba wiedziec, skad ktore pochodzi. %>
-<% if (stanMagazynowy) { %>
-<%# Stan magazynowy karty; bez włączonych stanów (Ustawienia → Magazyn) sekcji nie ma.
-    Liczbę, historię i klucz formularza liczy trasa — widok tylko wypisuje. %>
-<section class="panel" id="stan-karty">
-  <div class="panel-naglowek">
-    <h2>Stan magazynowy: <span class="<%= stanMagazynowy.naMinusie ? 'stan-minus' : '' %>"><%= stanMagazynowy.stan %> szt.</span>
-      <% if (stanMagazynowy.plakietka) { %><span class="znacznik znacznik--uwaga"><%= stanMagazynowy.plakietka %></span><% } %>
-    </h2>
-  </div>
-  <p class="podpowiedz">Przyjęcia i korekty: <%= stanMagazynowy.ruchy %>, zamówienia: −<%= stanMagazynowy.zuzycie %>.
-    <% if (stanMagazynowy.naMinusie) { %><b>Brak na stanie</b> — zamówienia przyjęte, towaru trzeba dokupić albo poprawić stan korektą.<% } %></p>
-  <% if (stanMagazynowy.zapisanoProg) { %><p class="podpowiedz">Zapisano próg niskiego stanu.</p><% } %>
-  <form method="post" action="<%= stanMagazynowy.adresProgu %>" class="pola prog-stanu">
-    <label for="prog-niskiego-stanu">Ostrzegaj przy stanie ≤
-      <span><input id="prog-niskiego-stanu" name="prog_niskiego_stanu" type="number" min="0" step="1" value="<%= stanMagazynowy.prog ?? '' %>" aria-describedby="prog-niskiego-stanu-pomoc"> szt.</span>
-    </label>
-    <button class="btn btn--drugi" type="submit">Zapisz próg</button>
-  </form>
-  <p id="prog-niskiego-stanu-pomoc" class="podpowiedz">Puste pole wyłącza ostrzeżenie.</p>
-  <% if (stanMagazynowy.blad) { %><p class="pasek-uwaga"><%= stanMagazynowy.blad %></p><% } %>
-  <% if (stanMagazynowy.powtorzony) { %><p class="pasek-uwaga">Nic nie dopisano: ten formularz był już zapisany wcześniej
-    (drugie kliknięcie albo powrót w przeglądarce). Jeśli to nowy ruch — wpisz go jeszcze raz w formularzu niżej.</p><% } %>
-  <form method="post" action="<%= stanMagazynowy.adresRuchu %>" class="pola pola--siatka">
-    <input type="hidden" name="klucz" value="<%= stanMagazynowy.klucz %>">
-    <label>Rodzaj
-      <select name="rodzaj">
-        <option value="przyjecie"<%- stanMagazynowy.wpisane?.rodzaj === 'korekta' ? '' : ' selected' %>>przyjęcie</option>
-        <option value="korekta"<%- stanMagazynowy.wpisane?.rodzaj === 'korekta' ? ' selected' : '' %>>korekta (± sztuk)</option>
-      </select>
-    </label>
-    <label>Ilość (szt.)<input name="ilosc" inputmode="numeric" value="<%= stanMagazynowy.wpisane?.ilosc ?? '' %>" placeholder="np. 10 albo -2"></label>
-    <label>Powód<input name="powod" value="<%= stanMagazynowy.wpisane?.powod ?? '' %>" placeholder="przy korekcie obowiązkowy"></label>
-    <button class="btn btn--glowny" type="submit">Zapisz ruch</button>
-  </form>
-  <% if (stanMagazynowy.historia.length) { %>
-    <div class="ruchy-przewijanie" tabindex="0" role="region" aria-label="Historia ruchów magazynowych">
-    <table class="tresc-lista">
-      <thead><tr><th>Kiedy</th><th>Co</th><th class="liczba">Ilość</th><th>Kto</th><th>Powód</th></tr></thead>
-      <tbody>
-        <% stanMagazynowy.historia.forEach(function (h) { %>
-          <tr><td><%= h.kiedy %></td>
-            <td><% if (h.adres) { %><a href="<%= h.adres %>"><%= h.co %></a><% } else { %><%= h.co %><% } %></td>
-            <td class="liczba"><%= h.ilosc %></td><td><%= h.kto ?? '' %></td><td><%= h.powod ?? '' %></td></tr>
-        <% }); %>
-      </tbody>
-    </table>
-    </div>
-  <% } %>
-</section>
-<% } %>
-
 <section class="panel" id="produkty-karty">
   <div class="panel-glowa">
     <h2>Produkty i oferty — <%= produkty.length + ofertyKanalu.length %> poz.</h2>
@@ -231,52 +239,63 @@
     <% if (usunietoOferte) { %>
       <p class="pasek-info" role="status">Usunięto z OMS zapis oferty <%= usunietoOferte %>.</p>
     <% } %>
+    <%# Oferty kanałów jako zwarta lista wierszy (bez panelu w panelu): po lewej nagłówek, stan, tryb i komunikaty,
+        po prawej wszystkie akcje oferty — te same formularze i uprawnienia co dotąd. %>
+    <% if (ofertyKanalu.length) { %>
+    <ul class="kp-oferty-lista" aria-label="Oferty tej karty w kanałach">
     <% ofertyKanalu.forEach(o => { %>
-      <section class="panel">
-        <div class="panel-glowa"><h3><%= o.naglowek %></h3></div>
-        <div class="panel-cialo">
-          <p>Stan: <%= o.stanTekst %><%= o.wyslanePola?.szkic && o.stan === 'nieaktywna' ? ' (szkic)' : '' %> · Tryb: <%= o.trybTekst %> · Ostatni odczyt: <%= o.odczytTekst %></p>
+      <li class="kp-oferta-wiersz">
+        <div class="kp-oferta-wiersz-glowna">
+          <div class="kp-oferta-wiersz-tytul">
+            <h3><%= o.naglowek %></h3>
+            <span class="znacznik znacznik--<%= o.stan === 'aktywna' ? 'ok' : ['problem', 'blad'].includes(o.stan) ? 'blad' : 'cichy' %>"><%= o.stanTekst %><%= o.wyslanePola?.szkic && o.stan === 'nieaktywna' ? ' (szkic)' : '' %></span>
+            <span class="kp-cichy">Tryb: <%= o.trybTekst %> · Ostatni odczyt: <%= o.odczytTekst %></span>
+          </div>
           <% if (o.czeka) { %><p class="pasek-uwaga"><%= o.czeka.tekst %><% if (o.czeka.krok && mozeEdytowacOferty) { %> <a href="<%= o.czeka.krok %>">Włącz oferty konta w kroku Oferty</a><% } %></p><% } %>
           <% if (o.wyslanePola?.zdejmij) { %><p class="pasek-uwaga">Zlecono zdjęcie oferty. OMS nie będzie przywracać ilości.</p><% } %>
           <% if (o.aktywacjaZlecona) { %><p class="pasek-uwaga">Zlecono aktywację szkicu — wyśle ją pętla ofert.</p><% } %>
           <% o.problemy.forEach(p => { %><p class="pasek-uwaga"><%= p.tekst ?? (Array.isArray(p.bledy) ? p.bledy.map(b => b.tekst ?? b).join(' ') : p.kod ?? p) %></p><% }); %>
           <% if (o.blad) { %><p class="pasek-blokada"><%= o.blad %></p><% } %>
-          <% if (o.tryb === 'obserwowana' && o.cenaZOms) { %><p>Oferta obserwowana — <span class="znacznik">cena z OMS</span> OMS prowadzi tylko jej cenę, resztę zmieniasz w Allegro.</p>
-          <% } else if (o.tryb === 'obserwowana') { %><p>Oferta obserwowana — OMS tylko ją odczytuje.</p><% } %>
-          <% if (mozeEdytowacOferty && o.tryb === 'obserwowana' && o.kontoAllegro) { %>
-            <% if (o.cenaZOms) { %>
-            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/oddaj-cene" aria-label="Oddanie ceny Allegro dla oferty <%= o.naglowek %>"><button class="btn" type="submit">Oddaj cenę Allegro</button></form>
-            <% } else { %>
-            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/steruj-cena/podglad" aria-label="Sterowanie ceną oferty <%= o.naglowek %>"><button class="btn" type="submit">Steruj ceną</button></form>
-            <% } %>
-          <% } %>
-          <% if (mozeEdytowacOferty && o.tryb === 'obserwowana' && o.kontoErli) { %>
-            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/objecie/podglad" aria-label="Objęcie zarządzaniem oferty <%= o.naglowek %>"><button class="btn" type="submit">Obejmij zarządzaniem</button></form>
-          <% } %>
-          <% if (mozeEdytowacOferty && o.aktywuj && o.kontoAllegro) { %>
-            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/aktywuj" aria-label="Aktywacja szkicu oferty <%= o.naglowek %>"><button class="btn btn--glowny" type="submit">Aktywuj w Allegro</button></form>
-          <% } %>
-          <% if (mozeEdytowacOferty && o.zdejmij) { %>
-            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/zdejmij" aria-label="Zdjęcie oferty <%= o.naglowek %>"><button class="btn" type="submit">Zdejmij ofertę</button></form>
-          <% } %>
-          <% if (mozeEdytowacOferty && o.wznow) { %>
-            <form class="w-linii" method="post" action="/magazyn/problemy-ofert/<%= o.id %>/wznow" aria-label="Wznów ofertę <%= o.naglowek %>"><button class="btn btn--glowny" type="submit">Wznów</button></form>
-          <% } %>
-          <% if (mozeEdytowacOferty && o.ponow) { %>
-            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/ponow" aria-label="Ponowienie oferty <%= o.naglowek %>"><button class="btn" type="submit">Wyślij ponownie</button></form>
-          <% } %>
+          <% if (o.tryb === 'obserwowana' && o.cenaZOms) { %><p class="kp-cichy">Oferta obserwowana — <span class="znacznik">cena z OMS</span> OMS prowadzi tylko jej cenę, resztę zmieniasz w Allegro.</p>
+          <% } else if (o.tryb === 'obserwowana') { %><p class="kp-cichy">Oferta obserwowana — OMS tylko ją odczytuje.</p><% } %>
           <% if (mozeEdytowacOferty && o.duplikat) { %>
             <p class="pasek-uwaga">Allegro ma kilka ofert tej karty. Wybierz jedną z ofert w Allegro albo w „Przeglądzie zapisów do Allegro” (Ustawienia → Integracje) — ponowienie założyłoby kolejną.</p>
           <% } %>
           <% if (mozeEdytowacOferty && o.brakWAllegro) { %>
             <p class="pasek-uwaga"><%= o.brakWAllegro %></p>
           <% } %>
+        </div>
+        <div class="kp-oferta-akcje">
+          <% if (mozeEdytowacOferty && o.tryb === 'obserwowana' && o.kontoAllegro) { %>
+            <% if (o.cenaZOms) { %>
+            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/oddaj-cene" aria-label="Oddanie ceny Allegro dla oferty <%= o.naglowek %>"><button class="btn btn--maly" type="submit">Oddaj cenę Allegro</button></form>
+            <% } else { %>
+            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/steruj-cena/podglad" aria-label="Sterowanie ceną oferty <%= o.naglowek %>"><button class="btn btn--maly" type="submit">Steruj ceną</button></form>
+            <% } %>
+          <% } %>
+          <% if (mozeEdytowacOferty && o.tryb === 'obserwowana' && o.kontoErli) { %>
+            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/objecie/podglad" aria-label="Objęcie zarządzaniem oferty <%= o.naglowek %>"><button class="btn btn--maly" type="submit">Obejmij zarządzaniem</button></form>
+          <% } %>
+          <% if (mozeEdytowacOferty && o.aktywuj && o.kontoAllegro) { %>
+            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/aktywuj" aria-label="Aktywacja szkicu oferty <%= o.naglowek %>"><button class="btn btn--glowny btn--maly" type="submit">Aktywuj w Allegro</button></form>
+          <% } %>
+          <% if (mozeEdytowacOferty && o.zdejmij) { %>
+            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/zdejmij" aria-label="Zdjęcie oferty <%= o.naglowek %>"><button class="btn btn--maly" type="submit">Zdejmij ofertę</button></form>
+          <% } %>
+          <% if (mozeEdytowacOferty && o.wznow) { %>
+            <form class="w-linii" method="post" action="/magazyn/problemy-ofert/<%= o.id %>/wznow" aria-label="Wznów ofertę <%= o.naglowek %>"><button class="btn btn--glowny btn--maly" type="submit">Wznów</button></form>
+          <% } %>
+          <% if (mozeEdytowacOferty && o.ponow) { %>
+            <form class="w-linii" method="post" action="/magazyn/<%= karta.id %>/oferty/<%= o.id %>/ponow" aria-label="Ponowienie oferty <%= o.naglowek %>"><button class="btn btn--maly" type="submit">Wyślij ponownie</button></form>
+          <% } %>
           <% if (mozeZmieniacSprzedaz && o.brakWAllegro) { %>
-            <p><a class="btn btn--groza" href="/magazyn/<%= karta.id %>?usun-oferte=<%= o.id %>#potwierdz-usuniecie-oferty">Usuń z OMS</a></p>
+            <a class="btn btn--groza btn--maly" href="/magazyn/<%= karta.id %>?usun-oferte=<%= o.id %>#potwierdz-usuniecie-oferty">Usuń z OMS</a>
           <% } %>
         </div>
-      </section>
+      </li>
     <% }); %>
+    </ul>
+    <% } %>
     <% if (!produkty.length && !ofertyKanalu.length) { %>
       <p class="pusto">
         Ta karta nie ma jeszcze ani jednego przypiętego produktu — nie ma więc skąd wziąć
@@ -376,13 +395,17 @@
     nie trafia. Bez pola szukania kazde powiazanie to przewijanie pelnej listy.
 
     ⚠️ PODPOWIEDZ NICZEGO NIE WIAZE — wiaze klikniecie „Przypnij". Ocena obok jest
-    PODPOWIEDZIA, nie decyzja, i liczy ja ta sama funkcja, co na ekranie powiazan. %>
-<section class="panel" id="dopisz-oferte">
-  <div class="panel-glowa">
-    <h2 id="dopisz-oferte-tytul">Dopisz ofertę Allegro</h2>
-    <span class="dopisek">produkty ze sklepu wiąże import (Magazyn → Importuj), nie ten ekran</span>
-  </div>
+    PODPOWIEDZIA, nie decyzja, i liczy ja ta sama funkcja, co na ekranie powiazan.
+
+    Zwiniete domyslnie (<details>); otwarte, gdy czlowiek wlasnie z niego korzysta: szuka, ma kandydatow,
+    dostal odmowe albo przed chwila przypial oferte — inaczej odpowiedz serwera schowalaby sie po przeladowaniu. %>
+<% const otworzDopisz = szukamy || kandydaci.length > 0 || Boolean(bladPowiazania) || Boolean(przypietoOferte); %>
+<details class="panel kp-dopisz-details" id="dopisz-oferte"<% if (otworzDopisz) { %> open<% } %>>
+  <summary class="panel-glowa kp-dopisz-summary">
+    <h2 id="dopisz-oferte-tytul">Dopisz istniejącą ofertę Allegro</h2>
+  </summary>
   <div class="panel-cialo">
+    <p class="kp-cichy">Produkty ze sklepu wiąże import (Magazyn → Importuj), nie ten ekran.</p>
     <% if (bladPowiazania) { %>
       <p class="pasek-uwaga" role="alert"><%= bladPowiazania %></p>
     <% } else if (przypietoOferte) { %>
@@ -467,4 +490,88 @@
       </table>
     <% } %>
   </div>
-</section>
+</details>
+      </div>
+    </div>
+
+    <%# ——— 3. ALLEGRO I OPIS ——— %>
+    <div role="tabpanel" class="kp-panel-zakladki" id="kp-panel-allegro" data-kp-panel="allegro" aria-labelledby="kp-tab-allegro"<%- ukryty('allegro') %>>
+      <div class="kp-panel-tresc">
+        <%- include('_karta-allegro.ejs') %>
+        <%- include('_karta-opis.ejs') %>
+      </div>
+    </div>
+
+<% if (stanMagazynowy) { %>
+    <%# ——— 4. MAGAZYN I RUCHY — tylko przy włączonych stanach (Ustawienia → Magazyn).
+        Po lewej stan, ruch i próg niskiego stanu, po prawej przewijana historia. Liczbę, historię i klucz
+        formularza liczy trasa — widok tylko wypisuje. ——— %>
+    <div role="tabpanel" class="kp-panel-zakladki" id="kp-panel-magazyn" data-kp-panel="magazyn" aria-labelledby="kp-tab-magazyn"<%- ukryty('magazyn') %>>
+      <div class="kp-panel-tresc">
+        <div class="kp-siatka-magazyn" id="stan-karty">
+          <section class="panel" aria-labelledby="stan-karty-tytul">
+            <div class="panel-naglowek">
+              <h2 id="stan-karty-tytul">Stan magazynowy: <span class="<%= stanMagazynowy.naMinusie ? 'stan-minus' : '' %>"><%= stanMagazynowy.stan %> szt.</span>
+                <% if (stanMagazynowy.plakietka) { %><span class="znacznik znacznik--uwaga"><%= stanMagazynowy.plakietka %></span><% } %>
+              </h2>
+            </div>
+            <p class="podpowiedz">Przyjęcia i korekty: <%= stanMagazynowy.ruchy %>, zamówienia: −<%= stanMagazynowy.zuzycie %>.
+              <% if (stanMagazynowy.naMinusie) { %><b>Brak na stanie</b> — zamówienia przyjęte, towaru trzeba dokupić albo poprawić stan korektą.<% } %></p>
+            <% if (stanMagazynowy.blad) { %><p class="pasek-uwaga"><%= stanMagazynowy.blad %></p><% } %>
+            <% if (stanMagazynowy.powtorzony) { %><p class="pasek-uwaga">Nic nie dopisano: ten formularz był już zapisany wcześniej
+              (drugie kliknięcie albo powrót w przeglądarce). Jeśli to nowy ruch — wpisz go jeszcze raz w formularzu niżej.</p><% } %>
+            <form method="post" action="<%= stanMagazynowy.adresRuchu %>" class="pola pola--siatka">
+              <input type="hidden" name="klucz" value="<%= stanMagazynowy.klucz %>">
+              <label>Rodzaj
+                <select name="rodzaj">
+                  <option value="przyjecie"<%- stanMagazynowy.wpisane?.rodzaj === 'korekta' ? '' : ' selected' %>>przyjęcie</option>
+                  <option value="korekta"<%- stanMagazynowy.wpisane?.rodzaj === 'korekta' ? ' selected' : '' %>>korekta (± sztuk)</option>
+                </select>
+              </label>
+              <label>Ilość (szt.)<input name="ilosc" inputmode="numeric" value="<%= stanMagazynowy.wpisane?.ilosc ?? '' %>" placeholder="np. 10 albo -2"></label>
+              <label>Powód<input name="powod" value="<%= stanMagazynowy.wpisane?.powod ?? '' %>" placeholder="przy korekcie obowiązkowy"></label>
+              <button class="btn btn--glowny" type="submit">Zapisz ruch</button>
+            </form>
+            <div class="kp-stan-prog-sekcja">
+              <% if (stanMagazynowy.zapisanoProg) { %><p class="podpowiedz">Zapisano próg niskiego stanu.</p><% } %>
+              <form method="post" action="<%= stanMagazynowy.adresProgu %>" class="pola prog-stanu">
+                <label for="prog-niskiego-stanu">Ostrzegaj przy stanie ≤
+                  <span><input id="prog-niskiego-stanu" name="prog_niskiego_stanu" type="number" min="0" step="1" value="<%= stanMagazynowy.prog ?? '' %>" aria-describedby="prog-niskiego-stanu-pomoc"> szt.</span>
+                </label>
+                <button class="btn btn--drugi" type="submit">Zapisz próg</button>
+              </form>
+              <p id="prog-niskiego-stanu-pomoc" class="podpowiedz">Puste pole wyłącza ostrzeżenie.</p>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="historia-ruchow-tytul">
+            <div class="panel-naglowek"><h2 id="historia-ruchow-tytul">Historia ruchów</h2></div>
+            <% if (stanMagazynowy.historia.length) { %>
+              <div class="ruchy-przewijanie" tabindex="0" role="region" aria-label="Historia ruchów magazynowych">
+              <table class="tresc-lista">
+                <thead><tr><th>Kiedy</th><th>Co</th><th class="liczba">Ilość</th><th>Kto</th><th>Powód</th></tr></thead>
+                <tbody>
+                  <% stanMagazynowy.historia.forEach(function (h) { %>
+                    <tr><td><%= h.kiedy %></td>
+                      <td><% if (h.adres) { %><a href="<%= h.adres %>"><%= h.co %></a><% } else { %><%= h.co %><% } %></td>
+                      <td class="liczba"><%= h.ilosc %></td><td><%= h.kto ?? '' %></td><td><%= h.powod ?? '' %></td></tr>
+                  <% }); %>
+                </tbody>
+              </table>
+              </div>
+            <% } else { %>
+              <p class="podpowiedz">Jeszcze bez ruchów — pierwszy zapisz formularzem obok.</p>
+            <% } %>
+          </section>
+        </div>
+      </div>
+    </div>
+<% } %>
+  </div>
+</div>
+
+<%- include('_karta-wystaw-dialog.ejs') %>
+
+<%# Bez JavaScriptu zakładki nie przełączą się, więc pasek znika, a wszystkie panele stoją jeden pod drugim.
+    Tak samo „Edytuj”/„Zmień” paneli GPSR i cenników: przełącznik znika, a formularz stoi odsłonięty pod odczytem. %>
+<noscript><style>.kp-zakladki-pasek { display: none; } .kp-panele { gap: 1rem; } .kp-panel-zakladki { grid-area: auto; } .kp-panel-zakladki[hidden] { display: block !important; content-visibility: visible !important; pointer-events: auto; } [data-kp-edycja-cialo][hidden] { display: block !important; } [data-kp-przelacz] { display: none; }</style></noscript>
+<script type="module" src="<%= zasob('magazyn-karta.js') %>"></script>

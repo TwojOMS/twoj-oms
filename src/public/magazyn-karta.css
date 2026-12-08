@@ -1,0 +1,1286 @@
+/* Układ karty produktu w Magazynie (/magazyn/:id): nagłówek z miniaturą i „+ Wystaw ofertę”, pas liczb i kont,
+   zakładki, siatki zakładek i okno „Wystaw ofertę”. Ładowany tylko przy `arkuszKartyMagazynu` (layout-oms.ejs).
+   Priorytet: monitor 1280–1920 px; przy ~1024 px siatki składają się do jednej kolumny.
+   ⚠️ Barwy wyłącznie ze zmiennych palety public/oms-uklad.css — jasny i ciemny motyw. */
+
+/* ——— NAGŁÓWEK (Hero) ——————————————————————————————————————————————————————————————
+   h1 daje wspólny partial _naglowek-ekranu.ejs; tutaj tylko miniatura obok nazwy i meta pod nią. */
+.kp-hero {
+  background: var(--powierzchnia);
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  margin-block-end: 0.85rem;
+}
+
+.kp-hero .naglowek-ekranu__wiersz {
+  padding: 0.7rem 1rem;
+  margin: 0;
+  align-items: center;
+}
+
+.kp-hero .naglowek-ekranu__tytul {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.2rem;
+  min-inline-size: 0;
+}
+
+.kp-hero .naglowek-ekranu__tytul h1 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Wkładka z miniaturą i metą nie tworzy własnego pudełka: miniatura idzie do kolumny 1, meta pod nazwę. */
+.kp-hero .naglowek-ekranu__tytul > div.naglowek-ekranu__podtytul {
+  display: contents;
+}
+
+.kp-hero-miniatura {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border: 1px solid var(--ramka);
+  border-radius: 6px;
+  background: var(--powierzchnia-2);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--tekst-przygaszony);
+  text-decoration: none;
+}
+
+.kp-hero-miniatura img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+a.kp-hero-miniatura:hover {
+  border-color: var(--marka);
+}
+
+.kp-hero-meta {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-mono {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.78rem;
+  padding: 0.06rem 0.35rem;
+  border-radius: 4px;
+  background: var(--powierzchnia-2);
+  border: 1px solid var(--ramka);
+  color: var(--tekst);
+}
+
+.kp-meta-sep {
+  color: var(--ramka-pola);
+}
+
+.kp-hero .naglowek-ekranu__akcje {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.kp-btn-wystaw {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ——— PAS LICZB I KONT ——————————————————————————————————————————————————————————— */
+.kp-pas-stanow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem 1rem;
+  background: var(--powierzchnia-2);
+  border-block-start: 1px solid var(--ramka);
+  border-radius: 0 0 8px 8px;
+}
+
+.kp-metryki {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.25rem 0;
+}
+
+.kp-metryka {
+  display: grid;
+  gap: 0.05rem;
+  padding: 0.15rem 0.65rem 0.15rem 0;
+  margin-inline-end: 0.65rem;
+  border-inline-end: 1px solid var(--ramka);
+  color: var(--tekst);
+  text-decoration: none;
+}
+
+.kp-metryka:last-child {
+  border-inline-end: 0;
+  margin-inline-end: 0;
+  padding-inline-end: 0;
+}
+
+.kp-metryka:hover .kp-metryka-val {
+  color: var(--link);
+}
+
+.kp-metryka-et {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-metryka-val {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.kp-val--uwaga {
+  color: var(--uwaga-tekst);
+}
+.kp-val--blad {
+  color: var(--blad-tekst);
+}
+
+.kp-metryka-sub {
+  font-size: 0.74rem;
+  color: var(--tekst-przygaszony);
+  white-space: nowrap;
+}
+
+.kp-kanaly-pasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-inline-start: auto;
+}
+
+.kp-kanal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--ramka);
+  background: var(--powierzchnia);
+  color: var(--tekst);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+a.kp-kanal-chip:hover,
+button.kp-kanal-chip:hover {
+  border-color: var(--marka);
+  background: var(--hover-wiersza);
+}
+
+button.kp-kanal-chip {
+  cursor: pointer;
+}
+
+.kp-kanal-chip-logo {
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 3px;
+}
+
+.kp-kanal-chip-stan {
+  font-size: 0.74rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-kanal-chip--wystaw {
+  border-style: dashed;
+  border-color: var(--marka);
+}
+
+.kp-kanal-chip--wystaw .kp-kanal-chip-stan {
+  color: var(--link);
+  font-weight: 600;
+}
+
+.kp-kanal-chip--aktywna .kp-kanal-chip-stan {
+  color: var(--ok-tekst);
+  font-weight: 600;
+}
+
+.kp-kanal-chip--problem {
+  border-color: var(--blad-ramka);
+  background: var(--blad-tlo-jasne);
+}
+
+.kp-kanal-chip--problem .kp-kanal-chip-stan {
+  color: var(--blad-tekst);
+  font-weight: 600;
+}
+
+.kp-kanal-chip--szkic {
+  border-color: var(--uwaga-kreska);
+  background: var(--uwaga-tlo);
+}
+
+.kp-kanal-chip--szkic .kp-kanal-chip-stan {
+  color: var(--uwaga-tekst);
+  font-weight: 600;
+}
+
+/* ——— ZAKŁADKI (WAI-ARIA Tabs + hidden="until-found") ————————————————————————————— */
+.kp-zakladki-kontener {
+  min-inline-size: 0;
+}
+
+.kp-zakladki-pasek {
+  display: flex;
+  gap: 0.2rem;
+  border-block-end: 1px solid var(--ramka);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.kp-zakladka {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--tekst-przygaszony);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kp-zakladka:hover {
+  color: var(--tekst);
+  background: var(--powierzchnia-2);
+  border-radius: 6px 6px 0 0;
+}
+
+.kp-zakladka[aria-selected='true'] {
+  color: var(--link);
+}
+
+.kp-zakladka[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--link);
+}
+
+.kp-zakladka:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
+.kp-zakladka-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.3rem;
+  padding: 0.06rem 0.38rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--powierzchnia-2);
+  color: var(--tekst-przygaszony);
+}
+
+.kp-zakladka-badge--uwaga {
+  background: var(--uwaga-tlo);
+  color: var(--uwaga-tekst);
+}
+.kp-zakladka-badge--blad {
+  background: var(--blad-tlo);
+  color: var(--blad-tekst);
+}
+
+/* Panele leżą w jednej komórce siatki. Ukryty panel z hidden="until-found" ma content-visibility: hidden, więc
+   nadal jest w układzie — nie może łapać kliknięć ani rozpychać wiersza (błąd z warsztatu). */
+.kp-panele {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kp-panel-zakladki {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+.kp-panel-zakladki[hidden] {
+  pointer-events: none;
+  align-self: start;
+}
+
+.kp-panel-zakladki:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.kp-panel-tresc {
+  padding-block-start: 0.9rem;
+  display: grid;
+  gap: 0.9rem;
+  min-inline-size: 0;
+}
+
+.kp-panel-tresc .panel {
+  margin: 0;
+}
+
+/* ——— ZAKŁADKA „PODSTAWOWE”: lewa kolumna robocza + lepka galeria po prawej ——————————————— */
+.kp-siatka-podstawowe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(24rem, 32rem);
+  gap: 1rem;
+  align-items: start;
+}
+
+.kp-kolumna-lewa {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  gap: 0.9rem;
+  min-inline-size: 0;
+  container: kp-lewa / inline-size;
+}
+
+.kp-kolumna-lewa > .panel {
+  margin: 0;
+}
+
+/* Galeria stoi w kodzie przed danymi (wąskie okno: zdjęcie pierwsze); na szerokim idzie do prawej kolumny. */
+.kp-kolumna-prawa {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 0.85rem;
+  min-inline-size: 0;
+}
+
+.kp-kolumna-prawa > .panel {
+  margin: 0;
+}
+
+/* Dane karty dwiema kolumnami, gdy lewa kolumna ma miejsce (Container Query, nie szerokość okna). */
+.kp-dane-siatka {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 1.75rem;
+}
+
+@container kp-lewa (inline-size >= 40rem) {
+  .kp-dane-siatka {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* == Panele read-first == */
+/* Odczytowy wygląd paneli Podstawowe i Kanały: domyślnie zwarty odczyt, formularz dopiero po „Edytuj”/„Zmień”
+   (przełącznik [data-kp-przelacz] i .panel--edycja w magazyn-karta.js). Kolory tylko ze zmiennych oms-uklad.css. */
+
+/* Lista „etykieta — wartość” w odczycie */
+.kp-dl {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 9.5rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.45rem 0.75rem;
+  margin: 0;
+}
+
+.kp-dl dt {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-dl dd {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+}
+
+.kp-opis-katalogowy {
+  margin-block-start: 0.8rem;
+  padding-block-start: 0.7rem;
+  border-top: 1px solid var(--ramka);
+}
+
+.kp-opis-katalogowy-et {
+  display: block;
+  margin-block-end: 0.25rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-opis-katalogowy p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+/* Źródło pola: w odczycie tylko „i” (opis w title), tekst schowany dla oka, ale nie dla czytnika;
+   w panelu w edycji tekst wraca obok etykiety, a „i” znika. */
+#dane-karty .zrodlo-pola,
+.zrodlo-pola {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 0.3rem;
+  vertical-align: middle;
+}
+
+.zrodlo-pola-ikona {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 1px solid var(--ramka);
+  border-radius: 999px;
+  background: var(--powierzchnia-2);
+  color: var(--tekst-przygaszony);
+  font-size: 0.66rem;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1;
+  cursor: help;
+}
+
+.panel:not(.panel--edycja) .zrodlo-pola-tekst {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.panel--edycja .zrodlo-pola-tekst {
+  font-size: 0.75rem;
+  color: var(--tekst-przygaszony);
+}
+
+.panel--edycja .zrodlo-pola-ikona {
+  display: none;
+}
+
+/* Nagłówek panelu: ciche linki i „Edytuj”/„Zmień” */
+.kp-panel-akcje {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-inline-size: 0;
+}
+
+.kp-panel-akcje .link-edytuj.kp-link-btn {
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+
+.kp-panel-akcje .link-edytuj.kp-link-btn:hover {
+  text-decoration: underline;
+}
+
+.kp-glowa-link {
+  font-size: 0.78rem;
+  color: var(--tekst-przygaszony);
+  text-decoration: none;
+}
+
+.kp-glowa-link:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.kp-cichy {
+  font-size: 0.82rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-blok {
+  display: block;
+}
+
+.kp-mini-lista {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kp-mini-lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  font-size: 0.86rem;
+}
+
+.kp-mini-lista-nazwa {
+  min-inline-size: 8.5rem;
+  font-weight: 500;
+}
+
+.kp-mini-link {
+  font-size: 0.8rem;
+  color: var(--link);
+  text-decoration: none;
+}
+
+.kp-mini-link:hover {
+  text-decoration: underline;
+}
+
+.kp-skrot-tekstu {
+  display: -webkit-box;
+  overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 0.88rem;
+}
+
+.kp-edycja-blok {
+  margin-block-start: 0.85rem;
+  padding-block-start: 0.85rem;
+  border-top: 1px solid var(--ramka);
+}
+
+.kp-edycja-blok .stopka-edycji {
+  margin-block-start: 0.75rem;
+}
+
+/* Cennik dostaw: zwarta tabela konto / aktywny cennik / skąd */
+.kp-cennik-karty {
+  margin: 0 0 0.6rem;
+  font-size: 0.88rem;
+}
+
+.kp-tabela-zwarta th,
+.kp-tabela-zwarta td {
+  padding-block: 0.35rem;
+  font-size: 0.86rem;
+}
+
+/* Ceny i sprzedaż w kanałach: kafelek na konto */
+.kp-kanal-karta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.kp-kanal-karta h3 {
+  margin: 0;
+}
+
+.kp-kanal-karta p {
+  margin: 0;
+}
+
+.kp-kanal-karta-gora {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kp-kanal-karta-stan {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-kanal-karta-cena-blok {
+  display: grid;
+  gap: 0.1rem;
+}
+
+/* Z przodkiem — inaczej wygrywa `.sprzedaz-kanalow-okienko p` z oms-uklad.css. */
+.kp-kanal-karta .kp-kanal-karta-kwota {
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.kp-kanal-karta .kp-kanal-karta-sub {
+  font-size: 0.78rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-kanal-karta .kp-kanal-karta-sprzedaz {
+  display: flex;
+  gap: 0.85rem;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-kanal-karta-sprzedaz strong {
+  color: var(--tekst);
+}
+
+.kp-kanal-cena-details {
+  margin-block-start: auto;
+  padding-block-start: 0.45rem;
+  border-top: 1px solid var(--ramka);
+}
+
+.kp-kanal-cena-details > summary {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--link);
+  cursor: pointer;
+}
+
+.kp-kanal-cena-form {
+  display: grid;
+  gap: 0.4rem;
+  margin-block-start: 0.5rem;
+  font-size: 0.82rem;
+}
+
+.kp-kanal-cena-form > .btn {
+  justify-self: start;
+}
+
+.kp-kanal-cena-wiersz {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.kp-kanal-cena-wiersz input {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+/* Produkty i oferty: oferty jako zwarta lista wierszy, akcje po prawej */
+.kp-oferty-lista {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
+.kp-oferta-wiersz {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--ramka);
+  border-radius: 6px;
+  background: var(--powierzchnia-2);
+}
+
+.kp-oferta-wiersz-glowna {
+  display: grid;
+  flex: 1 1 22rem;
+  gap: 0.3rem;
+  min-inline-size: 0;
+}
+
+.kp-oferta-wiersz-glowna p {
+  margin: 0;
+}
+
+.kp-oferta-wiersz-tytul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  font-size: 0.88rem;
+}
+
+.kp-oferta-wiersz-tytul h3 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.kp-oferta-akcje {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kp-oferta-akcje form {
+  margin: 0;
+}
+
+/* „Dopisz istniejącą ofertę Allegro” zwinięte w <details> */
+.kp-dopisz-details > summary.kp-dopisz-summary {
+  cursor: pointer;
+}
+
+.kp-dopisz-details > summary.kp-dopisz-summary h2 {
+  display: inline;
+}
+
+.kp-dopisz-details:not([open]) > summary.kp-dopisz-summary {
+  border-bottom: 0;
+}
+
+/* ——— ZAKŁADKA „MAGAZYN I RUCHY”: stan, ruch i próg po lewej, historia po prawej ———————————— */
+.kp-siatka-magazyn {
+  display: grid;
+  grid-template-columns: minmax(21rem, 0.95fr) minmax(0, 1.35fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.kp-siatka-magazyn > .panel {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.kp-stan-prog-sekcja {
+  margin-block-start: 1rem;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px solid var(--ramka);
+}
+
+/* ——— OKNO „WYSTAW OFERTĘ” (<dialog>) ——————————————————————————————————————————————— */
+.kp-dialog {
+  inline-size: min(42rem, calc(100% - 2rem));
+  max-block-size: min(88dvh, 48rem);
+  padding: 0;
+  border: 1px solid var(--ramka);
+  border-radius: 10px;
+  background: var(--powierzchnia);
+  color: var(--tekst);
+}
+
+.kp-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.kp-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.kp-dialog::backdrop {
+  background: var(--zaslona);
+}
+
+.kp-dialog-glowa {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1.25rem;
+  border-block-end: 1px solid var(--ramka);
+  background: var(--powierzchnia-2);
+}
+
+.kp-dialog-glowa h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+
+.kp-dialog-podtytul {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: var(--tekst-przygaszony);
+  overflow-wrap: anywhere;
+}
+
+.kp-dialog-glowa form {
+  margin: 0;
+}
+
+.kp-dialog-zamknij {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 1px solid var(--ramka);
+  border-radius: 6px;
+  background: var(--powierzchnia);
+  color: var(--tekst);
+  font: inherit;
+  cursor: pointer;
+}
+
+.kp-dialog-zamknij:hover {
+  background: var(--hover-wiersza);
+  border-color: var(--marka);
+}
+
+.kp-dialog-cialo {
+  padding: 1rem 1.25rem 1.2rem;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.95rem;
+}
+
+.kp-dialog-cialo > p {
+  margin: 0;
+}
+
+.kp-dialog-produkt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia-2);
+}
+
+.kp-dialog-mini {
+  flex: 0 0 auto;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: 6px;
+  border: 1px solid var(--ramka);
+  background: var(--powierzchnia);
+  object-fit: contain;
+  display: grid;
+  place-items: center;
+}
+
+.kp-dialog-mini--brak {
+  color: var(--tekst-przygaszony);
+}
+
+.kp-dialog-produkt-dane {
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.kp-dialog-produkt-linia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  font-size: 0.86rem;
+}
+
+.kp-dialog-ostrzezenie {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--uwaga-tekst);
+}
+
+.kp-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.kp-dialog-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.kp-konta-lista {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.kp-konta-lista legend {
+  padding: 0;
+  margin-block-end: 0.45rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.kp-konto-opcja {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia);
+  cursor: pointer;
+}
+
+.kp-konto-opcja:hover:not(.kp-konto-opcja--blok) {
+  border-color: var(--marka);
+  background: var(--hover-wiersza);
+}
+
+/* Radio schowane wizualnie, ale dostępne: zaznaczenie pokazuje ramka całej opcji. */
+.kp-konto-opcja input[type='radio'] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.kp-konto-opcja:has(input:checked) {
+  border: 2px solid var(--link);
+  background: var(--oms-aktywne-tlo);
+  padding: calc(0.7rem - 1px) calc(0.9rem - 1px);
+}
+
+.kp-konto-opcja:has(input:focus-visible) {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.kp-konto-opcja--blok {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.kp-konto-opcja-logo {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+}
+
+.kp-konto-opcja-glowna {
+  display: grid;
+  gap: 0.18rem;
+  min-inline-size: 0;
+}
+
+.kp-konto-opcja-tytul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.5rem;
+}
+
+.kp-konto-opcja-typ {
+  font-size: 0.78rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-konto-opcja-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.45rem;
+  font-size: 0.82rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-konto-opcja-meta strong {
+  color: var(--tekst);
+  font-weight: 600;
+}
+
+.kp-konto-opcja-uwaga {
+  font-size: 0.78rem;
+  color: var(--uwaga-tekst);
+}
+
+.kp-chip-stan {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--powierzchnia-2);
+  color: var(--tekst-przygaszony);
+}
+
+.kp-chip-stan--brak {
+  background: var(--oms-aktywne-tlo);
+  color: var(--link);
+}
+.kp-chip-stan--aktywna {
+  background: var(--ok-tlo);
+  color: var(--ok-tekst);
+}
+.kp-chip-stan--szkic {
+  background: var(--uwaga-tlo);
+  color: var(--uwaga-tekst);
+}
+.kp-chip-stan--problem {
+  background: var(--blad-tlo);
+  color: var(--blad-tekst);
+}
+
+.kp-dialog-zasada {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kp-dialog-stopka {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-block-start: 0.7rem;
+  border-block-start: 1px solid var(--ramka);
+}
+
+/* ——— WĘŻSZE OKNA (np. pół ekranu na laptopie) ————————————————————————————————————— */
+@media (max-width: 72rem) {
+  .kp-siatka-podstawowe {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+  }
+}
+
+@media (max-width: 64rem) {
+  .kp-siatka-podstawowe,
+  .kp-siatka-magazyn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kp-kolumna-lewa,
+  .kp-kolumna-prawa {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .kp-kolumna-prawa {
+    position: static;
+  }
+}
+
+/* == Wyszukiwarka kategorii Allegro == */
+/* Komponent [data-kat-allegro] (magazyn-karta.js) i odczyt panelu Allegro karty. Ten sam arkusz ładuje ekran
+   przypisywania kategorii (/magazyn/kategorie/:nazwa/allegro). Odczyt panelu jest zawężony do #allegro-karty. */
+#allegro-karty .kp-glowa-lewa,
+#allegro-karty .kp-panel-akcje {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-inline-size: 0;
+}
+
+#allegro-karty .kp-panel-akcje .kp-link-btn {
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+
+#allegro-karty .kp-panel-akcje .kp-link-btn:hover {
+  text-decoration: underline;
+}
+
+#allegro-karty .kp-dl {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 9.5rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.45rem 0.75rem;
+  margin: 0;
+}
+
+#allegro-karty .kp-dl dt {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tekst-przygaszony);
+}
+
+#allegro-karty .kp-dl dd {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+#allegro-karty .kp-cichy {
+  font-size: 0.82rem;
+  color: var(--tekst-przygaszony);
+}
+
+#allegro-karty .kp-braki-lista {
+  margin-block-end: 0.85rem;
+}
+
+#allegro-karty .kp-braki-lista ul {
+  margin: 0.3rem 0 0;
+  padding-inline-start: 1.2rem;
+}
+
+#allegro-karty .kp-allegro-parametry {
+  margin-block-start: 0.85rem;
+}
+
+#allegro-karty .kp-allegro-parametry caption {
+  text-align: start;
+}
+
+.kp-wybierz-kat {
+  margin-inline-start: 0.5rem;
+  font-size: 0.84rem;
+}
+
+/* Lista podpowiedzi wystaje poza panel — bez tego panel (overflow: hidden) ucina ją na dole. */
+.panel:has(.kat-szukaj-pole) {
+  overflow: visible;
+}
+
+.kat-szukaj-pole {
+  display: grid;
+  gap: 0.3rem;
+  min-inline-size: 0;
+  align-content: start;
+}
+
+.kat-szukaj-wrap {
+  position: relative;
+}
+
+.kat-szukaj-wiersz {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.kat-szukaj-wiersz input[type='search'] {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.kat-lista {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline: 0;
+  display: grid;
+  gap: 0.2rem;
+  max-block-size: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  background: var(--powierzchnia);
+  color: var(--tekst);
+  border: 1px solid var(--ramka-pola);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px var(--oms-cien);
+}
+
+.kat-lista[hidden] {
+  display: none;
+}
+
+.kat-opcja {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.kat-opcja[aria-selected='true'] {
+  background: var(--oms-aktywne-tlo);
+}
+
+.kat-opcja-gora {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
+.kat-opcja-sciezka {
+  font-size: 0.76rem;
+  color: var(--tekst-przygaszony);
+  overflow-wrap: anywhere;
+}
+
+.kat-pusto {
+  padding: 0.65rem 0.75rem;
+  font-size: 0.84rem;
+  color: var(--tekst-przygaszony);
+}
+
+.kat-wybrana {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--ramka);
+  border-radius: 6px;
+  background: var(--powierzchnia-2);
+  font-size: 0.84rem;
+}
+
+.kat-wybrana[hidden] {
+  display: none;
+}
+
+/* Tekst bez wyboru przy zapisie (magazyn-karta.js wstrzymuje wysłanie i pokazuje komunikat przy polu). */
+.kat-blad {
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--blad-ramka);
+  border-radius: 6px;
+  background: var(--blad-tlo);
+  color: var(--blad-tekst);
+  font-size: 0.84rem;
+}
+
+.kat-blad[hidden] {
+  display: none;
+}
+
+.kat-szukaj-wiersz input[aria-invalid='true'] {
+  border-color: var(--blad-ramka);
+}
+
+@media (forced-colors: active) {
+  .kat-opcja[aria-selected='true'] {
+    outline: 2px solid Highlight;
+  }
+}

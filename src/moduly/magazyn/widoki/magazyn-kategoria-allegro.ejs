@@ -41,13 +41,30 @@
             <% }); %>
           </fieldset>
         <% } %>
-        <label for="kategoria-reczna">Albo numer kategorii Allegro</label>
-        <div class="pole-z-przyciskiem">
-          <input id="kategoria-reczna" name="kategoria_reczna" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12"
-            autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="kategoria-reczna-opis">
-          <button type="submit" class="btn btn--glowny">Zatwierdź kategorię</button>
+        <%# Wyszukiwarka (magazyn-karta.js) wpisuje numer do ukrytego `kategoria_reczna`; wybór z niej odznacza radio,
+            zaznaczenie radia ją czyści. Sam numer wpisany ręcznie idzie jak dawniej. %>
+        <div class="kat-szukaj-pole" data-kat-allegro data-nazwa-karty="<%= nazwa %>" data-srodowisko="<%= srodowisko %>">
+          <label for="kategoria-reczna"><%= podpowiedzi.length ? 'Albo szukaj' : 'Szukaj' %> kategorii Allegro po nazwie lub numerze</label>
+          <input type="hidden" name="kategoria_reczna" value="" data-kat-wartosc>
+          <div class="kat-szukaj-wrap">
+            <div class="kat-szukaj-wiersz">
+              <input id="kategoria-reczna" type="search" data-kat-szukaj
+                placeholder="Wpisz nazwę (np. abażur, lampa) lub numer…"
+                autocomplete="off" spellcheck="false" autocapitalize="none"
+                role="combobox" aria-expanded="false" aria-controls="kategoria-reczna-lista" aria-autocomplete="list"
+                aria-describedby="kategoria-reczna-opis">
+              <button type="button" class="btn btn--maly" data-kat-podpowiedz title="Szukaj kategorii Allegro pasujących do nazwy tej kategorii">Podpowiedz</button>
+              <button type="submit" class="btn btn--glowny">Zatwierdź kategorię</button>
+            </div>
+            <ul id="kategoria-reczna-lista" class="kat-lista" data-kat-lista role="listbox" aria-label="Kategorie Allegro" hidden></ul>
+          </div>
+          <div class="kat-wybrana" data-kat-wybrana hidden>
+            <span data-kat-wybrana-tekst></span>
+            <button type="button" class="kp-link-btn" data-kat-wyczysc>Wyczyść</button>
+          </div>
+          <p class="kat-blad" id="kategoria-reczna-blad" data-kat-blad hidden>Nie zatwierdzono: wybierz kategorię z listy, wpisz sam numer<%= podpowiedzi.length ? ' albo zaznacz podpowiedź wyżej' : '' %>.</p>
+          <p class="podpowiedz" id="kategoria-reczna-opis">Wybór z wyszukiwarki (albo wpisany numer) wygrywa z podpowiedzią z listy wyżej. Zatwierdzenie pobiera opis kategorii i sprawdza słownik każdej przypisanej marki.</p>
         </div>
-        <p class="podpowiedz" id="kategoria-reczna-opis">Numer ręczny wygrywa z podpowiedzią. Zatwierdzenie pobiera opis kategorii i sprawdza słownik każdej przypisanej marki.</p>
       </form>
     <% } %>
   </div>
@@ -115,6 +132,7 @@
             </select>
           </label>
         </div>
+        <% if (p.jednostka) { %><p class="podpowiedz">Allegro przyjmuje ten parametr w <strong><%= p.jednostka %></strong>. Wymiary (mm) i wagę (g) z karty OMS przelicza na tę jednostkę sam — przelicznik działa tylko przy parametrze bez jednostki.</p><% } %>
         <p><button type="submit" class="btn btn--drugi">Zapisz regułę „<%= p.nazwa %>”</button></p>
       </form>
       <% if (p.typ === 'dictionary' && p.slownikWyciety) { %>
@@ -132,3 +150,4 @@
   </div>
 </section>
 <% } %>
+<script type="module" src="<%= zasob('magazyn-karta.js') %>"></script>

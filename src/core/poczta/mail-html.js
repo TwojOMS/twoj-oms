@@ -307,7 +307,8 @@ function wydzielPudelka(blocks) {
  * `body` to GOTOWY HTML treści — koperta go nie escapuje i nie interpretuje. Escapowanie
  * należy do renderera treści, bo tylko on wie, co jest daną, a co znacznikiem.
  */
-export function kopertaMaila({ body, footer = '', naglowek = '' } = {}) {
+/** @param {{ body?: string, footer?: string, naglowek?: string }} [opcje] */
+export function kopertaMaila({ body = '', footer = '', naglowek = '' } = {}) {
   const marka = String(naglowek ?? '').trim();
   const naglowekHtml = marka
     ? `<tr><td align="center" style="padding:20px 24px 14px;border-bottom:1px solid ${KOLOR.linia};font-family:${FONT};font-size:14px;font-weight:bold;letter-spacing:1px;color:${KOLOR.akcent};">${esc(marka)}</td></tr>`
@@ -365,7 +366,8 @@ function pudelkoHtml(b, glowny) {
   );
 }
 
-export function renderMailHtml({ text, footer = '', naglowek = '' } = {}) {
+/** @param {{ text?: string, footer?: string, naglowek?: string }} [opcje] */
+export function renderMailHtml({ text = '', footer = '', naglowek = '' } = {}) {
   const blocks = textToBlocks(text);
   // Licznik przycisków na CAŁY mail — pierwszy wypełniony, kolejne obrysowane, niezależnie
   // od tego, czy stoją w pudełku, czy luzem.

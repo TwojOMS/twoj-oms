@@ -16,6 +16,10 @@ const klasyPrzycisku = new Set([
   'karta-galeria-usun',
   'wstaw',
   'kontekst-przycisk',
+  'kp-zakladka',
+  'kp-kanal-chip',
+  'kp-dialog-zamknij',
+  'kp-link-btn',
 ]);
 const kontenery = new Set(['szukajka', 'wydruki-menu', 'menu-uzytkownika-panel']);
 const pusteTagi = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));

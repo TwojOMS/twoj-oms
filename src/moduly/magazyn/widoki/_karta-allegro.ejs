@@ -1,20 +1,37 @@
+<%# Panel Allegro karty: domyślnie odczyt (tytuł z licznikiem znaków, kategoria, produkt z katalogu, parametry);
+    „Edytuj” ([data-kp-przelacz], magazyn-karta.js) odkrywa formularz z wyszukiwarką kategorii [data-kat-allegro].
+    Wyszukiwarka tylko podpowiada — do zapisu idzie ukryte pole `kategoria` (numer albo pusto = mapa/import),
+    trasa i walidacja POST /magazyn/:id/allegro bez zmian. Bez prawa edycji ofert: sam odczyt. %>
 <% const al = allegroKarty; %>
-<section class="panel" id="allegro-karty" aria-labelledby="allegro-tytul">
-  <div class="panel-glowa"><h2 id="allegro-tytul">Allegro</h2></div>
+<section class="panel" id="allegro-karty" data-kp-sekcja="allegro" aria-labelledby="allegro-tytul">
+  <div class="panel-glowa">
+    <div class="kp-glowa-lewa">
+      <h2 id="allegro-tytul">Allegro</h2>
+      <% if (!al.bledy.length) { %>
+        <span class="znacznik znacznik--ok">Gotowa do wystawienia</span>
+      <% } else { %>
+        <span class="znacznik znacznik--uwaga"><%= al.bledy.length %> <%= al.bledy.length === 1 ? 'brak' : al.bledy.length < 5 ? 'braki' : 'braków' %></span>
+      <% } %>
+    </div>
+    <div class="kp-panel-akcje">
+      <span class="dopisek" title="Sprawdzone bez łączenia z Allegro"><%= al.srodowisko %><%= al.droga ? ` · ${al.droga}` : '' %></span>
+      <% if (mozeEdytowacOferty) { %>
+        <button type="button" class="kp-link-btn" data-kp-przelacz="allegro" aria-expanded="false" aria-controls="allegro-edycja">Edytuj</button>
+      <% } %>
+    </div>
+  </div>
   <div class="panel-cialo">
     <% if (al.bledy.length) { %>
-      <p class="pasek-uwaga" id="allegro-braki-tytul">Przed wystawieniem uzupełnij (<%= al.bledy.length %>):</p>
-      <ul class="tresc-lista" aria-labelledby="allegro-braki-tytul">
-        <% al.bledy.forEach(b => { %><li><%= b.tekst %><% if (b.adres) { %> — <a href="<%= b.adres %>">przejdź</a><% } %></li><% }); %>
-      </ul>
-    <% } else { %>
-      <p><span class="znacznik znacznik--ok">Gotowa do wystawienia</span></p>
+      <div class="pasek-uwaga kp-braki-lista">
+        <strong id="allegro-braki-tytul">Przed wystawieniem uzupełnij:</strong>
+        <ul aria-labelledby="allegro-braki-tytul">
+          <% al.bledy.forEach(b => { %><li><%= b.tekst %><% if (b.adres) { %> — <a href="<%= b.adres %>">Uzupełnij →</a><% } %></li><% }); %>
+        </ul>
+      </div>
     <% } %>
     <% if (al.ostrzezenia.length) { %>
-      <p class="podpowiedz" id="allegro-uwagi-tytul">Uwagi (nie blokują wystawienia):</p>
-      <ul class="tresc-lista" aria-labelledby="allegro-uwagi-tytul"><% al.ostrzezenia.forEach(o => { %><li><%= o.tekst || o %></li><% }); %></ul>
+      <p class="podpowiedz">Uwagi (nie blokują wystawienia): <%= al.ostrzezenia.map(o => o.tekst || o).join(' · ') %></p>
     <% } %>
-    <p class="podpowiedz">Sprawdzone bez łączenia z Allegro<%= al.droga ? ` (droga: ${al.droga})` : '' %>, środowisko: <%= al.srodowisko %>.</p>
 
     <% al.problemy.forEach(p => { %>
       <% const zdanieProblemu = `Oferta${p.konto ? ` na koncie ${p.konto}` : ''} czeka na wybór produktu${p.kod === 'parameter-mismatch' ? ` — parametr ${p.parametr || ''} nie zgadza się z produktem w katalogu Allegro` : ' — Allegro znalazło kilka pasujących produktów'}.`; %>
@@ -35,60 +52,96 @@
       <% } %>
     <% }); %>
 
-    <dl class="dane">
-      <dt>Kategoria</dt>
-      <dd><% if (al.kategoria) { %><%= al.nazwaKategorii ? `${al.nazwaKategorii} (${al.kategoria})` : al.kategoria %> <span class="znacznik znacznik--cichy"><%= al.skadKategorii %></span><% } else { %>brak — ustaw mapę kategorii albo wpisz wyjątek poniżej<% } %></dd>
-      <dt>Produkt w katalogu Allegro</dt>
-      <dd><%= al.produktId || 'wybierany przez Allegro przy wystawieniu' %></dd>
-    </dl>
-
-    <% if (al.parametry.length) { %>
-      <div class="przewijak-tabeli" tabindex="0" role="region" aria-label="Parametry kategorii Allegro">
-        <table class="tab-pozycje">
-          <caption>Parametry kategorii</caption>
-          <thead><tr><th scope="col">Parametr</th><th scope="col">Wartość</th><th scope="col">Skąd</th></tr></thead>
-          <tbody>
-            <% al.parametry.forEach(pr => { %>
-              <tr><th scope="row"><%= pr.nazwa %><%= pr.wymagany ? ' *' : '' %></th><td><%= pr.wartosc || '—' %></td><td id="allegro-skad-<%= pr.id %>"><%= pr.skad %></td></tr>
-            <% }); %>
-          </tbody>
-        </table>
-      </div>
-      <p class="podpowiedz">* parametr wymagany przez Allegro.</p>
-    <% } else if (al.kategoria && !al.opisPobrany) { %>
-      <p class="magazyn-brak">Brak pobranego opisu kategorii <%= al.kategoria %> — pobierz go w ustawieniach Allegro, wtedy pojawią się parametry.</p>
-    <% } %>
-
-    <% if (!mozeEdytowacOferty) { %>
-      <p class="podpowiedz">Dane Allegro tej karty zmienia administrator.</p>
-    <% } else { %>
-    <form method="post" action="/magazyn/<%= karta.id %>/allegro" aria-labelledby="allegro-tytul">
-      <div class="pola pola--siatka">
-        <label>Nazwa dla Allegro (pusta = nazwa karty)
-          <input name="nazwa" value="<%= al.nazwa !== al.nazwaKarty ? al.nazwa : '' %>" placeholder="<%= al.nazwaKarty %>" aria-describedby="allegro-nazwa-licznik">
-          <span class="podpowiedz" id="allegro-nazwa-licznik"><%= al.dlugosc %> / <%= al.limit %> znaków (znak &amp; liczy się jak 5)</span>
-        </label>
-        <label>Wyjątek kategorii (numer, pusty = z importu albo mapy)
-          <input name="kategoria" value="<%= al.wyjatek || '' %>" inputmode="numeric" autocomplete="off">
-        </label>
-        <% al.parametry.filter(pr => pr.edytowalny).forEach(pr => { %>
-          <label><%= pr.nazwa %><%= pr.wymagany ? ' *' : '' %>
-          <% if (pr.slownik) { %>
-            <select name="parametr:<%= pr.id %>" aria-describedby="allegro-skad-<%= pr.id %>">
-              <option value="">— bez nadpisania<%= pr.teraz ? ` (teraz: ${pr.teraz})` : '' %> —</option>
-              <% pr.slownik.forEach(o => { %><option value="<%= o.id %>"<%= pr.nadpisanie === String(o.id) ? ' selected' : '' %>><%= o.wartosc %></option><% }); %>
-            </select>
+    <div data-kp-odczyt-cialo="allegro">
+      <dl class="kp-dl">
+        <dt>Tytuł Allegro</dt>
+        <dd><strong><%= al.nazwa || al.nazwaKarty %></strong> <span class="kp-cichy" title="znak &amp; liczy się jak 5">(<%= al.dlugosc %>/<%= al.limit %>)</span></dd>
+        <dt>Kategoria</dt>
+        <dd>
+          <% if (al.kategoria) { %>
+            <%= al.nazwaKategorii ? `${al.nazwaKategorii} (${al.kategoria})` : al.kategoria %> <span class="kp-cichy">· <%= al.skadKategorii %></span>
           <% } else { %>
-            <input name="parametr:<%= pr.id %>" value="<%= pr.nadpisanie %>" placeholder="<%= pr.teraz %>" aria-describedby="allegro-skad-<%= pr.id %>">
+            <span class="magazyn-brak">nieustawiona</span>
+            <% if (mozeEdytowacOferty) { %>
+              <button type="button" class="kp-link-btn kp-wybierz-kat" data-kp-przelacz="allegro" data-kat-fokus>Wybierz kategorię</button>
+            <% } %>
           <% } %>
+        </dd>
+        <dt>Produkt z katalogu</dt>
+        <dd><%= al.produktId || 'dobierany przez Allegro przy wystawieniu' %></dd>
+      </dl>
+
+      <% if (al.parametry.length) { %>
+        <div class="przewijak-tabeli kp-allegro-parametry" tabindex="0" role="region" aria-label="Parametry kategorii Allegro">
+          <table class="tab-pozycje">
+            <caption>Parametry kategorii <span class="kp-cichy">(* wymagany przez Allegro)</span></caption>
+            <thead><tr><th scope="col">Parametr</th><th scope="col">Wartość</th><th scope="col">Skąd</th></tr></thead>
+            <tbody>
+              <% al.parametry.forEach(pr => { %>
+                <tr><th scope="row"><%= pr.nazwa %><%= pr.wymagany ? ' *' : '' %></th><td><%= pr.wartosc || '—' %></td><td id="allegro-skad-<%= pr.id %>"><%= pr.skad %></td></tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } else if (al.kategoria && !al.opisPobrany) { %>
+        <p class="magazyn-brak">Brak pobranego opisu kategorii <%= al.kategoria %> — pobierz go w ustawieniach Allegro, wtedy pojawią się parametry.</p>
+      <% } %>
+      <% if (!mozeEdytowacOferty) { %>
+        <p class="podpowiedz">Dane Allegro tej karty zmienia administrator.</p>
+      <% } %>
+    </div>
+
+    <% if (mozeEdytowacOferty) { %>
+    <div class="kp-allegro-edycja" id="allegro-edycja" data-kp-edycja-cialo="allegro" hidden>
+      <form method="post" action="/magazyn/<%= karta.id %>/allegro" aria-labelledby="allegro-tytul">
+        <div class="pola pola--siatka">
+          <label>Nazwa dla Allegro (pusta = nazwa karty)
+            <input name="nazwa" value="<%= al.nazwa !== al.nazwaKarty ? al.nazwa : '' %>" placeholder="<%= al.nazwaKarty %>" aria-describedby="allegro-nazwa-licznik">
+            <span class="podpowiedz" id="allegro-nazwa-licznik"><%= al.dlugosc %> / <%= al.limit %> znaków (znak &amp; liczy się jak 5)</span>
           </label>
-        <% }); %>
-      </div>
-      <div class="przyciski"><button class="btn btn--glowny" type="submit">Zapisz dane Allegro</button></div>
-    </form>
-    <% if (al.parametry.some(pr => pr.edytowalny)) { %>
-      <p class="podpowiedz">Wartość wpisana tutaj wygrywa z regułą kategorii i z importem. Przy regule „pole karty” nadpisanie nie zmienia się razem z polem karty — zostaw puste, jeśli wartość ma iść za kartą.</p>
-    <% } %>
+          <div class="kat-szukaj-pole" data-kat-allegro data-nazwa-karty="<%= al.nazwaKarty %>" data-srodowisko="<%= al.srodowisko %>">
+            <label for="allegro-kat-szukaj">Kategoria Allegro (szukaj po nazwie lub numerze)</label>
+            <input type="hidden" name="kategoria" value="<%= al.wyjatek || '' %>" data-kat-wartosc>
+            <div class="kat-szukaj-wrap">
+              <div class="kat-szukaj-wiersz">
+                <input id="allegro-kat-szukaj" type="search" data-kat-szukaj
+                  value="<%= al.wyjatek ? (al.nazwaKategorii && al.kategoria === al.wyjatek ? `${al.nazwaKategorii} (${al.wyjatek})` : al.wyjatek) : '' %>"
+                  placeholder="Wpisz nazwę (np. abażur, lampa) lub numer…" autocomplete="off" spellcheck="false"
+                  role="combobox" aria-expanded="false" aria-controls="allegro-kat-lista" aria-autocomplete="list" aria-describedby="allegro-kat-pomoc">
+                <button type="button" class="btn btn--maly" data-kat-podpowiedz title="Szukaj kategorii pasujących do nazwy karty">Podpowiedz</button>
+              </div>
+              <ul id="allegro-kat-lista" class="kat-lista" data-kat-lista role="listbox" aria-label="Kategorie Allegro" hidden></ul>
+            </div>
+            <div class="kat-wybrana" data-kat-wybrana<% if (!al.wyjatek) { %> hidden<% } %>>
+              <span data-kat-wybrana-tekst>Wybrano: <strong><%= al.nazwaKategorii && al.kategoria === al.wyjatek ? al.nazwaKategorii : al.wyjatek %></strong> <span class="kp-mono"><%= al.wyjatek %></span></span>
+              <button type="button" class="kp-link-btn" data-kat-wyczysc>Wyczyść (użyj z mapy/importu)</button>
+            </div>
+            <p class="kat-blad" id="allegro-kat-blad" data-kat-blad hidden>Nie zapisano: wybierz kategorię z listy, wpisz sam numer albo wyczyść pole (wtedy kategoria z mapy lub importu).</p>
+            <p class="podpowiedz" id="allegro-kat-pomoc">Puste pole = kategoria z importu oferty albo z mapy kategorii.</p>
+          </div>
+          <% al.parametry.filter(pr => pr.edytowalny).forEach(pr => { %>
+            <label><%= pr.nazwa %><%= pr.wymagany ? ' *' : '' %>
+            <% if (pr.slownik) { %>
+              <select name="parametr:<%= pr.id %>" aria-describedby="allegro-skad-<%= pr.id %>">
+                <option value="">— bez nadpisania<%= pr.teraz ? ` (teraz: ${pr.teraz})` : '' %> —</option>
+                <% pr.slownik.forEach(o => { %><option value="<%= o.id %>"<%= pr.nadpisanie === String(o.id) ? ' selected' : '' %>><%= o.wartosc %></option><% }); %>
+              </select>
+            <% } else { %>
+              <input name="parametr:<%= pr.id %>" value="<%= pr.nadpisanie %>" placeholder="<%= pr.teraz %>" aria-describedby="allegro-skad-<%= pr.id %>">
+            <% } %>
+            </label>
+          <% }); %>
+        </div>
+        <% if (al.parametry.some(pr => pr.edytowalny)) { %>
+          <p class="podpowiedz">Wartość wpisana tutaj wygrywa z regułą kategorii i z importem. Przy regule „pole karty” nadpisanie nie zmienia się razem z polem karty — zostaw puste, jeśli wartość ma iść za kartą.</p>
+        <% } %>
+        <div class="stopka-edycji">
+          <button class="btn btn--glowny" type="submit">Zapisz dane Allegro</button>
+          <button type="button" class="btn" data-kp-przelacz="allegro">Anuluj</button>
+        </div>
+      </form>
+    </div>
+    <noscript><style>#allegro-edycja[hidden] { display: block; }</style></noscript>
     <% } %>
   </div>
 </section>

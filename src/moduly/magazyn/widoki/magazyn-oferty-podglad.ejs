@@ -4,6 +4,11 @@
 <section class="panel">
   <div class="panel-glowa"><h2><%= typeof etykieta !== 'undefined' ? etykieta : konto %></h2></div>
   <div class="panel-cialo">
+    <%# Poprawki odmów Allegro (tylko Allegro; ERLI i stare wywołania nie podają `poprawki`). Pola i cennik w wierszu
+        rysujemy wyłącznie, gdy wolno je zapisać — reszta widzi tekst odmowy i prośbę do administratora. %>
+    <% const pop = naAllegro && typeof poprawki !== 'undefined' && poprawki ? poprawki : null; %>
+    <% const zPoprawkami = !!(pop && pop.mozeZapisac); %>
+    <% if (pop && pop.komunikat) { %><p class="pas-potwierdzenie" role="status"><%= pop.komunikat %></p><% } %>
     <% if (aktywacja) { %>
       <p role="status">Do aktywacji: <%= aktywacja.oznaczono %>. Pominięto (bez szkicu na tym koncie): <%= aktywacja.pominieto %>.</p>
       <p>Aktywację wyśle pętla ofert przy najbliższym przebiegu; stan zobaczysz na karcie produktu.</p>
@@ -51,19 +56,45 @@
       <%# Pola cenników ERLI są w formularzu zatwierdzenia: „Wystaw oferty” i „Zapisz cenniki…” wysyłają te same wybory. %>
       <% const bledyCen = typeof bledyCennikow !== 'undefined' ? bledyCennikow : {}; %>
       <% const wpisaneCen = typeof wpisaneCenniki !== 'undefined' ? wpisaneCenniki : {}; %>
-      <% const zPolamiCennika = !naAllegro && wiersze.some(w => w.cennikWiersza); %>
+      <% const zPolamiCennika = (!naAllegro || zPoprawkami) && wiersze.some(w => w.cennikWiersza); %>
+      <% const grupyPop = zPoprawkami ? (pop.grupy ?? []) : []; %>
+      <% const zPolamiPoprawek = zPoprawkami && (grupyPop.length > 0 || wiersze.some(w => w.bledy.some(b => b.pole))); %>
+      <%# Odmowy, które administrator poprawi na podglądzie (cena — tylko cena karty, nie ręczna cena konta). %>
+      <% const KODY_POPRAWIALNE = ['parametr', 'kategoria', 'kategoria-nie-lisc', 'nazwa', 'gtin', 'kategoria-bez-produktow', 'cennik', 'vat'];
+         // `cennik-konta` (cennik z karty zniknął z konta) nie ma pola na podglądzie — bez prośby do administratora.
+         const poprawialna = b => (KODY_POPRAWIALNE.includes(b.kod) && b.powod !== 'cennik-konta') || (b.kod === 'cena' && b.powod === 'cena-karty'); %>
       <form method="post" action="/magazyn/oferty/zatwierdz" aria-label="Zatwierdzenie ofert <%= naAllegro ? 'Allegro' : 'ERLI' %>">
+      <% if (grupyPop.length) { %>
+        <section class="panel" aria-labelledby="wspolne-braki-tytul">
+          <div class="panel-glowa"><h3 id="wspolne-braki-tytul">Wspólne braki</h3></div>
+          <div class="panel-cialo">
+            <% grupyPop.forEach((g, gi) => { const idGrupy = 'wspolne-' + gi; %>
+              <div class="grupa-brakow">
+                <p class="pasek-blokada" id="<%= idGrupy %>-odmowa">Odmowa: <%= g.tekst %></p>
+                <p class="podpowiedz">Karty:</p>
+                <ul class="grupa-brakow__karty"><% (g.karty ?? []).forEach(k => { %><li><%= k.nazwa %></li><% }); %></ul>
+                <%- include('_podglad-poprawki-allegro.ejs', { pole: g.pole, nazwa: g.nazwa ?? g.pole.nazwa, opisy: [idGrupy + '-odmowa', idGrupy + '-pomoc'], nazwaKarty: g.karty?.[0]?.nazwa ?? '', poprawki: pop }) %>
+                <p class="podpowiedz" id="<%= idGrupy %>-pomoc">Wpisze wartość na każdą z tych kart (<%= (g.karty ?? g.kartaIds ?? []).length %>); pole w wierszu karty wygrywa.</p>
+              </div>
+            <% }); %>
+          </div>
+        </section>
+      <% } %>
       <% wiersze.forEach(w => { %>
         <section class="panel">
           <div class="panel-glowa"><h3><a href="/magazyn/<%= w.id %>"><%= w.nazwa %></a></h3></div>
           <div class="panel-cialo">
-            <% w.bledy.forEach(b => { %><p class="pasek-blokada">Odmowa: <%= b.tekst %><% b.odnosniki.forEach((o, i) => { %><%= i ? ' · ' : ' ' %><% if (o.adres) { %><a href="<%= o.adres %>"><%= o.napis %></a><% } else { %><%= o.napis %><% } %><% }); %></p><% }); %>
+            <% w.bledy.forEach((b, bi) => { const zPolem = zPoprawkami && b.pole; const idOdmowy = `odmowa-${w.id}-${bi}`; %><p class="pasek-blokada"<% if (zPolem) { %> id="<%= idOdmowy %>"<% } %>>Odmowa: <%= b.tekst %><% b.odnosniki.forEach((o, i) => { %><%= i ? ' · ' : ' ' %><% if (o.adres) { %><a href="<%= o.adres %>"><%= o.napis %></a><% } else { %><%= o.napis %><% } %><% }); %><% if (pop && !pop.mozeZapisac && poprawialna(b)) { %> Poproś administratora o uzupełnienie.<% } %></p>
+              <% if (zPolem) { %><%- include('_podglad-poprawki-allegro.ejs', { pole: b.pole, nazwa: b.pole.nazwa, opisy: [idOdmowy], nazwaKarty: w.nazwa, poprawki: pop }) %><% } %>
+            <% }); %>
             <% w.ostrzezenia.forEach(b => { %><p class="pasek-uwaga"><%= b %></p><% }); %>
             <% const cw = zPolamiCennika ? w.cennikWiersza : null; %>
-            <% const blad = bledyCen[w.id]; %>
+            <%# Allegro: błąd i wpis cennika wiersza przychodzą w `poprawki` pod nazwą pola `cennik_<id>`. %>
+            <% const blad = naAllegro ? pop?.bledy?.['cennik_' + w.id] : bledyCen[w.id]; %>
             <% if (cw) {
                  const idPola = 'cennik-' + w.id;
-                 const wybor = blad ? cw.wybor : (wpisaneCen[w.id] ?? cw.wybor);
+                 const wpis = naAllegro ? pop?.wpisane?.['cennik_' + w.id] : wpisaneCen[w.id];
+                 const wybor = blad ? cw.wybor : (wpis ?? cw.wybor);
                  const opisy = [blad ? 'blad-' + idPola : null, idPola + '-konto', w.dostawa ? idPola + '-pomoc' : null].filter(Boolean).join(' '); %>
               <label for="<%= idPola %>">Cennik dostaw</label>
               <select id="<%= idPola %>" name="cennik_<%= w.id %>" class="oferta-cennik"<% if (blad) { %> aria-invalid="true"<% } %> aria-describedby="<%= opisy %>">
@@ -93,8 +124,13 @@
           <input type="hidden" name="konto" value="<%= konto %>">
           <input type="hidden" name="podglad" value="<%= token %>">
           <% ids.forEach(id => { %><input type="hidden" name="zaznaczone" value="<%= id %>"><% }); %>
-          <div class="przyciski"><button class="btn btn--glowny" type="submit">Wystaw oferty (<%= wiersze.filter(w => !w.bledy.length).length %>)</button><% if (zPolamiCennika) { %> <button class="btn" type="submit" formaction="/magazyn/oferty/podglad">Zapisz cenniki i odśwież podgląd</button><% } %></div>
+          <div class="przyciski"><button class="btn btn--glowny" type="submit">Wystaw oferty (<%= wiersze.filter(w => !w.bledy.length).length %>)</button><% if (naAllegro && (zPolamiPoprawek || zPolamiCennika)) { %> <button class="btn" type="submit" formaction="/magazyn/oferty/podglad">Zapisz poprawki i odśwież podgląd</button><% } else if (zPolamiCennika) { %> <button class="btn" type="submit" formaction="/magazyn/oferty/podglad">Zapisz cenniki i odśwież podgląd</button><% } %></div>
         </form>
+      <% if (zPolamiPoprawek) { %>
+        <%# Wyszukiwarka kategorii i licznik nazwy: komponenty karty magazynu (arkusz i skrypt modułu). %>
+        <% if (!locals.arkuszKartyMagazynu) { %><link rel="stylesheet" href="<%= zasob('magazyn-karta.css') %>"><% } %>
+        <script type="module" src="<%= zasob('magazyn-karta.js') %>"></script>
+      <% } %>
     <% } %>
     <% } %>
   </div>

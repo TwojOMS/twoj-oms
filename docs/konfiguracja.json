@@ -4817,7 +4817,7 @@
         {
           "id": "AST-133",
           "path": "src/moduly/ustawienia/modul.ts",
-          "line": 51,
+          "line": 58,
           "expression": "env.OMS_ADRES_PANELU",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -4825,7 +4825,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/ustawienia/modul.ts:51"
+        "src/moduly/ustawienia/modul.ts:58"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -7549,14 +7549,14 @@
     },
     {
       "path": "src/moduly/zamowienia/modul.ts",
-      "line": 61,
+      "line": 63,
       "expression": "env",
       "callee": "efektywnyTryb",
       "call": "efektywnyTryb(env)"
     },
     {
       "path": "src/moduly/zamowienia/modul.ts",
-      "line": 65,
+      "line": 67,
       "expression": "env",
       "callee": "konfiguracjaZamowien",
       "call": "konfiguracjaZamowien(env)"
@@ -7618,13 +7618,6 @@
       "call": "wczytajKoszty(env)"
     },
     {
-      "path": "src/moduly/api/modul.ts",
-      "line": 21,
-      "expression": "env",
-      "callee": "kanalIndywidualnyWlaczony",
-      "call": "kanalIndywidualnyWlaczony(env)"
-    },
-    {
       "path": "src/moduly/raporty/granice-start.js",
       "line": 53,
       "expression": "env",
@@ -7644,41 +7637,6 @@
       "expression": "env",
       "callee": "wczytajRaportyDlaKanalow",
       "call": "wczytajRaportyDlaKanalow(env, definicje)"
-    },
-    {
-      "path": "src/moduly/api-panelu/modul.ts",
-      "line": 11,
-      "expression": "env",
-      "callee": "kanalIndywidualnyWlaczony",
-      "call": "kanalIndywidualnyWlaczony(env)"
-    },
-    {
-      "path": "src/moduly/lista.ts",
-      "line": 51,
-      "expression": "env",
-      "callee": "zgodaTwojeFaktury",
-      "call": "zgodaTwojeFaktury(env)"
-    },
-    {
-      "path": "src/moduly/lista.ts",
-      "line": 65,
-      "expression": "env",
-      "callee": "definicjeKanalow",
-      "call": "definicjeKanalow(env)"
-    },
-    {
-      "path": "src/moduly/lista.ts",
-      "line": 68,
-      "expression": "env",
-      "callee": "zgodaInstalacji",
-      "call": "zgodaInstalacji(env)"
-    },
-    {
-      "path": "src/moduly/lista.ts",
-      "line": 71,
-      "expression": "env",
-      "callee": "userAgentAllegro",
-      "call": "userAgentAllegro(env)"
     },
     {
       "path": "src/oms/bootstrap.ts",
@@ -7738,63 +7696,63 @@
     },
     {
       "path": "src/moduly/magazyn/modul.ts",
-      "line": 129,
+      "line": 131,
       "expression": "env",
       "callee": "katalogZdjec",
       "call": "katalogZdjec(env)"
     },
     {
       "path": "src/moduly/magazyn/modul.ts",
-      "line": 129,
+      "line": 131,
       "expression": "env",
       "callee": "adresPublicznyZdjec",
       "call": "adresPublicznyZdjec(env)"
     },
     {
       "path": "src/moduly/ustawienia/modul.ts",
-      "line": 57,
+      "line": 58,
       "expression": "env",
       "callee": "adresFirmyZEnv",
       "call": "adresFirmyZEnv(env)"
     },
     {
       "path": "src/core/aplikacja.ts",
-      "line": 23,
+      "line": 26,
       "expression": "env",
       "callee": "zaufaneProxy",
       "call": "zaufaneProxy(env)"
     },
     {
       "path": "src/core/aplikacja.ts",
-      "line": 26,
+      "line": 29,
       "expression": "env",
       "callee": "sprawdzTrybProby",
       "call": "sprawdzTrybProby(env, [...new Set(kolejnosc.flatMap((m) => m.kluczeIntegracji ?? []))])"
     },
     {
       "path": "src/core/aplikacja.ts",
-      "line": 34,
+      "line": 37,
       "expression": "env",
       "callee": "m.konfiguracja",
       "call": "m.konfiguracja(env)"
     },
     {
       "path": "src/core/aplikacja.ts",
-      "line": 59,
+      "line": 62,
       "expression": "env",
       "callee": "przygotujModuly",
       "call": "przygotujModuly(moduly, env)"
     },
     {
       "path": "src/core/aplikacja.ts",
-      "line": 72,
+      "line": 75,
       "expression": "o.env",
       "callee": "przygotujModuly",
       "call": "przygotujModuly(o.moduly, o.env)"
     },
     {
       "path": "src/core/aplikacja.ts",
-      "line": 76,
+      "line": 105,
       "expression": "o.env",
       "callee": "sejfDlaStartu",
       "call": "sejfDlaStartu(o.env)"
@@ -7948,17 +7906,66 @@
     },
     {
       "path": "src/moduly/wiadomosci/modul.ts",
-      "line": 24,
+      "line": 31,
       "expression": "env",
       "callee": "konfiguracjaWiadomosci",
       "call": "konfiguracjaWiadomosci(env)"
     },
     {
       "path": "src/moduly/wiadomosci/modul.ts",
-      "line": 24,
+      "line": 31,
       "expression": "env",
       "callee": "katalogZalacznikow",
       "call": "katalogZalacznikow(env)"
+    },
+    {
+      "path": "src/moduly/lista.ts",
+      "line": 51,
+      "expression": "env",
+      "callee": "szew.wlaczony",
+      "call": "szew.wlaczony(env)"
+    },
+    {
+      "path": "src/moduly/lista.ts",
+      "line": 55,
+      "expression": "process.env",
+      "callee": "modulyPrywatne",
+      "call": "modulyPrywatne(process.env, SZWY_PRYWATNE)"
+    },
+    {
+      "path": "src/moduly/lista.ts",
+      "line": 60,
+      "expression": "env",
+      "callee": "zgodaTwojeFaktury",
+      "call": "zgodaTwojeFaktury(env)"
+    },
+    {
+      "path": "src/moduly/lista.ts",
+      "line": 76,
+      "expression": "env",
+      "callee": "definicjeKanalow",
+      "call": "definicjeKanalow(env)"
+    },
+    {
+      "path": "src/moduly/lista.ts",
+      "line": 79,
+      "expression": "env",
+      "callee": "zgodaInstalacji",
+      "call": "zgodaInstalacji(env)"
+    },
+    {
+      "path": "src/moduly/lista.ts",
+      "line": 83,
+      "expression": "env",
+      "callee": "userAgentAllegro",
+      "call": "userAgentAllegro(env)"
+    },
+    {
+      "path": "src/moduly/lista.ts",
+      "line": 94,
+      "expression": "env",
+      "callee": "modulyPrywatne",
+      "call": "modulyPrywatne(env, szwyPrywatne)"
     }
   ],
   "prefiksy": {
@@ -8291,7 +8298,7 @@
     },
     {
       "path": "src/core/web/modul.ts",
-      "sha256": "01a0f8132693a025cb2ad4582185d15295defcb30e894660ada1c4ac98e7a28f",
+      "sha256": "aa9b4320c80eb05e627bccadc38147bcffa33d2ea391f30ed9dea0dbe2c41374",
       "normalizacja": "LF"
     },
     {
@@ -8381,7 +8388,7 @@
     },
     {
       "path": "src/moduly/ustawienia/modul.ts",
-      "sha256": "549378ab5b2607ff0423617806eab7e3574d4897a16ba043e29ff871dc3aa3fc",
+      "sha256": "c5528f0012f27da965f60c327ab1de816750289bb00bbc8283d306659bbbd4df",
       "normalizacja": "LF"
     },
     {
@@ -8403,7 +8410,7 @@
   "dodatkoweDowody": [
     {
       "path": "src/core/aplikacja.ts",
-      "sha256": "e419322ea1b7faad408e5084734d877ad13fa565124dcbdeb25ff525c6b77b94",
+      "sha256": "f49bef4c5a9138e42333550b0002b61d8864a9df240418c94fd7b54a043b59d5",
       "normalizacja": "LF"
     },
     {
@@ -8448,7 +8455,7 @@
     },
     {
       "path": "src/moduly/lista.ts",
-      "sha256": "2171ee50d8ecd0efe7efd332fe5bb754249bd8dc59d83117a17c2741dfd2bf52",
+      "sha256": "5ce4579819c364a43eee6101be8f193a4f643b99258cef4748a785b0175194c7",
       "normalizacja": "LF"
     },
     {
@@ -8463,7 +8470,7 @@
     },
     {
       "path": "src/moduly/ustawienia/modul.ts",
-      "sha256": "549378ab5b2607ff0423617806eab7e3574d4897a16ba043e29ff871dc3aa3fc",
+      "sha256": "c5528f0012f27da965f60c327ab1de816750289bb00bbc8283d306659bbbd4df",
       "normalizacja": "LF"
     },
     {
@@ -8792,12 +8799,12 @@
     "przekazania": [
       {
         "path": "src/core/aplikacja.ts",
-        "sha256": "e419322ea1b7faad408e5084734d877ad13fa565124dcbdeb25ff525c6b77b94",
+        "sha256": "f49bef4c5a9138e42333550b0002b61d8864a9df240418c94fd7b54a043b59d5",
         "expression": "sprawdzTrybProby(env, [...new Set(kolejnosc.flatMap((m) => m.kluczeIntegracji ?? []))])"
       },
       {
         "path": "src/core/aplikacja.ts",
-        "sha256": "e419322ea1b7faad408e5084734d877ad13fa565124dcbdeb25ff525c6b77b94",
+        "sha256": "f49bef4c5a9138e42333550b0002b61d8864a9df240418c94fd7b54a043b59d5",
         "expression": "m.konfiguracja(env)"
       },
       {
@@ -8864,6 +8871,11 @@
         "path": "src/moduly/raporty/konfiguracja.ts",
         "sha256": "9f703634fb1d9bf04c7f4a98fb0f9532dc6cd173cc4644ecf8aedb4aa5fe2b96",
         "expression": "szewHistorii?.konfiguracjaRaportow(env, klasyfikacja.konta)"
+      },
+      {
+        "path": "src/moduly/lista.ts",
+        "sha256": "5ce4579819c364a43eee6101be8f193a4f643b99258cef4748a785b0175194c7",
+        "expression": "szew.wlaczony(env)"
       }
     ],
     "reviewD02D07": {

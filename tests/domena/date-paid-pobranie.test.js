@@ -96,7 +96,8 @@ describe('mapowanie Woo: date_paid przy pobraniu', () => {
     const allegro = (type) => ({
       id: 'a-137',
       status: 'READY_FOR_PROCESSING',
-      payment: { type, finishedAt: '2026-10-29T13:00:00Z' },
+      // Wpłata = kwota `paidAmount`; samo `finishedAt` jej nie oznacza (allegro-oplacone-bez-wplaty.test.js).
+      payment: { type, finishedAt: '2026-10-29T13:00:00Z', paidAmount: { amount: '99.00', currency: 'PLN' } },
       buyer: { email: 'x1@example.test', address: null },
       delivery: {
         method: { id: 'm-1', name: 'Allegro Kurier DPD pobranie' },

@@ -1,0 +1,8 @@
+<%# Akcje w nagłówku karty: „+ Wystaw ofertę” (otwiera okno _karta-wystaw-dialog.ejs) i menu „Więcej”.
+    Przycisk widzi tylko ten, kto może wystawiać (`wystawianie.dozwolone` = mozeWystawiacHurtem); na wycofanej karcie
+    stoi zablokowany — wystawienie wymaga najpierw przywrócenia w „Więcej”. Okno otwiera natywne
+    `command="show-modal"`, a public/magazyn-karta.js robi to samo w przeglądarkach bez poleceń przycisków. %>
+<% if (wystawianie.dozwolone) { %>
+  <button type="button" class="btn btn--glowny kp-btn-wystaw" command="show-modal" commandfor="kp-dialog-wystaw"<% if (wystawianie.wycofana) { %> disabled title="Karta jest wycofana ze sprzedaży — przywróć ją w menu „Więcej”"<% } %>>+ Wystaw ofertę</button>
+<% } %>
+<%- include('_karta-wiecej.ejs', { pasek: false }) %>

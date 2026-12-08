@@ -10,6 +10,9 @@ import { BladKonfiguracji, bladWalidatora } from './blad-konfiguracji.ts';
 import { polaczenieBezpieczne } from './bezpieczenstwo/logowanie-wspolne.js';
 import { maPrzypietySejf, przypnijSejf, sejfBazy, sejfDlaStartu } from './bezpieczenstwo/sejf-sekretow.js';
 import { konwertujSekrety, sprzatnijPlikBazy } from './bezpieczenstwo/konwersja-sekretow.js';
+import { utworzKontekstEkranow } from '../domena/ekrany.js';
+import { POZYCJE_USTAWIEN } from '../domena/podmenu-ustawien.js';
+import { utworzKontekstUstawien } from '../domena/rejestr-ustawien.ts';
 
 export type Aplikacja = {
   app: FastifyInstance;
@@ -59,17 +62,43 @@ export function sprawdzKonfiguracjeModulow(moduly: readonly ModulOms[], env: Sro
   przygotujModuly(moduly, env);
 }
 
-export async function zbudujAplikacje(o: {
+type OpcjeAplikacji = {
   moduly: readonly ModulOms[];
   env: Srodowisko;
   db: DatabaseSync;
   teraz?: () => Date;
   log?: (...tekst: string[]) => void;
   nadpisania?: Readonly<Record<string, unknown>>;
-}): Promise<Aplikacja> {
+};
+
+export async function zbudujAplikacje(o: OpcjeAplikacji): Promise<Aplikacja> {
+  const przygotowane = przygotujModuly(o.moduly, o.env);
+  const { kolejnosc } = przygotowane;
+  const wRejestrzeEkranow = utworzKontekstEkranow(kolejnosc.flatMap((m) => m.ekrany ?? []));
+  const wRejestrzeUstawien = utworzKontekstUstawien(
+    POZYCJE_USTAWIEN,
+    kolejnosc.flatMap((m) => m.ustawienia ?? []),
+  );
+  const wRejestrach = <T>(fn: () => T) => wRejestrzeEkranow(() => wRejestrzeUstawien(fn));
+  return wRejestrach(() => zlozAplikacje(o, przygotowane, wRejestrach));
+}
+
+function menuModulu(modul: ModulOms): PozycjaMenu[] {
+  const menu = [...modul.menu];
+  for (const { klucz, href, nawigacja, etykieta } of modul.ekrany ?? []) {
+    if (!href || !nawigacja || menu.some((p) => p.uprawnienie === klucz && p.adres === href)) continue;
+    menu.push({ ...nawigacja, etykieta: nawigacja.etykieta ?? etykieta, adres: href, uprawnienie: klucz });
+  }
+  return menu;
+}
+
+async function zlozAplikacje(
+  o: OpcjeAplikacji,
+  { kolejnosc, konfiguracje, trustProxy }: ReturnType<typeof przygotujModuly>,
+  wRejestrach: <T>(fn: () => T) => T,
+): Promise<Aplikacja> {
   const teraz = o.teraz ?? (() => new Date());
   const log = o.log ?? ((...tekst: string[]) => console.error(...tekst));
-  const { kolejnosc, konfiguracje, trustProxy } = przygotujModuly(o.moduly, o.env);
 
   // Klucz poświadczeń: uchwyt przypięty przez ścieżkę startu zostaje; nieprzypięty dostaje klucz z env.
   // Bez klucza w env i bez sejfu domyślnego (ten ma tylko proces testów) — odmowa, zanim cokolwiek się zapisze.
@@ -98,6 +127,7 @@ export async function zbudujAplikacje(o: {
   }
 
   const app = Fastify({ logger: false, requestTimeout: 0, trustProxy });
+  app.addHook('onRequest', (_req, _reply, done) => wRejestrach(done));
   // W rdzeniu, przed trasami i pluginami: także pliki statyczne, odmowy i błędy.
   app.addHook('onSend', async (req, reply, payload) => {
     if (!reply.hasHeader('X-Frame-Options')) reply.header('X-Frame-Options', 'DENY');
@@ -122,8 +152,12 @@ export async function zbudujAplikacje(o: {
     }
   });
   // Ten sam zebrany manifest zasila HTTP i publiczne Aplikacja.menu.
-  const menu = kolejnosc.flatMap((m) => m.menu).toSorted((a, b) => a.kolejnosc - b.kolejnosc);
+  const menu = kolejnosc.flatMap(menuModulu).toSorted((a, b) => a.kolejnosc - b.kolejnosc);
   app.decorate('menuOms', menu);
+  app.decorate(
+    'nazwyModulowOms',
+    kolejnosc.map((m) => m.nazwa),
+  );
   try {
     for (const z of zbudowane) z.trasy?.(app);
     await app.ready();

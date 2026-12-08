@@ -1,14 +1,13 @@
 import type { ModulOms } from '../../core/kontrakty.ts';
 import { trasaApiZamowieniaZKarty } from './trasy/api-zamowienia-z-karty.js';
-import { kanalIndywidualnyWlaczony } from '../kanaly/klasyfikacja.ts';
+import type { UslugaZamowienZKarty } from '../zamowienia/modul.ts';
 
 /** API panelu indywidualnego (zamówienia z karty); te same usługi co interfejs OMS. */
-export const modulApiPanelu: ModulOms<{ kanalIndywidualny: boolean }> = {
+export const modulApiPanelu: ModulOms = {
   nazwa: 'api-panelu',
   wersja: '1.0.0',
   wymaga: ['rdzen', 'web', 'kanaly', 'faktury', 'zamowienia'],
-  // Bez panelu zamówień indywidualnych trasa z karty odmawia (OMS_KANAL_INDYWIDUALNY).
-  konfiguracja: (env) => ({ kanalIndywidualny: kanalIndywidualnyWlaczony(env) }),
+  konfiguracja: () => null,
   migracje: [],
   uprawnienia: [],
   menu: [],
@@ -17,11 +16,9 @@ export const modulApiPanelu: ModulOms<{ kanalIndywidualny: boolean }> = {
     trasy: (app) => {
       trasaApiZamowieniaZKarty(app, {
         db: ctx.db,
-        config: ctx.usluga<any>('kanaly', 'config'),
-        proforma: ctx.usluga<any>('faktury', 'proforma'),
-        syncSklep: ctx.usluga<any>('zamowienia', 'syncSklep'),
-        opcjeZw: ctx.usluga<any>('zamowienia', 'opcjeZw'),
-        kanalIndywidualny: ctx.konfiguracja.kanalIndywidualny,
+        proforma: ctx.usluga('faktury', 'proforma'),
+        opcjeZw: ctx.usluga<() => { zw: boolean }>('zamowienia', 'opcjeZw'),
+        zamowieniaZKarty: ctx.usluga<UslugaZamowienZKarty>('zamowienia', 'zamowieniaZKarty'),
       });
     },
   }),

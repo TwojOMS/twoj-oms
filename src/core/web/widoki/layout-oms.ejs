@@ -29,7 +29,8 @@
   <% if (htmx) { %><script src="<%= zasob('htmx.min.js') %>"></script><% } %>
   <link rel="stylesheet" href="<%= zasob('oms-design.css') %>"><% if (typeof nawigacja !== 'undefined' && nawigacja?.kontekst?.dzial === 'ustawienia') { %>
   <link rel="stylesheet" href="<%= zasob('oms-ustawienia.css') %>"><% } %><% if (locals.ekranLogowania) { %>
-  <link rel="stylesheet" href="<%= zasob('oms-logowanie.css') %>"><% } %>
+  <link rel="stylesheet" href="<%= zasob('oms-logowanie.css') %>"><% } %><% if (locals.arkuszKartyMagazynu) { %>
+  <link rel="stylesheet" href="<%= zasob('magazyn-karta.css') %>"><% } %>
   <script src="<%= zasob('oms-podmenu.js') %>"></script>
 </head>
 <body<% if (locals.progiWiadomosci) { %>

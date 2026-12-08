@@ -32,7 +32,10 @@ const get = (url) => serwer().inject({ method: 'GET', url, headers: auth });
 const post = (url, payload) => serwer().inject({ method: 'POST', url, headers: auth, payload });
 const wlacz = () => przelaczStany(db, { wlacz: true, konto: { id: 1, login: 'adam' }, at: '2026-10-17T08:00:00.000Z' });
 const naglowekTabeli = (html) => /<table class="tresc-lista magazyn-tabela">[\s\S]*?<\/thead>/u.exec(html)?.[0] ?? '';
-const sekcjaStanu = (html) => /<section class="panel" id="stan-karty">[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
+// Zakładka „Magazyn i ruchy”: stan z formularzami i historia ruchów — dwie sekcje w jednym bloku #stan-karty.
+const sekcjaStanu = (html) =>
+  /<div class="kp-siatka-magazyn" id="stan-karty">[\s\S]*?<\/section>\s*<section[\s\S]*?<\/section>/u.exec(html)?.[0] ??
+  '';
 const kluczFormularza = (html) => /name="klucz" value="([0-9a-f]+)"/u.exec(sekcjaStanu(html))?.[1];
 const zamowienieAllegro = (ilosc, at = '2026-10-17T09:00:00.000Z') =>
   zapiszZamowienie(

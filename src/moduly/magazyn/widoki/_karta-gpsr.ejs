@@ -1,88 +1,121 @@
 <%# Bezpieczeństwo produktu (GPSR): producent ze słownika OMS, producent Allegro każdego konta i informacja
-    o bezpieczeństwie. Wszystko przychodzi policzone z karta-gpsr.js — widok nie rozstrzyga, kto jest producentem.
-    Informacja o bezpieczeństwie ma osobny formularz: zwykły zapis karty jej nie dotyka, a załączniki z Allegro
-    zastępuje dopiero świadome „Zamień na tekst” (dlatego pole tekstu siedzi wtedy w zwiniętym <details>).
+    o bezpieczeństwie. Wszystko przychodzi policzone z karta-gpsr.js — widok nie rozstrzyga, kto jest producentem,
+    ani jak podpisać konto (etykieta bez „Allegro Allegro” liczy się tam).
+    Domyślnie zwarty odczyt; formularz informacji o bezpieczeństwie otwiera „Edytuj” ([data-kp-przelacz="gpsr"],
+    public/magazyn-karta.js), a po odmowie zapisu stoi otwarty z tym, co człowiek wpisał. Edycję widzi tylko konto,
+    które zmienia oferty (`mozeEdytowacOferty`) — tak jak cennik dostaw.
+    Informacja ma osobny formularz: zwykły zapis karty jej nie dotyka, a załączniki z Allegro zastępuje dopiero
+    świadome „Zamień na tekst”.
     Wszystko, co wpisał człowiek albo przyszło z Allegro, wyłącznie przez znacznik escapujący (z „=”). %>
 <% const g = typeof gpsrKarty !== 'undefined' ? gpsrKarty : null; %>
 <% if (g) { %>
-<% const p = g.producent; const b = g.bezpieczenstwo; %>
-<% const wartosc = b.wpisane != null ? b.wpisane : b.tekst; %>
-<% const opisy = 'gpsr-licznik' + (b.blad ? ' gpsr-blad' : ''); %>
-<section class="panel" id="gpsr-karty" aria-labelledby="gpsr-tytul">
-  <div class="panel-glowa"><h2 id="gpsr-tytul">Bezpieczeństwo produktu (GPSR)</h2></div>
+<%
+  const p = g.producent;
+  const b = g.bezpieczenstwo;
+  const wartosc = b.wpisane != null ? b.wpisane : b.tekst;
+  const opisy = 'gpsr-licznik' + (b.blad ? ' gpsr-blad' : '');
+  const edycja = mozeEdytowacOferty;
+  const otwarta = edycja && Boolean(b.blad);
+%>
+<section class="panel<%= otwarta ? ' panel--edycja' : '' %>" id="gpsr-karty" data-kp-sekcja="gpsr" aria-labelledby="gpsr-tytul">
+  <div class="panel-glowa">
+    <h2 id="gpsr-tytul">Bezpieczeństwo (GPSR)</h2>
+    <div class="kp-panel-akcje">
+      <a class="kp-glowa-link" href="<%= p.adresSlownika %>">Producenci</a>
+      <% if (edycja) { %>
+        <button type="button" class="link-edytuj kp-link-btn" data-kp-przelacz="gpsr" aria-controls="gpsr-edycja" data-kp-etykieta="Edytuj" aria-expanded="<%= otwarta ? 'true' : 'false' %>"><%= otwarta ? 'Zamknij' : 'Edytuj' %></button>
+      <% } %>
+    </div>
+  </div>
   <div class="panel-cialo">
     <% if (typeof zapisanoBezpieczenstwo !== 'undefined' && zapisanoBezpieczenstwo) { %>
       <p class="pasek-info" role="status">Zapisano informację o bezpieczeństwie.</p>
     <% } %>
 
-    <% if (p.nazwa) { %>
-      <p>Producent: <strong><%= p.nazwa %></strong>
-        <span class="podpowiedz">(<%= p.zrodlo === 'marka' ? 'z marki ' + p.marka : 'producent domyślny' %>)</span>
-        · <a href="<%= p.adresSlownika %>">Producenci</a></p>
-      <% if (p.opis) { %><p class="podpowiedz"><%= p.opis %></p><% } %>
-      <% if (p.dopisek) { %><p class="podpowiedz"><%= p.dopisek %></p><% } %>
-    <% } else { %>
-      <p class="pasek-uwaga">Brak producenta. <%= p.brak %> — <a href="<%= p.adresSlownika %>">Producenci</a>.</p>
-    <% } %>
-
-    <% if (g.allegro.length) { %>
-      <div class="gpsr-konta">
-        <% g.allegro.forEach(a => { %>
-          <p data-konto="<%= a.konto %>"<% if (a.blad) { %> class="pasek-uwaga pasek-uwaga--zwarty"<% } %>>
-            Allegro <%= a.nazwaKonta %>:
-            <% if (a.blad) { %>
-              <%= a.blad %>
-            <% } else if (a.producentId) { %>
-              producent <strong><%= a.producentNazwa || a.producentId %></strong><% if (a.osoba) { %>, osoba odpowiedzialna <%= a.osoba.nazwa || a.osoba.id %><% } %>
-            <% } else { %>
-              bez własnego producenta
-            <% } %>
-            <% if (a.dopisek) { %><span class="podpowiedz">— <%= a.dopisek %></span><% } %>
-          </p>
-        <% }); %>
-      </div>
-    <% } %>
-
-    <h3 id="gpsr-informacja-tytul">Informacja o bezpieczeństwie</h3>
-    <% if (b.uszkodzona) { %>
-      <p class="pasek-uwaga">Zapisana informacja o bezpieczeństwie jest nieczytelna — wpisz tekst i zapisz go od nowa.</p>
-    <% } %>
-
-    <% const formularz = (zastap) => { %>
-      <form method="post" action="/magazyn/<%= karta.id %>/bezpieczenstwo" class="pola" aria-labelledby="gpsr-informacja-tytul">
-        <%# Przy zamianie załączników pusty tekst jest odmową, więc podpowiedź o tekście domyślnym by kłamała. %>
-        <label for="gpsr-tekst">Tekst dla kupującego<% if (!zastap) { %> (pusty = tekst domyślny konta)<% } %></label>
-        <textarea id="gpsr-tekst" name="tekst" rows="5" maxlength="<%= b.limit %>" data-licznik="gpsr-licznik"
-          aria-describedby="<%= opisy %>"<% if (b.blad) { %> aria-invalid="true"<% } %>><%= wartosc %></textarea>
-        <p class="podpowiedz" id="gpsr-licznik" aria-live="polite"><%= wartosc.length %> / <%= b.limit %> znaków</p>
-        <% if (b.blad) { %><p class="pasek-uwaga" id="gpsr-blad" role="alert"><%= b.blad %></p><% } %>
-        <% if (!zastap && !wartosc) { %>
-          <% b.domyslneKont.forEach(d => { %>
-            <details class="podpowiedz">
-              <summary>Używany tekst domyślny konta Allegro <%= d.nazwaKonta %></summary>
-              <p><% if (d.tekst) { %><%= d.tekst %><% } else { %>Konto nie ma tekstu domyślnego.<% } %></p>
-            </details>
-          <% }); %>
+    <dl class="kp-dl">
+      <dt>Producent</dt>
+      <dd>
+        <% if (p.nazwa) { %>
+          <strong><%= p.nazwa %></strong>
+          <span class="kp-cichy">· <%= p.zrodlo === 'marka' ? 'z marki ' + p.marka : 'producent domyślny' %></span>
+          <% if (p.opis) { %><span class="kp-cichy kp-blok"><%= p.opis %></span><% } %>
+          <% if (p.dopisek) { %><span class="kp-cichy kp-blok"><%= p.dopisek %></span><% } %>
+        <% } else { %>
+          <span class="znacznik znacznik--uwaga">Brak producenta</span>
+          <a href="<%= p.adresSlownika %>">Ustaw</a>
+          <span class="kp-cichy kp-blok"><%= p.brak %></span>
         <% } %>
-        <div class="przyciski">
-          <% if (zastap) { %>
-            <button class="btn btn--glowny" type="submit" name="zastap" value="zalaczniki">Zamień na tekst</button>
-          <% } else { %>
-            <button class="btn btn--glowny" type="submit">Zapisz informację o bezpieczeństwie</button>
-          <% } %>
-        </div>
-      </form>
-    <% }; %>
+      </dd>
 
-    <% if (b.typ === 'ATTACHMENTS') { %>
-      <p>Załączniki z Allegro <%= b.zalaczniki.nazwaKonta %> (<%= b.zalaczniki.liczba %>)</p>
-      <details<% if (b.blad) { %> open<% } %>>
-        <summary>Wpisz tekst zamiast załączników</summary>
-        <p class="podpowiedz">Tekst zastąpi załączniki z Allegro na tej karcie.</p>
-        <% formularz(true); %>
-      </details>
-    <% } else { %>
-      <% formularz(false); %>
+      <% if (g.allegro.length) { %>
+        <dt>Konta Allegro</dt>
+        <dd>
+          <ul class="kp-mini-lista">
+            <% g.allegro.forEach(a => { %>
+              <li data-konto="<%= a.konto %>">
+                <span class="kp-mini-lista-nazwa"><%= a.etykieta %></span>
+                <% if (a.blad) { %>
+                  <span class="znacznik znacznik--uwaga">brak producenta</span>
+                  <% if (edycja) { %><a class="kp-mini-link" href="<%= a.adresUstawien %>">Ustaw</a><% } %>
+                  <span class="kp-cichy kp-blok"><%= a.blad %></span>
+                <% } else if (a.producentId) { %>
+                  <span>producent <strong><%= a.producentNazwa || a.producentId %></strong><% if (a.osoba) { %><span class="kp-cichy">, osoba odpowiedzialna <%= a.osoba.nazwa || a.osoba.id %></span><% } %></span>
+                <% } else { %>
+                  <span class="kp-cichy">bez własnego producenta</span>
+                <% } %>
+                <% if (a.dopisek) { %><span class="kp-cichy kp-blok"><%= a.dopisek %></span><% } %>
+              </li>
+            <% }); %>
+          </ul>
+        </dd>
+      <% } %>
+
+      <dt id="gpsr-informacja-tytul">Informacja</dt>
+      <dd>
+        <%# Po odmowie zapisu pole niżej ma to, co człowiek wpisał; stary tekst obok tylko by mylił. %>
+        <% if (otwarta) { %>
+          <span class="kp-cichy">w edycji poniżej</span>
+        <% } else if (b.uszkodzona) { %>
+          <span class="znacznik znacznik--uwaga">Zapis nieczytelny — wpisz tekst od nowa</span>
+        <% } else if (b.typ === 'ATTACHMENTS') { %>
+          Załączniki z <%= b.zalaczniki.etykieta %> (<%= b.zalaczniki.liczba %>)
+        <% } else if (b.tekst) { %>
+          <span class="kp-skrot-tekstu"><%= b.tekst %></span>
+        <% } else { %>
+          <span class="kp-cichy">Tekst domyślny konta</span>
+        <% } %>
+      </dd>
+    </dl>
+
+    <% if (edycja) { %>
+      <div class="kp-edycja-blok" id="gpsr-edycja" data-kp-edycja-cialo="gpsr"<% if (!otwarta) { %> hidden<% } %>>
+        <form method="post" action="/magazyn/<%= karta.id %>/bezpieczenstwo" class="pola" aria-labelledby="gpsr-informacja-tytul">
+          <% const zastap = b.typ === 'ATTACHMENTS'; %>
+          <% if (zastap) { %><p class="podpowiedz">Tekst zastąpi załączniki z Allegro na tej karcie.</p><% } %>
+          <%# Przy zamianie załączników pusty tekst jest odmową, więc podpowiedź o tekście domyślnym by kłamała. %>
+          <label for="gpsr-tekst">Tekst dla kupującego<% if (!zastap) { %> (pusty = tekst domyślny konta)<% } %></label>
+          <textarea id="gpsr-tekst" name="tekst" rows="4" maxlength="<%= b.limit %>" data-licznik="gpsr-licznik"
+            aria-describedby="<%= opisy %>"<% if (b.blad) { %> aria-invalid="true"<% } %>><%= wartosc %></textarea>
+          <p class="podpowiedz" id="gpsr-licznik" aria-live="polite"><%= wartosc.length %> / <%= b.limit %> znaków</p>
+          <% if (b.blad) { %><p class="pasek-uwaga" id="gpsr-blad" role="alert"><%= b.blad %></p><% } %>
+          <% if (!zastap && !wartosc) { %>
+            <% b.domyslneKont.forEach(d => { %>
+              <details class="podpowiedz">
+                <summary>Używany tekst domyślny konta <%= d.etykieta %></summary>
+                <p><% if (d.tekst) { %><%= d.tekst %><% } else { %>Konto nie ma tekstu domyślnego.<% } %></p>
+              </details>
+            <% }); %>
+          <% } %>
+          <div class="stopka-edycji">
+            <% if (zastap) { %>
+              <button class="btn btn--glowny" type="submit" name="zastap" value="zalaczniki">Zamień na tekst</button>
+            <% } else { %>
+              <button class="btn btn--glowny" type="submit">Zapisz</button>
+            <% } %>
+            <button type="button" class="btn" data-kp-przelacz="gpsr">Anuluj</button>
+          </div>
+        </form>
+      </div>
     <% } %>
   </div>
 </section>

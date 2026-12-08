@@ -24,6 +24,24 @@ export const KOLUMNY_PRZYPISANIA = `p.konto_id, p.przypisal_konto_id, p.przypisa
   k.imie AS imie_prowadzacego, k.login AS login_prowadzacego, k.czynne AS czynne_prowadzacego,
   autor.imie AS imie_przypisujacego, autor.login AS login_przypisujacego`;
 
+/** @param {import('node:sqlite').DatabaseSync} db @param {string} kanal @param {string} rozmowaId */
+export function odczytajPrzypisanie(db, kanal, rozmowaId) {
+  const wiersz = db
+    .prepare(
+      `SELECT ${KOLUMNY_PRZYPISANIA} FROM rozmowy_przypisania p
+       LEFT JOIN konta k ON k.id = p.konto_id
+       LEFT JOIN konta autor ON autor.id = p.przypisal_konto_id
+       WHERE p.kanal = ? AND p.rozmowa_id = ?`,
+    )
+    .get(kanal, rozmowaId);
+  return wiersz ? przypisanieZWiersza(wiersz) : null;
+}
+
+/** @param {import('node:sqlite').DatabaseSync} db @param {string} kanal @param {string} rozmowaId */
+export function zdejmijPrzypisanie(db, kanal, rozmowaId) {
+  db.prepare('DELETE FROM rozmowy_przypisania WHERE kanal = ? AND rozmowa_id = ?').run(kanal, rozmowaId);
+}
+
 /** @returns {import('../../../domena/rozmowy.js').Przypisanie|null} */
 export function przypisanieZWiersza(w) {
   if (w.przypisal_konto_id == null) return null;

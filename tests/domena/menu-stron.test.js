@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { menuStron, nawigacjaDla, STRONY } from '../../src/domena/menu-stron.js';
+import { menuStron, nawigacjaDla, strony } from '../../src/domena/menu-stron.js';
 
 // ⚠️ JEDNA LISTA STRON DLA CALEGO PANELU. Do 17.08.2026 wejscia na te ekrany istnialy
 // wylacznie jako ikony w prawym gornym rogu — bez podpisow i bez zaznaczenia, gdzie sie
@@ -111,8 +111,8 @@ describe('menuStron', () => {
     for (const p of menuStron('/')) expect(p).not.toHaveProperty('liczba');
   });
 
-  it('STRONY sa ta sama lista, z ktorej powstaje menu', () => {
-    expect(STRONY.map((s) => s.href)).toEqual(menuStron('/').map((p) => p.href));
+  it('menu korzysta z listy stron', () => {
+    expect(strony().map((s) => s.href)).toEqual(menuStron('/').map((p) => p.href));
   });
 });
 

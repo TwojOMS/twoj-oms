@@ -20,11 +20,12 @@ import { modulRaporty, createModulRaporty } from './raporty/modul.ts';
 import { modulWiadomosci } from './wiadomosci/modul.ts';
 import { modulApiPanelu } from './api-panelu/modul.ts';
 import { modulAutomatyzacje } from './automatyzacje/modul.ts';
+import { SZWY_PRYWATNE, type SzewModuluPrywatnego } from './szwy-prywatne.ts';
 
-/** Jedyne miejsce włączenia modułów; kolejność wynika z wymaga.
+/** Moduły wspólne; kolejność wynika z wymaga.
  * Moduł `twojefaktury` (migracje schematu `tf_*`) rejestruje szew, zaraz po `faktury`; kopia bez
  * modułu TwojeFaktury go nie ma. */
-export const MODULY: readonly ModulOms[] = [
+const MODULY_WSPOLNE: readonly ModulOms[] = [
   modulRdzen,
   modulWeb,
   modulKanaly,
@@ -45,6 +46,14 @@ export const MODULY: readonly ModulOms[] = [
   modulZdrowie,
 ] as readonly ModulOms[];
 
+/** Moduły prywatne włączone flagą instalacji; kopia bez katalogu modułu nie ma jego szwu. */
+function modulyPrywatne(env: Srodowisko, szwy: readonly SzewModuluPrywatnego[]): readonly ModulOms[] {
+  return szwy.filter((szew) => szew.wlaczony(env)).map((szew) => szew.modul);
+}
+
+/** Jedyne miejsce włączenia modułów: wspólne i prywatne włączone flagą w środowisku procesu. */
+export const MODULY: readonly ModulOms[] = [...MODULY_WSPOLNE, ...modulyPrywatne(process.env, SZWY_PRYWATNE)];
+
 /** Zgoda instalacji bez rzucania: błędną wartość i tak odrzuca konfiguracja modułu `faktury` (to samo zdanie). */
 function zgodaInstalacji(env: Srodowisko): boolean {
   try {
@@ -57,16 +66,19 @@ function zgodaInstalacji(env: Srodowisko): boolean {
 /** Jedyna zmienna część listy: jawne definicje kanałów danego uruchomienia.
  * `szewTwojeFaktury` — szew testów (`null` = lista kopii bez modułu TwojeFaktury); bez klucza — szew z drzewa.
  * Moduł `twojefaktury` (migracje `tf_*`, przedrostki serii próby) tylko przy zgodzie instalacji
- * (`OMS_TWOJEFAKTURY=tak`); bez niej baza nie dostaje tabel TF, a te, które już ma, zostają nietknięte. */
+ * (`OMS_TWOJEFAKTURY=tak`); bez niej baza nie dostaje tabel TF, a te, które już ma, zostają nietknięte.
+ * `szwyPrywatne` — szew testów (`[]` = kopia bez modułów prywatnych); bez klucza — szwy z drzewa. Moduł prywatny
+ * tylko z flagą instalacji; bez niej baza nie dostaje jego tabel. */
 export function modulyDla(
   env: Srodowisko,
-  o: { szewTwojeFaktury?: SzewTwojeFaktury | null } = {},
+  o: { szewTwojeFaktury?: SzewTwojeFaktury | null; szwyPrywatne?: readonly SzewModuluPrywatnego[] } = {},
 ): readonly ModulOms[] {
   const definicje = definicjeKanalow(env);
   const podmiana = Object.hasOwn(o, 'szewTwojeFaktury');
   const szewDrzewa = podmiana ? (o.szewTwojeFaktury ?? null) : szewTwojeFaktury;
   const szew = zgodaInstalacji(env) ? szewDrzewa : null;
-  return MODULY.filter((modul) => modul.nazwa !== 'twojefaktury').flatMap((modul) => {
+  const szwyPrywatne = Object.hasOwn(o, 'szwyPrywatne') ? (o.szwyPrywatne ?? []) : SZWY_PRYWATNE;
+  const wspolne = MODULY_WSPOLNE.filter((modul) => modul.nazwa !== 'twojefaktury').flatMap((modul) => {
     if (modul.nazwa === 'kanaly')
       return [createModulKanaly(definicje, true, { userAgent: userAgentAllegro(env) }) as ModulOms];
     if (modul.nazwa === 'web') return [createModulWeb(definicje) as ModulOms];
@@ -79,4 +91,5 @@ export function modulyDla(
     }
     return [modul];
   });
+  return [...wspolne, ...modulyPrywatne(env, szwyPrywatne)];
 }

@@ -31,7 +31,12 @@ import {
   parametryKategoriiAllegroDemo,
 } from '../../../scripts/demo-dane-katalog.mjs';
 import { wymagajTrybuProby } from './tryb.mjs';
-import { createSerwerOfertAllegro, createOfertyAllegro } from './allegro-oferty.mjs';
+import {
+  createSerwerOfertAllegro,
+  createOfertyAllegro,
+  kategoriaKataloguAllegro,
+  parametryKataloguAllegro,
+} from './allegro-oferty.mjs';
 import { WYMAGANE_UPRAWNIENIA, UPRAWNIENIA_OFERT } from '../../../src/domena/uprawnienia-kanalu.js';
 import { wczytajTokeny, zapiszTokeny } from '../../../src/oms/db/tokeny.js';
 import { idProduktuWoo, pozycjeCenWoo, statusProduktuWoo } from '../../../src/oms/woo/client.js';
@@ -389,8 +394,9 @@ export function createAtrapaAllegro({
     // PRZ-160.04a — odczyt treści oferty i opisu kategorii (tylko GET); obce id = 404 jak w Allegro.
     // PRZ-160.E3.15: najpierw oferta zapisana w atrapie ofert (wystawiona lub zmieniona z panelu), potem katalog.
     pobierzOferte: async (id) => serwerOfert.oferta(id) ?? nieMa('oferty', id),
-    pobierzKategorie: async (id) => kategoriaAllegroDemo(id) ?? nieMa('kategorii', id),
-    pobierzParametryKategorii: async (id) => parametryKategoriiAllegroDemo(id) ?? nieMa('kategorii', id),
+    pobierzKategorie: async (id) => kategoriaAllegroDemo(id) ?? kategoriaKataloguAllegro(id) ?? nieMa('kategorii', id),
+    pobierzParametryKategorii: async (id) =>
+      parametryKategoriiAllegroDemo(id) ?? parametryKataloguAllegro(id) ?? nieMa('kategorii', id),
     pobierzMetodeDostawy: async (id) => metodaDostawy(id),
     async pobierzPropozycjeWysylki(id) {
       const z = zamowienie(id);

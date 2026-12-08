@@ -139,13 +139,13 @@
     <% if (k.edycja) { %>
     <form method="post" action="/ustawienia/konta/<%= k.id %>/uprawnienia">
       <div class="ust-pola" style="flex-direction:column;align-items:flex-start">
-        <% EKRANY.forEach(function (e) { %>
+        <% listaEkranow.forEach(function (e) { %>
           <label class="pole-przelacznik">
             <input type="checkbox" name="ekran" value="<%= e.klucz %>" <%= k.ekrany.has(e.klucz) ? 'checked' : '' %>>
             <%= e.etykieta %>
           </label>
         <% }); %>
-        <%# ⚠️ `api` NIE JEST W `EKRANY` — to klucz oddzielny: dostęp maszynowy do adresów /api/* %>
+        <%# Oddzielny klucz `api` oznacza dostęp maszynowy do adresów /api/* %>
         <%# dla zewnętrznej aplikacji, patrz ekranDlaAdresu w domena/ekrany.js i filtr w moduly/ustawienia/trasy/konta.js. %>
         <label class="pole-przelacznik">
           <input type="checkbox" name="ekran" value="api" <%= k.ekrany.has('api') ? 'checked' : '' %>>

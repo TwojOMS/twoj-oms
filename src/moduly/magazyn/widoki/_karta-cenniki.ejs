@@ -1,47 +1,76 @@
 <%# Cennik dostaw karty: opcjonalny cennik OMS karty (działa na kontach, z którymi ma powiązanie) i na każdym koncie
-    własny wybór cennika z pobranej listy konta — ten wygrywa z cennikiem OMS. „Teraz” pokazuje, co karta dostaje na
-    koncie (ten sam dobór co podgląd „Wystaw na…”). Bez JS: jeden formularz, jedno „Zapisz”. %>
+    własny wybór cennika z pobranej listy konta — ten wygrywa z cennikiem OMS. Domyślnie zwarty odczyt: tabela
+    konto / aktywny cennik / skąd („Teraz” — ten sam dobór co podgląd „Wystaw na…”). „Zmień” w nagłówku
+    ([data-kp-przelacz="cenniki"], public/magazyn-karta.js) otwiera formularz POST /magazyn/:id/cenniki — jeden
+    formularz, jedno „Zapisz”; tylko dla konta, które zmienia oferty. %>
 <% const ck = typeof cennikiKarty !== 'undefined' ? cennikiKarty : null; %>
 <% if (ck && ck.konta.length) { %>
 <% const NAPIS_CENNIKA = 'Cennik wybrany dla konta wygrywa z cennikiem OMS karty. Puste pole konta: karta bierze cennik OMS (gdy ma powiązanie z tym kontem), a bez niego cennik według rozmiaru. Zmiana dotyczy też już wystawionej oferty.'; %>
 <% const edycja = mozeEdytowacOferty; %>
-<section class="panel" id="cenniki-karty" aria-labelledby="cenniki-tytul">
-  <div class="panel-glowa"><h2 id="cenniki-tytul">Cennik dostaw</h2></div>
-  <div class="panel-cialo">
-    <% if (edycja) { %><form method="post" action="/magazyn/<%= karta.id %>/cenniki" aria-labelledby="cenniki-tytul"><% } %>
-    <% if (edycja) { %>
-      <div class="pola">
-        <div>
-          <label for="cennik-oms-karty">Cennik OMS tej karty (opcjonalnie)</label>
-          <select id="cennik-oms-karty" name="cennik_oms" aria-describedby="cennik-oms-karty-napis">
-            <option value=""<%= ck.wybor === '' ? ' selected' : '' %>>— według rozmiaru —</option>
-            <% ck.opcje.forEach(o => { %><option value="<%= o.id %>"<%= o.id === ck.wybor ? ' selected' : '' %>><%= o.etykieta %></option><% }); %>
-          </select>
-          <p class="podpowiedz" id="cennik-oms-karty-napis"><%= NAPIS_CENNIKA %></p>
-        </div>
-      </div>
-    <% } else { %>
-      <p>Cennik OMS tej karty: <%= ck.nazwaWyboru || 'według rozmiaru' %></p>
-      <p class="podpowiedz"><%= NAPIS_CENNIKA %></p>
-    <% } %>
-    <div class="przewijak-tabeli">
-      <table class="tab-pozycje">
-        <caption>Cennik w ofercie na każdym koncie</caption>
-        <thead>
-          <tr><th scope="col">Konto</th><th scope="col">Cennik na tym koncie</th><th scope="col">Teraz</th></tr>
-        </thead>
-        <tbody>
-          <% ck.konta.forEach(w => { %><tr><th scope="row"><%= w.etykieta %></th><td><%
-            if (!edycja) { %><%= w.nazwaWybranego || '—' %><%
-            } else if (w.opcje) { %><select name="<%= w.pole %>" aria-label="Cennik na koncie <%= w.etykieta %>">
-                <option value=""<%= w.wybrany === '' ? ' selected' : '' %>>— z cennika OMS / według rozmiaru —</option>
-                <% w.opcje.forEach(o => { %><option value="<%= o.wartosc %>"<%= o.wartosc === w.wybrany ? ' selected' : '' %>><%= o.nazwa %></option><% }); %>
-              </select><%
-            } else { %><span class="magazyn-brak">Lista cenników konta niepobrana — <a href="/magazyn/cenniki#kanal-<%= w.klucz %>">pobierz w Magazyn → Cenniki</a></span><% } %></td><td><% if (w.teraz) { %>Teraz: <%= w.teraz.nazwa %> — <%= w.teraz.powod %><% if (w.teraz.odmowa) { %> <span class="magazyn-brak">Odmowa: <%= w.teraz.odmowa %></span><% } %><% } else { %><span class="magazyn-brak">Odmowa: <%= w.odmowa %></span><% } %></td></tr><% }); %>
-        </tbody>
-      </table>
+<section class="panel" id="cenniki-karty" data-kp-sekcja="cenniki" aria-labelledby="cenniki-tytul">
+  <div class="panel-glowa">
+    <h2 id="cenniki-tytul">Cennik dostaw</h2>
+    <div class="kp-panel-akcje">
+      <a class="kp-glowa-link" href="/magazyn/cenniki">Cenniki</a>
+      <% if (edycja) { %>
+        <button type="button" class="link-edytuj kp-link-btn" data-kp-przelacz="cenniki" aria-controls="cenniki-edycja" aria-expanded="false">Zmień</button>
+      <% } %>
     </div>
-    <% if (edycja) { %><div class="przyciski"><button class="btn btn--glowny" type="submit">Zapisz cennik dostaw</button></div></form><% } %>
+  </div>
+  <div class="panel-cialo">
+    <div data-kp-odczyt-cialo="cenniki">
+      <p class="kp-cennik-karty">Cennik OMS tej karty: <strong><%= ck.nazwaWyboru || 'według rozmiaru' %></strong></p>
+      <div class="przewijak-tabeli">
+        <table class="tab-pozycje kp-tabela-zwarta">
+          <caption class="poza-okiem">Aktywny cennik dostaw na każdym koncie</caption>
+          <thead>
+            <tr><th scope="col">Konto</th><th scope="col">Aktywny cennik</th><th scope="col">Skąd</th></tr>
+          </thead>
+          <tbody>
+            <% ck.konta.forEach(w => { %><tr data-konto="<%= w.klucz %>"><th scope="row"><%= w.etykieta %></th><%
+              if (w.teraz) { %><td><strong><%= w.teraz.nazwa %></strong></td><td class="kp-cichy"><%= w.teraz.powod %><% if (w.teraz.odmowa) { %> <span class="znacznik znacznik--uwaga">Odmowa: <%= w.teraz.odmowa %></span><% } %><% if (!w.opcje) { %> <span class="znacznik znacznik--uwaga">lista niepobrana</span> <a class="kp-mini-link" href="/magazyn/cenniki#kanal-<%= w.klucz %>">Pobierz</a><% } %></td><%
+              } else { %><td><span class="znacznik znacznik--uwaga">brak cennika</span></td><td class="kp-cichy">Odmowa: <%= w.odmowa %></td><% } %></tr><% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <% if (edycja) { %>
+      <div class="kp-edycja-blok" id="cenniki-edycja" data-kp-edycja-cialo="cenniki" hidden>
+        <form method="post" action="/magazyn/<%= karta.id %>/cenniki" aria-labelledby="cenniki-tytul">
+          <div class="pola">
+            <div>
+              <label for="cennik-oms-karty">Cennik OMS tej karty (opcjonalnie)</label>
+              <select id="cennik-oms-karty" name="cennik_oms" aria-describedby="cennik-oms-karty-napis">
+                <option value=""<%= ck.wybor === '' ? ' selected' : '' %>>— według rozmiaru —</option>
+                <% ck.opcje.forEach(o => { %><option value="<%= o.id %>"<%= o.id === ck.wybor ? ' selected' : '' %>><%= o.etykieta %></option><% }); %>
+              </select>
+              <p class="podpowiedz" id="cennik-oms-karty-napis"><%= NAPIS_CENNIKA %></p>
+            </div>
+          </div>
+          <div class="przewijak-tabeli">
+            <table class="tab-pozycje">
+              <caption>Cennik w ofercie na każdym koncie</caption>
+              <thead>
+                <tr><th scope="col">Konto</th><th scope="col">Cennik na tym koncie</th><th scope="col">Teraz</th></tr>
+              </thead>
+              <tbody>
+                <% ck.konta.forEach(w => { %><tr><th scope="row"><%= w.etykieta %></th><td><%
+                  if (w.opcje) { %><select name="<%= w.pole %>" aria-label="Cennik na koncie <%= w.etykieta %>">
+                    <option value=""<%= w.wybrany === '' ? ' selected' : '' %>>— z cennika OMS / według rozmiaru —</option>
+                    <% w.opcje.forEach(o => { %><option value="<%= o.wartosc %>"<%= o.wartosc === w.wybrany ? ' selected' : '' %>><%= o.nazwa %></option><% }); %>
+                  </select><%
+                  } else { %><span class="magazyn-brak">Lista cenników konta niepobrana — <a href="/magazyn/cenniki#kanal-<%= w.klucz %>">pobierz w Magazyn → Cenniki</a></span><% } %></td><td><% if (w.teraz) { %>Teraz: <%= w.teraz.nazwa %> — <%= w.teraz.powod %><% if (w.teraz.odmowa) { %> <span class="magazyn-brak">Odmowa: <%= w.teraz.odmowa %></span><% } %><% } else { %><span class="magazyn-brak">Odmowa: <%= w.odmowa %></span><% } %></td></tr><% }); %>
+              </tbody>
+            </table>
+          </div>
+          <div class="stopka-edycji">
+            <button class="btn btn--glowny" type="submit">Zapisz</button>
+            <button type="button" class="btn" data-kp-przelacz="cenniki">Anuluj</button>
+          </div>
+        </form>
+      </div>
+    <% } %>
   </div>
 </section>
 <% } %>

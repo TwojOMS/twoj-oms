@@ -14,7 +14,10 @@ import {
   ofertaAllegroPelna,
   produktyAllegroDemoPoEan,
   eanDemo,
+  kategoriaAllegroDemo,
+  parametryKategoriiAllegroDemo,
 } from '../../../scripts/demo-dane-katalog.mjs';
+import { normalizujFraze, rdzen } from '../../../src/moduly/magazyn/services/kategorie-szukaj.js';
 import { wymagajTrybuProby } from './tryb.mjs';
 
 export const API_ATRAPY_ALLEGRO = 'https://api.atrapa.invalid';
@@ -121,17 +124,6 @@ const SLOWNIKI = {
       },
     ],
   },
-  // Dwie podpowiedzi z drzewa lamp demo: liść 257 i jego rodzic 256 (nie-liść).
-  '/sale/matching-categories': {
-    matchingCategories: [
-      {
-        id: '257',
-        name: 'Lampy',
-        parentCategory: { id: '256', name: 'Oświetlenie', parentCategory: { id: '5', name: 'Dom i Ogród' } },
-      },
-      { id: '256', name: 'Oświetlenie', parentCategory: { id: '5', name: 'Dom i Ogród' } },
-    ],
-  },
   // ⚠️ Niezmierzone (P13 nie objął tax-settings) — kształt z dokumentacji, stawki 23/8/5 i zwolnienie.
   '/sale/tax-settings': {
     subjects: ['GOODS'],
@@ -139,6 +131,74 @@ const SLOWNIKI = {
     exemptions: [{ value: 'zw', countryCode: 'PL', name: 'Zwolnione z VAT' }],
   },
 };
+
+// Fikcyjny katalog kategorii Allegro piaskownicy i demo (`matching-categories`, `GET /sale/categories/{id}`):
+// wyszukiwarka kategorii i podpowiedzi na ekranie przypisania. Numery zmyślone; 5 / 256 / 257 to drzewo demo
+// z scripts/demo-dane-katalog.mjs (tam też ich `pobierzKategorie`). Lista żyje tylko w atrapie, nigdy w `src/`.
+const KATALOG_KATEGORII = [
+  ['311790', 'Akcesoria oświetleniowe', '256', false],
+  ['311791', 'Dekoracje', '5', false],
+  ['311703', 'Lampy wiszące', '256', true],
+  ['311701', 'Lampy stołowe', '256', true],
+  ['311702', 'Lampki nocne', '256', true],
+  ['311704', 'Lampy podłogowe', '256', true],
+  ['311705', 'Kinkiety', '256', true],
+  ['311706', 'Oświetlenie ogrodowe', '256', true],
+  ['311707', 'Taśmy i oświetlenie LED', '256', true],
+  ['311732', 'Abażury i klosze', '311790', true],
+  ['311733', 'Żarówki', '311790', true],
+  ['311740', 'Świeczniki', '311791', true],
+  ['311741', 'Lampiony', '311791', true],
+  ['311742', 'Dekoracje ścienne', '311791', true],
+].map(([id, name, rodzic, leaf]) => ({
+  id,
+  name,
+  parent: { id: rodzic },
+  leaf,
+  options: { productCreationEnabled: leaf },
+}));
+const KATALOG_PO_ID = new Map(KATALOG_KATEGORII.map((k) => [k.id, k]));
+const NAJWIECEJ_DOPASOWAN = 12;
+
+/** Kategoria z katalogu atrapy w kształcie `GET /sale/categories/{id}` albo null (drzewo demo ma własną funkcję). */
+export function kategoriaKataloguAllegro(id) {
+  const k = KATALOG_PO_ID.get(String(id));
+  return k ? structuredClone(k) : null;
+}
+
+/** Parametry kategorii katalogu atrapy: te same co lampy demo (`257`) albo null dla obcego id. */
+export function parametryKataloguAllegro(id) {
+  return KATALOG_PO_ID.has(String(id)) ? parametryKategoriiAllegroDemo('257') : null;
+}
+
+const wezelKategorii = (id) => KATALOG_PO_ID.get(String(id)) ?? kategoriaAllegroDemo(id);
+function rodzicDopasowania(id, poziom = 0) {
+  const k = id === null || id === undefined || poziom > 5 ? null : wezelKategorii(id);
+  if (!k) return undefined;
+  const wyzej = rodzicDopasowania(k.parent?.id, poziom + 1);
+  return { id: k.id, name: k.name, ...(wyzej ? { parentCategory: wyzej } : {}) };
+}
+
+// Liście katalogu (z 257 „Lampy” demo), w których jest choć jedno słowo nazwy od 3 znaków (normalizacja PL
+// i rdzeń jak w wyszukiwarce OMS-u); więcej trafionych słów = wyżej, przy remisie kolejność katalogu.
+const LISCIE_DOPASOWANIA = ['257', ...KATALOG_KATEGORII.filter((k) => k.leaf).map((k) => k.id)];
+function dopasujKategorieKatalogu(nazwa) {
+  const slowa = normalizujFraze(nazwa)
+    .split(' ')
+    .filter((s) => s.length >= 3)
+    .map(rdzen);
+  if (!slowa.length) return [];
+  return LISCIE_DOPASOWANIA.map((id, kolejnosc) => {
+    const k = wezelKategorii(id);
+    const rodzic = rodzicDopasowania(k.parent?.id);
+    const tekst = normalizujFraze(`${k.name} ${rodzic?.name ?? ''}`);
+    return { k, rodzic, kolejnosc, trafienia: slowa.filter((s) => tekst.includes(s)).length };
+  })
+    .filter((w) => w.trafienia > 0)
+    .sort((a, b) => b.trafienia - a.trafienia || a.kolejnosc - b.kolejnosc)
+    .slice(0, NAJWIECEJ_DOPASOWAN)
+    .map(({ k, rodzic }) => ({ id: k.id, name: k.name, leaf: true, ...(rodzic ? { parentCategory: rodzic } : {}) }));
+}
 
 const ZASOBY_KOMEND = {
   'offer-quantity-change-commands': 'ilosc',
@@ -522,6 +582,8 @@ export function createSerwerOfertAllegro({ db, kanal, env, teraz = () => new Dat
         ],
       });
     }
+    if (metoda === 'GET' && sciezka === '/sale/matching-categories')
+      return json(200, { matchingCategories: dopasujKategorieKatalogu(u.searchParams.get('name') ?? '') });
     if (metoda === 'GET' && Object.hasOwn(SLOWNIKI, sciezka)) return json(200, SLOWNIKI[sciezka]);
     return blad(404, 'NotFoundException', 'Not found.');
   }

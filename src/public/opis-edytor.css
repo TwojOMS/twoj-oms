@@ -1,0 +1,624 @@
+/* Opis oferty Allegro: podgląd sekcji na karcie i wizualny edytor (opis-edytor.js).
+   Kolory wyłącznie ze zmiennych oms-uklad.css (jasny i ciemny motyw). Sekcja dwuelementowa stoi obok siebie,
+   a w wąskim kontenerze (ok. 1024 px okna z menu bocznym) zwija się w jedną kolumnę — bez poziomego przewijania. */
+
+/* ——— Nagłówek panelu ——— */
+.oe-glowa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+}
+.oe-glowa-akcje {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1rem;
+  margin-inline-start: auto;
+  font-size: 0.85rem;
+}
+
+/* ——— Odczyt: sekcje jak w ofercie ——— */
+.oe-podglad {
+  container-type: inline-size;
+  display: grid;
+  gap: 1.25rem;
+  line-height: 1.55;
+}
+.oe-podglad-sekcja {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+.oe-podglad-element {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.oe-podglad-element > :first-child {
+  margin-block-start: 0;
+}
+.oe-podglad-element > :last-child {
+  margin-block-end: 0;
+}
+.oe-podglad-element h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.35rem;
+}
+.oe-podglad-element h2 {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 1.08rem;
+}
+.oe-podglad-element img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 22rem;
+  block-size: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+@container (inline-size >= 36rem) {
+  .oe-podglad-sekcja--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ——— Edytor ——— */
+.oe {
+  display: grid;
+  gap: 0.85rem;
+}
+.oe-szablony {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia-2);
+}
+.oe-szablony[hidden] {
+  display: none;
+}
+.oe-szablony label {
+  font-weight: 600;
+}
+.oe-szablony select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  inline-size: auto;
+}
+.oe-szablony-link {
+  margin-inline-start: auto;
+}
+.oe-szablony--brak {
+  color: var(--tekst-przygaszony);
+}
+.oe-wizualny {
+  display: grid;
+  gap: 0.85rem;
+}
+.oe-wizualny[hidden] {
+  display: none;
+}
+.oe-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--uwaga-kreska);
+  border-radius: 6px;
+  background: var(--uwaga-tlo);
+  color: var(--uwaga-tekst);
+}
+.oe-status:empty {
+  display: none;
+}
+.oe-lista {
+  display: grid;
+  gap: 1rem;
+}
+.oe-pusto {
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px dashed var(--ramka);
+  border-radius: 8px;
+  text-align: center;
+  color: var(--tekst-przygaszony);
+}
+.oe-dol-pasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.oe-dol-akcje.oe-dol-akcje--dodaj {
+  margin-inline-start: 0;
+}
+.oe-dol-akcje {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+/* Sekcja: pasek (układy po lewej, akcje po prawej) i ciało 1- albo 2-kolumnowe */
+.oe-sekcja {
+  container-type: inline-size;
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia);
+}
+.oe-sekcja-pasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.4rem 0.75rem;
+  border-block-end: 1px solid var(--ramka);
+  border-radius: 8px 8px 0 0;
+  background: var(--powierzchnia-2);
+}
+.oe-uklady,
+.oe-akcje {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.oe-uklad-btn,
+.oe-akcja-btn,
+.oe-tb-btn {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tekst-przygaszony);
+  font: inherit;
+  cursor: pointer;
+}
+.oe-tb-btn {
+  min-inline-size: 1.9rem;
+  block-size: 1.9rem;
+  color: var(--tekst);
+}
+.oe-uklad-btn:hover,
+.oe-akcja-btn:hover:not(:disabled),
+.oe-tb-btn:hover:not(:disabled) {
+  border-color: var(--ramka);
+  background: var(--powierzchnia);
+  color: var(--tekst);
+}
+.oe-uklad-btn--aktywny,
+.oe-tb-btn[aria-pressed='true'] {
+  border-color: var(--link);
+  background: var(--oms-aktywne-tlo);
+  color: var(--link);
+}
+.oe-akcja-btn:disabled,
+.oe-tb-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+:is(.oe-uklad-btn, .oe-akcja-btn, .oe-tb-btn, .oe-zdjecie-slot, .oe-galeria-kafel):focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+.oe-sekcja-cialo {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+  padding: 1rem 1.25rem;
+}
+@container (inline-size >= 32rem) {
+  .oe-sekcja-cialo--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Pole tekstu z paskiem formatowania pod spodem */
+.oe-tekst-box {
+  display: grid;
+  grid-template-rows: minmax(9rem, auto) auto;
+  min-inline-size: 0;
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia);
+}
+.oe-tekst-box:focus-within {
+  border-color: var(--link);
+  box-shadow: 0 0 0 1px var(--link);
+}
+.oe-tekst-pole {
+  min-block-size: 9rem;
+  padding: 0.85rem 1rem;
+  outline: none;
+  color: var(--tekst);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* Fokus widać na ramce pudełka (:focus-within); pole nie rysuje drugiego obrysu */
+.oe .oe-tekst-pole:focus-visible {
+  outline: none;
+}
+.oe-tekst-pole:is(:empty, :has(> p:only-child > br:only-child))::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  block-size: 0;
+  color: var(--tekst-przygaszony);
+  pointer-events: none;
+}
+.oe-tekst-pole h1 {
+  margin: 0 0 0.45rem;
+  font-size: 1.35rem;
+}
+.oe-tekst-pole h2 {
+  margin: 0.5rem 0 0.35rem;
+  font-size: 1.12rem;
+}
+.oe-tekst-pole p {
+  margin: 0.35rem 0;
+}
+.oe-tekst-pole :is(ul, ol) {
+  margin: 0.4rem 0;
+  padding-inline-start: 1.35rem;
+}
+.oe-tekst-pole > :first-child {
+  margin-block-start: 0;
+}
+.oe-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.6rem;
+  border-block-start: 1px solid var(--ramka);
+  border-radius: 0 0 8px 8px;
+  background: var(--powierzchnia-2);
+}
+.oe-tb-bold {
+  font-weight: 800;
+}
+.oe-tb-select {
+  block-size: 1.9rem;
+  padding-block: 0;
+  font-size: 0.85rem;
+}
+.oe-tb-sep {
+  inline-size: 1px;
+  block-size: 1.15rem;
+  margin-inline: 0.2rem;
+  background: var(--ramka);
+}
+
+/* Slot zdjęcia: wybrane zdjęcie (klik = zmiana), miniatury galerii karty 1..N */
+.oe-zdjecie-box {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+  min-inline-size: 0;
+}
+.oe-zdjecie-slot {
+  display: block;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.oe-zdjecie-slot:hover {
+  border-color: var(--link);
+}
+.oe-zdjecie-slot img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 22rem;
+  block-size: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.oe-galeria {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem;
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia-2);
+}
+.oe-galeria[hidden] {
+  display: none;
+}
+.oe-galeria-kafel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  padding: 0.2rem;
+  border: 1px solid var(--ramka);
+  border-radius: 6px;
+  background: var(--powierzchnia);
+  cursor: pointer;
+}
+.oe-galeria-kafel img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+.oe-galeria-kafel span {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-end: 4px;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: var(--powierzchnia);
+  color: var(--tekst);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.oe-galeria-kafel--wybrany {
+  border: 2px solid var(--link);
+}
+.oe-zdjecie-puste {
+  margin: 0;
+  color: var(--tekst-przygaszony);
+  text-align: center;
+}
+.oe-zdjecie-slot-szablon {
+  align-content: center;
+  inline-size: 100%;
+  min-block-size: 11rem;
+  padding: 1.25rem 1rem;
+  border: 1px dashed var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia-2);
+  color: var(--tekst-przygaszony);
+  text-align: center;
+}
+.oe-zdjecie-slot-szablon strong {
+  color: var(--tekst);
+}
+.oe-zdjecie-slot-ikona {
+  color: var(--tekst-przygaszony);
+}
+.oe-zdjecie-slot-ikona svg {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+}
+.oe-cichy {
+  font-size: 0.85rem;
+}
+.oe-slot-wybor {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* Podgląd oferty (_podglad-opisu-allegro.ejs): układ strony oferty — galeria po lewej, nazwa, cena i parametry
+   po prawej, niżej opis. Bez logo, nazwy i barw serwisu; kolory tylko ze zmiennych oms-uklad.css, więc jasny
+   i ciemny motyw działają same. Szerokość: domyślnie ok. 1000 px, pod przodkiem [data-opa-widok="telefon"]
+   ok. 390 px. Kolumny liczy container query na .opa-oferta, więc na telefonie sekcje stają jedna pod drugą. */
+.opa {
+  display: grid;
+  gap: 1rem;
+  inline-size: 100%;
+  max-inline-size: 62.5rem;
+  justify-self: center;
+  color: var(--tekst);
+  line-height: 1.5;
+}
+[data-opa-widok='telefon'] .opa {
+  max-inline-size: 390px;
+}
+.opa-pasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.opa-konto {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.opa-komunikat {
+  margin: 0;
+  color: var(--tekst-przygaszony);
+}
+.opa-blad,
+.opa-blokady {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--blad-ramka);
+  border-radius: 8px;
+  background: var(--blad-tlo-jasne);
+  color: var(--blad-tekst-mocny);
+}
+.opa-blokady-tytul {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+.opa-blokady ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.opa-ostrzezenia {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  color: var(--tekst-przygaszony);
+  font-size: 0.875rem;
+}
+
+/* Strona oferty */
+.opa-oferta {
+  container-type: inline-size;
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--ramka);
+  border-radius: 8px;
+  background: var(--powierzchnia);
+}
+.opa-gora {
+  display: grid;
+  gap: 1.25rem;
+}
+.opa-galeria,
+.opa-dane {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+.opa-galeria-duze {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border: 1px solid var(--ramka);
+  border-radius: 6px;
+  background: var(--powierzchnia);
+}
+.opa-miniatury {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.opa-miniatura {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--ramka);
+  border-radius: 4px;
+}
+.opa-miniatury li:first-child .opa-miniatura {
+  border-color: var(--marka);
+}
+.opa-nazwa {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.opa-cena {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.opa-parametry {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.opa-parametry caption {
+  padding-block-end: 0.35rem;
+  font-weight: 700;
+  text-align: start;
+}
+.opa-parametry :is(th, td) {
+  padding: 0.3rem 0.5rem 0.3rem 0;
+  border-block-start: 1px solid var(--ramka);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.opa-parametry th {
+  inline-size: 45%;
+  color: var(--tekst-przygaszony);
+  font-weight: 400;
+}
+
+/* Opis: sekcja z jednym elementem na całą szerokość, z dwoma — po połowie */
+.opa-opis {
+  display: grid;
+  gap: 1.25rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--ramka);
+}
+.opa-opis-tytul {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.opa-sekcja {
+  display: grid;
+  gap: 1.25rem;
+  align-items: center;
+}
+.opa-element {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.opa-element:has(> img) {
+  display: grid;
+  justify-items: center;
+}
+.opa-element img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+.opa-tekst > :first-child {
+  margin-block-start: 0;
+}
+.opa-tekst > :last-child {
+  margin-block-end: 0;
+}
+.opa-tekst h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.35rem;
+}
+.opa-tekst h2 {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 1.1rem;
+}
+.opa-brak-zdjecia {
+  display: grid;
+  place-items: center;
+  min-block-size: 10rem;
+  padding: 1rem;
+  border: 2px dashed var(--ramka-pola);
+  border-radius: 6px;
+  background: var(--powierzchnia-2);
+  color: var(--tekst-przygaszony);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.opa-brak-zdjecia--duze {
+  aspect-ratio: 1;
+}
+.opa-brak-zdjecia--miniatura {
+  min-block-size: 0;
+  aspect-ratio: 1;
+  padding: 0.15rem;
+  border-width: 1px;
+  font-size: 0.6rem;
+}
+@container (inline-size >= 40rem) {
+  .opa-gora {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .opa-sekcja--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Telefon zawsze jedną kolumną, niezależnie od zaokrągleń szerokości kontenera. */
+[data-opa-widok='telefon'] :is(.opa-gora, .opa-sekcja--2) {
+  grid-template-columns: minmax(0, 1fr);
+}

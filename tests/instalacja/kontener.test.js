@@ -329,8 +329,9 @@ describe('paczka wydania dla klienta (paczka-klienta.mjs)', () => {
   const tar = process.platform === 'win32' ? 'C:/Windows/System32/tar.exe' : 'tar';
   const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 
-  it('pakuje dokładnie listę plików z commita, wydanie.json z commit/tree i .env z OMS_REVISION', async () => {
+  it('pakuje listę plików z commita bez modułów prywatnych, wydanie.json z commit/tree i .env z OMS_REVISION', async () => {
     const { plikiPaczki } = await import('../../scripts/paczka-klienta.mjs');
+    const { zaplanujWyciecie } = await import('../../scripts/wytnij-moduly-prywatne.mjs');
     const commit = git('rev-parse', 'HEAD');
     const tree = git('rev-parse', 'HEAD^{tree}');
     const wyjscie = path.join(katalog(), 'wynik');
@@ -359,7 +360,14 @@ describe('paczka wydania dla klienta (paczka-klienta.mjs)', () => {
         .readdirSync(path.join(k, p), { withFileTypes: true })
         .flatMap((e) => (e.isDirectory() ? lista(k, path.posix.join(p, e.name)) : [path.posix.join(p, e.name)]));
     const wGicie = git('ls-tree', '-r', '--name-only', '--full-tree', commit).split('\n');
-    const oczekiwane = plikiPaczki(wGicie);
+    const plan = zaplanujWyciecie(ROOT, { demo: true });
+    const wzgledna = (cel) => path.relative(fs.realpathSync(ROOT), cel).split(path.sep).join('/');
+    const wyciete = [...plan.operacje].map(wzgledna);
+    const przyciete = new Set([...plan.edycje.keys()].map(wzgledna));
+    const czyWyciety = (plik) => wyciete.some((w) => plik === w || plik.startsWith(`${w}/`));
+    const pelna = plikiPaczki(wGicie);
+    const oczekiwane = pelna.filter((plik) => !czyWyciety(plik));
+    expect(oczekiwane.length).toBeLessThan(pelna.length);
     expect(lista(korzen).sort()).toEqual([...oczekiwane, 'wydanie.json', 'deploy/klient/.env'].sort());
     for (const wymagany of [
       'package.json',
@@ -385,7 +393,7 @@ describe('paczka wydania dla klienta (paczka-klienta.mjs)', () => {
           return [plik, meta.split(' ')[2]];
         }),
     );
-    for (const plik of oczekiwane) {
+    for (const plik of oczekiwane.filter((p) => !przyciete.has(p))) {
       const bajty = fs.readFileSync(path.join(korzen, plik));
       const odcisk = createHash('sha1')
         .update(Buffer.concat([Buffer.from(`blob ${bajty.length}\0`), bajty]))

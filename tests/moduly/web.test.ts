@@ -8,13 +8,14 @@ describe('wspólny pipeline HTTP', () => {
     const app = Fastify();
     app.decorate('menuOms', []);
     registerWeb(app, { db, config: { auth: { user: 'operator', pass: 'atrapa' } } });
-    app.post('/sonda', async (req) => req.body);
-    app.get('/sonda', async () => ({ ok: true }));
+    // Trasa pod prefiksem ekranu z rejestru: adres spoza rejestru strażnik odmawia także kontu serwisowemu.
+    app.post('/zamowienia/sonda', async (req) => req.body);
+    app.get('/zamowienia/sonda', async () => ({ ok: true }));
     expect(
       (
         await app.inject({
           method: 'POST',
-          url: '/sonda',
+          url: '/zamowienia/sonda',
           headers: {
             authorization: 'Basic ' + Buffer.from('operator:atrapa').toString('base64'),
             'content-type': 'application/x-www-form-urlencoded',
@@ -24,12 +25,12 @@ describe('wspólny pipeline HTTP', () => {
         })
       ).json(),
     ).toEqual({ tekst: 'Zażółć' });
-    expect((await app.inject({ url: '/sonda', headers: { accept: 'text/html' } })).statusCode).toBe(302);
-    expect((await app.inject('/sonda')).statusCode).toBe(401);
+    expect((await app.inject({ url: '/zamowienia/sonda', headers: { accept: 'text/html' } })).statusCode).toBe(302);
+    expect((await app.inject('/zamowienia/sonda')).statusCode).toBe(401);
     expect(
       (
         await app.inject({
-          url: '/sonda',
+          url: '/zamowienia/sonda',
           headers: { authorization: 'Basic ' + Buffer.from('operator:atrapa').toString('base64') },
         })
       ).json(),

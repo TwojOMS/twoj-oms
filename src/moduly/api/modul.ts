@@ -2,7 +2,7 @@ import type { ModulOms } from '../../core/kontrakty.ts';
 import { pluginApiV1 } from './plugin.js';
 import { wyczyscDziennikApi } from '../../core/bezpieczenstwo/klucze-api.js';
 import { wyczyscIdempotencje } from './idempotencja.js';
-import { kanalIndywidualnyWlaczony } from '../kanaly/klasyfikacja.ts';
+import type { UslugaZamowienZKarty } from '../zamowienia/modul.ts';
 import { wyczyscDziennikMcp } from './mcp/dziennik.js';
 import { migracjaMcpDziennik } from './migracje/0001-mcp-dziennik.ts';
 
@@ -14,11 +14,11 @@ export const DNI_DZIENNIKA_API = 90;
 export const DNI_IDEMPOTENCJI = 7;
 
 /** Publiczne API v1; trasy i obsługa błędów zamknięte we własnym pluginie. */
-export const modulApi: ModulOms<{ kanalIndywidualny: boolean }> = {
+export const modulApi: ModulOms = {
   nazwa: 'api',
   wersja: '1.0.0',
   wymaga: ['rdzen', 'web', 'kanaly', 'faktury', 'zamowienia'],
-  konfiguracja: (env) => ({ kanalIndywidualny: kanalIndywidualnyWlaczony(env) }),
+  konfiguracja: () => null,
   migracje: [migracjaMcpDziennik],
   uprawnienia: [],
   menu: [],
@@ -30,9 +30,8 @@ export const modulApi: ModulOms<{ kanalIndywidualny: boolean }> = {
           ...ctx,
           config: ctx.usluga<any>('kanaly', 'config'),
           proforma: ctx.usluga<any>('faktury', 'proforma'),
-          syncSklep: ctx.usluga<any>('zamowienia', 'syncSklep'),
+          zamowieniaZKarty: ctx.usluga<UslugaZamowienZKarty>('zamowienia', 'zamowieniaZKarty'),
           opcjeZw: ctx.usluga<any>('zamowienia', 'opcjeZw'),
-          kanalIndywidualny: ctx.konfiguracja.kanalIndywidualny,
         },
       });
     },

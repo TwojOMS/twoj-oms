@@ -1,0 +1,88 @@
+<%# Okno „Wystaw ofertę” z nagłówka karty (natywny <dialog>; bez role="dialog" i aria-modal — showModal je daje).
+    Wysyła ZWYKŁY formularz POST /magazyn/oferty/podglad (zaznaczone=<karta.id>, konto=<klucz>), więc idzie tym
+    samym podglądem, wyceną i walidacją, co wystawianie z listy magazynu — okno niczego nie wystawia samo.
+    „Aktywuj szkic” to ta sama trasa, co na liście (/magazyn/oferty/aktywuj) — widać go tylko przy koncie, na którym
+    karta ma szkic. Konta, stany i ceny liczy karta.js (`wystawianie`); bez prawa wystawiania okna nie ma wcale. %>
+<% if (wystawianie.dozwolone) { %>
+<dialog id="kp-dialog-wystaw" class="kp-dialog" closedby="any" aria-labelledby="kp-dialog-wystaw-tytul">
+  <div class="kp-dialog-glowa">
+    <div>
+      <h2 id="kp-dialog-wystaw-tytul">Wystaw ofertę</h2>
+      <p class="kp-dialog-podtytul"><%= karta.nazwa %><% if (karta.sku) { %> · <span class="kp-mono"><%= karta.sku %></span><% } %></p>
+    </div>
+    <form method="dialog">
+      <button class="kp-dialog-zamknij" type="submit" aria-label="Zamknij okno wystawiania">✕</button>
+    </form>
+  </div>
+
+  <div class="kp-dialog-cialo">
+    <% if (wystawianie.wycofana) { %>
+      <p class="pasek-blokada">Ta karta jest wycofana ze sprzedaży. Przywróć ją w menu „Więcej”, zanim wystawisz nową ofertę.</p>
+    <% } else if (!wystawianie.konta.length) { %>
+      <p class="pasek-uwaga">Brak podłączonych kont Allegro ani ERLI. Dodaj konto w <a href="/ustawienia/integracje">Ustawieniach → Integracje</a>.</p>
+    <% } else { %>
+      <div class="kp-dialog-produkt">
+        <% if (zdjecieGlowne) { %>
+          <img class="kp-dialog-mini" src="<%= zdjecieGlowne %>" alt="" width="48" height="48">
+        <% } else { %>
+          <span class="kp-dialog-mini kp-dialog-mini--brak" aria-hidden="true">—</span>
+        <% } %>
+        <div class="kp-dialog-produkt-dane">
+          <div class="kp-dialog-produkt-linia">
+            <span>Cena katalogowa: <strong><%= karta.cena || 'brak' %></strong></span>
+            <% if (stanMagazynowy) { %><span>Stan: <strong class="<%= stanMagazynowy.naMinusie ? 'stan-minus' : '' %>"><%= stanMagazynowy.stan %> szt.</strong></span><% } %>
+            <span>Zdjęcia: <strong><%= galeriaKarty.length %></strong></span>
+          </div>
+          <% if (allegroKarty.bledy.length) { %>
+            <p class="kp-dialog-ostrzezenie">Braki do uzupełnienia przed wystawieniem na Allegro: <strong><%= allegroKarty.bledy.length %></strong> —
+              <button type="button" class="kp-link-btn" data-kp-skocz-zakladka="allegro" data-kp-zamknij-dialog>sprawdź w zakładce „Allegro i opis”</button>.</p>
+          <% } %>
+        </div>
+      </div>
+
+      <% const wybraneDomyslnie = wystawianie.konta.find((k) => !k.maOferte && k.zgoda); %>
+      <form method="post" action="/magazyn/oferty/podglad" class="kp-dialog-form">
+        <input type="hidden" name="zaznaczone" value="<%= karta.id %>">
+        <input type="hidden" name="zakres" value="zaznaczone">
+        <fieldset class="kp-konta-lista">
+          <legend>Konto, na którym wystawić ofertę</legend>
+          <% wystawianie.konta.forEach((k) => { %>
+            <label class="kp-konto-opcja<%= k.maOferte ? ' kp-konto-opcja--ma-oferte' : '' %><%= k.zgoda ? '' : ' kp-konto-opcja--blok' %>">
+              <input type="radio" name="konto" value="<%= k.klucz %>" data-kp-ma-szkic="<%= k.ofertaSzkicuId ?? '' %>" required<%= k === wybraneDomyslnie ? ' checked autofocus' : '' %><%= k.zgoda ? '' : ' disabled' %>>
+              <span class="kp-konto-opcja-logo"><% if (k.logo) { %><img src="/public<%= k.logo %>" alt="" width="34" height="34"><% } %></span>
+              <span class="kp-konto-opcja-glowna">
+                <span class="kp-konto-opcja-tytul">
+                  <strong><%= k.nazwa %></strong>
+                  <span class="kp-konto-opcja-typ"><%= k.kanal %><% if (k.sandbox) { %> · <span class="znacznik">sandbox</span><% } %></span>
+                </span>
+                <span class="kp-konto-opcja-meta">
+                  <span>Cena: <strong><%= k.cena %></strong></span>
+                  <% if (k.cennik) { %><span>· Dostawa: <%= k.cennik %></span><% } %>
+                </span>
+                <% if (!k.zgoda) { %>
+                  <span class="kp-konto-opcja-uwaga">Brak zgody na zapis ofert — połącz konto ponownie w Ustawieniach → Integracje.</span>
+                <% } else if (!k.czynne) { %>
+                  <span class="kp-konto-opcja-uwaga">Konto ma wstrzymane oferty — zatwierdzona oferta poczeka w kolejce.</span>
+                <% } else if (k.maOferte) { %>
+                  <span class="kp-konto-opcja-uwaga">Karta ma już tu ofertę — nowa byłaby drugą.</span>
+                <% } %>
+              </span>
+              <span class="kp-konto-opcja-stan"><span class="kp-chip-stan kp-chip-stan--<%= k.stan %>"><%= k.stanTekst %></span></span>
+            </label>
+          <% }); %>
+        </fieldset>
+
+        <p class="kp-dialog-zasada">Dalej otwiera się podgląd z ceną, prowizją i pełnym sprawdzeniem — nic jeszcze nie trafia na rynek.</p>
+
+        <div class="kp-dialog-stopka">
+          <button class="btn btn--cichy" type="button" command="close" commandfor="kp-dialog-wystaw" data-kp-zamknij-dialog>Anuluj</button>
+          <% if (wystawianie.szkice) { %>
+            <button class="btn btn--drugi" type="submit" formaction="/magazyn/oferty/aktywuj" data-kp-aktywuj-szkic<%= wybraneDomyslnie?.ofertaSzkicuId ? '' : ' hidden' %>>Aktywuj szkic w Allegro</button>
+          <% } %>
+          <button class="btn btn--glowny" type="submit">Przejdź do podglądu wystawienia</button>
+        </div>
+      </form>
+    <% } %>
+  </div>
+</dialog>
+<% } %>

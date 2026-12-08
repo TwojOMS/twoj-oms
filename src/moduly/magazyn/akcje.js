@@ -2,6 +2,7 @@ import { stronaOdmowy } from '../../core/web/odmowa.js';
 import { znacznikStatusuOferty, liczbaZPrzymiotnikiem } from '../../domena/allegro-oferta.js';
 import { wpisZbedny, wpisZFormularza } from '../../domena/cena-zakupu.js';
 import { dzienWarszawa } from '../../domena/format-daty.js';
+import { maDostepDoAdresu, maDostepDoEkranu } from '../../domena/ekrany.js';
 import { cenyZakupuNa, historiaCenZakupu, usunWpisCenyZakupu, zapiszCeneZakupu } from '../../oms/db/ceny-zakupu.js';
 import { listaParametrow, wartosciKart } from '../../oms/db/parametry-kart.js';
 import { cennikiOms, maCennikiOms } from '../../oms/db/cenniki-oms.ts';
@@ -577,6 +578,9 @@ export function registerAkcjeMagazynu(
   });
 
   app.get('/magazyn/karty/podpowiedzi', async (req, reply) => {
+    // Bramka adresu wpuszcza każde konto: podpowiedzi czyta Magazyn i podgląd szablonu opisu (ekran Ustawień).
+    if (!maDostepDoEkranu(req.konto, 'magazyn') && !maDostepDoAdresu(req.konto, '/magazyn/ustawienia/szablony-opisow'))
+      return reply.code(403).send({ blad: 'Nie masz dostępu do kart produktów.' });
     const fraza = napis(req.query?.q);
     if (!magazyn || magazyn.gotowy?.() === false || !fraza || [...fraza].length < 2) return [];
     const zadanyLimit = Number(req.query?.limit);

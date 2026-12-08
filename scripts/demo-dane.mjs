@@ -2545,6 +2545,8 @@ async function wypelnijMagazyn(db, { dzis, koniecDnia }) {
     zapiszCeneZakupu(db, id, { gr, od }, opcjeCenyZakupu);
   }
   (await import('./demo-dane-katalog.mjs')).zasiejProducentowDemo(db, { teraz });
+  (await import('./demo-dane-katalog.mjs')).zasiejSzablonyOpisowDemo(db, { teraz });
+  await (await import('./demo-dane-katalog.mjs')).zasiejPodgladAllegroDemo(db, { teraz });
   // Pozycje zamówień demo powstały przed lustrem i niosą samo SKU — zamówienia z Woo mają
   // produkt_id/variation_id, z Allegro oferta_id. Uzupełniamy je z lustra po SKU w kanale zamówienia (tylko demo).
   const naLustro = db.prepare(
@@ -2626,6 +2628,16 @@ export async function utworzBazeDemo({ baza, ziarno = 72, dzis, teraz, env = ENV
         katalog: katalogZalacznikow({ ...env, OMS_DB_PATH: baza }),
       });
     zasiejPowiadomieniaDemo(db, koniecDnia);
+    // Moduły prywatne dokładają własne dane demo przez swój szew; kopia bez modułu ma tu pustą listę.
+    const { SZWY_PRYWATNE } = await import('../src/moduly/szwy-prywatne.ts');
+    for (const szew of SZWY_PRYWATNE) {
+      if (!szew.wlaczony(env) || !szew.daneDemo) continue;
+      try {
+        await szew.daneDemo(db, { konfiguracja: szew.modul.konfiguracja(env), teraz: new Date(koniecDnia) });
+      } catch {
+        console.warn(`demo: nie udało się przygotować danych modułu ${szew.modul.nazwa}`);
+      }
+    }
     if (db.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok') throw new Error('DEMO_INTEGRITY');
     return wynik;
   } catch (e) {

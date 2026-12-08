@@ -24,8 +24,9 @@
 import { sprawdz, zNaglowka, wartoOdswiezyc, podpisz, ciasteczkoSesji, ciasteczkoWyczyszczenia } from './sesja.js';
 import { odczytajSekret } from './sekret-sesji.js';
 import { czyTrasaOtwarta, polaczenieBezpieczne } from './logowanie-wspolne.js';
+import { TRASA_ZASOBOW_MODULOW } from '../web/zasoby-modulow.ts';
 import { bezpiecznyPowrot } from './powrot.js';
-import { ekranDlaAdresu, czyTrasaMaszynowa, maDostepDoEkranu, EKRANY } from '../../domena/ekrany.js';
+import { ekranDlaAdresu, czyTrasaMaszynowa, maDostepDoEkranu, ekrany } from '../../domena/ekrany.js';
 import { motywZNaglowka } from '../../domena/motyw.js';
 import { hamulecLogowaniaDla } from './hamulec.js';
 import { dopiszLogowanie } from './konta.js';
@@ -73,7 +74,9 @@ export function zbudujStraznika({
   // IP -> koniec okna blokady, dla której 429 już trafiło do dziennika (jeden wiersz na blokadę, nie na żądanie).
   const zapisaneBlokady = new Map();
   return async function straznik(req, reply) {
-    if (czyTrasaOtwarta(req.url)) return;
+    // Zasoby modułów otwarte jak /public/ (arkusz ekranu logowania nie niesie Accept: text/html). Przepustką jest
+    // dopasowana trasa, nie prefiks adresu: obsługa tej jednej trasy oddaje tylko pliki z `zasoby/` załadowanych modułów.
+    if (req.routeOptions?.url === TRASA_ZASOBOW_MODULOW || czyTrasaOtwarta(req.url)) return;
     // ⚠️ Na /api/v1 WYŁĄCZNIE klucz: ciasteczko i Basic nie są tu sprawdzane. Router Fastify DEKODUJE %XX
     // w ścieżce (`/api/v%31/ja` = /api/v1/ja), dlatego czyAdresApiV1 porównuje ścieżkę zdekodowaną.
     // `..`, `./` i `//` router zostawia bez zmian, więc nie trzeba ich zrównywać. Druga warstwa: hak onRequest
@@ -447,13 +450,15 @@ function dopuscSerwisowe(req, reply, konta) {
     admin: pelnia,
     // ⚠️ PEŁNIA ma też PEŁNY zbiór ptaszków, nie sam `admin: true`.
     // Ekran kont i boczne menu rysują pozycje z `uprawnienia`, nie z
-    // `admin` — pusty zbiór znaczyłby, że właśnie ten, kto zakłada system, widziałby całkowicie
-    // pusty panel, mimo że niżej (`if (pelnia) return;`) strażnik i tak wpuszcza go wszędzie.
-    uprawnienia: new Set(pelnia ? [...EKRANY.map((e) => e.klucz), 'api'] : ['api']),
+    // `admin` — konto zakładające system musi widzieć dostępne ekrany.
+    uprawnienia: new Set(pelnia ? [...ekrany().map((e) => e.klucz), 'api'] : ['api']),
     serwisowe: true,
   };
   if (konta.sprawdzModul(req, reply)) return reply;
-  if (pelnia) return;
+  if (pelnia) {
+    if (!req.is404 && ekranZdekodowany(req.url) === null) return odmow(req, reply);
+    return;
+  }
 
   // ⚠️⚠️ KOLEJKI DRUKU ZOSTAJĄ KONTU MASZYNOWEMU TAKŻE PO DEGRADACJI.
   // Czuwacze przy drukarce logują się tym samym hasłem z `.env` i odpytują

@@ -29,6 +29,8 @@ import { zrodloNipuIBdoFirmy } from '../../oms/db/nip-bdo-firmy.js';
 import { wczytajKonfiguracjeIntegracji } from '../../oms/db/konfiguracja-integracji.js';
 import { uslugaGus, odmowaGusWProbie } from './gus-ustawien.ts';
 import { registerUstawieniaGusRoutes } from './ustawienia-gus.js';
+import { utworzUslugeZamowienZKarty } from './services/zamowienia-z-karty.ts';
+export type { UslugaZamowienZKarty } from './services/zamowienia-z-karty.ts';
 // `fabryki.createGusClient` — atrapa GUS piaskownicy i demo (deploy/proba/atrapy/gus.mjs), jak fabryki inFaktu
 // i VIES w module faktur. Poza OMS_TRYB=proba odmowa już przy konfiguracji.
 export function createModulZamowienia({
@@ -134,6 +136,12 @@ export function createModulZamowienia({
       return {
         zegary,
         uslugi: {
+          zamowieniaZKarty: utworzUslugeZamowienZKarty(ctx.db, {
+            kanalIndywidualny: ctx.konfiguracja.kanalIndywidualny,
+            teraz: ctx.teraz,
+            opcjeZw: () => ctx.usluga<() => { zw: boolean }>('zamowienia', 'opcjeZw')(),
+            syncSklep: () => ctx.usluga('zamowienia', 'syncSklep'),
+          }),
           // „Przelicz teraz" — po decyzji użytkownika (np. „Ignoruj"), bez czekania na zegar.
           przeliczPowiadomienia: migawka.przeliczTeraz,
           stanMigawkiPowiadomien: migawka.stan,

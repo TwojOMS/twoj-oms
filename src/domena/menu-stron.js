@@ -10,11 +10,10 @@
 // kosmetyka — przy uprawnieniach ekran pominiety na liscie jest ekranem BEZ PTASZKA. Ten
 // plik zostaje przy jednej robocie: mowieniu, GDZIE JESTES (`wSekcji`, `menuStron`).
 //
-// ⚠️ BEZ LICZNIKOW W TYM PLIKU. Menu NAZYWA strony, nie mierzy ich. Liczby przy
-// statusach zamowien dokladaja: lista i karta (`panelStatusow`) oraz — na pozostalych zakladkach —
-// pipeline (`licznikiStatusow`).
+// Menu NAZYWA strony, nie mierzy ich: funkcję `licznik` z manifestu modułu tylko przenosi na pozycję.
+// Woła ją pipeline przy renderze — dla pozycji, które zostały po filtrze praw, i tylko gdy rysuje menu.
 
-import { EKRANY, ekranDlaAdresu, maDostepDoEkranu } from './ekrany.js';
+import { ekrany, ekranDlaAdresu, maDostepDoEkranu } from './ekrany.js';
 import { ETYKIETY } from './status.js';
 
 export const DZIALY = [
@@ -39,7 +38,8 @@ const statusyMenu = (etykiety) => [
 const maPrawoNawigacji = (konto, klucz) => !konto || maDostepDoEkranu(konto, klucz);
 
 const pozycjeHistoryczne = () =>
-  EKRANY.filter((ekran) => ekran.href && ekran.nawigacja)
+  ekrany()
+    .filter((ekran) => ekran.href && ekran.nawigacja)
     .map((ekran) => ({
       klucz: ekran.klucz,
       etykieta: ekran.nawigacja.etykieta ?? ekran.etykieta,
@@ -61,7 +61,7 @@ export function nawigacjaDla({
   etykietyStatusow = ETYKIETY,
 } = {}) {
   const ekranKlucz = ekranDlaAdresu(sciezka);
-  const ekran = EKRANY.find((pozycja) => pozycja.klucz === ekranKlucz) ?? null;
+  const ekran = ekrany().find((pozycja) => pozycja.klucz === ekranKlucz) ?? null;
   const kandydaci =
     menu === undefined
       ? [
@@ -76,6 +76,7 @@ export function nawigacjaDla({
             dzial: p.dzial,
             grupa: p.grupa,
             kolejnosc: p.kolejnosc,
+            ...(p.licznik ? { licznik: p.licznik } : {}),
           }))
           .sort((a, b) => a.kolejnosc - b.kolejnosc);
   const odlozone = new Set(odlozoneEkrany);
@@ -84,7 +85,13 @@ export function nawigacjaDla({
   const dzieciFaktur = ['faktury', 'okresy', 'koszty'].flatMap((klucz) =>
     pozycje
       .filter((p) => p.klucz === klucz && (klucz === 'faktury' || p.grupa === 'faktury'))
-      .map((p) => ({ ...p, etykieta: klucz === 'faktury' ? 'Wystawione' : p.etykieta, biezaca: biezaca(p) })),
+      // „Wystawione” to ten sam adres co rodzic „Faktury” — licznik rodzica w podmenu dałby drugą plakietkę.
+      .map(({ licznik, ...p }) => ({
+        ...p,
+        ...(klucz !== 'faktury' && licznik ? { licznik } : {}),
+        etykieta: klucz === 'faktury' ? 'Wystawione' : p.etykieta,
+        biezaca: biezaca(p),
+      })),
   );
   const maFaktury = pozycje.some((p) => p.klucz === 'faktury');
   // Podmenu Magazynu — Produkty, Kategorie, Producenci (marki mieszkają w sekcji ekranu Producenci). Strona
@@ -166,6 +173,7 @@ export function nawigacjaDla({
           href: p.href,
           etykieta: p.etykieta,
           biezaca: adres === p.href ? 'page' : podAdresem(p) ? 'true' : null,
+          ...(p.licznik ? { licznik: p.licznik } : {}),
         })),
       }
     : null;
@@ -230,22 +238,26 @@ export function nawigacjaDla({
           href: ustawienia.href,
           etykieta: ustawienia.etykieta,
           aktywna: ekranKlucz === 'ustawienia' && !wUstawieniachMagazynu,
+          ...(ustawienia.licznik ? { licznik: ustawienia.licznik } : {}),
         }
       : null,
   };
 }
 
-// ⚠️ Kolejnosc i tresc pochodza WYLACZNIE z EKRANY — nie dopisuj tu nic recznie. Pozycja
+// ⚠️ Kolejnosc i tresc pochodza WYLACZNIE z rejestru ekranów — nie dopisuj tu nic recznie. Pozycja
 // dopisana tylko tutaj byloby dokladnie tym bledem, ktory ten plik mial przestac powtarzac.
-export const STRONY = EKRANY.filter((e) => e.href !== null).map((e) => ({
-  href: e.href,
-  etykieta: e.etykieta,
-  klucz: e.klucz,
-  // „Zamowienia" ma adres `/`, wiec dopasowanie po prefiksie zaznaczaloby je NA KAZDYM
-  // ekranie. Ta jedna pozycja rozpoznaje sie inaczej: sama „/" albo cokolwiek pod
-  // „/zamowienia" (karta zamowienia zyje wlasnie tam).
-  sekcja: e.href === '/' ? '/zamowienia' : undefined,
-}));
+export const strony = () =>
+  ekrany()
+    .filter((e) => e.href !== null)
+    .map((e) => ({
+      href: e.href,
+      etykieta: e.etykieta,
+      klucz: e.klucz,
+      // „Zamowienia" ma adres `/`, wiec dopasowanie po prefiksie zaznaczaloby je NA KAZDYM
+      // ekranie. Ta jedna pozycja rozpoznaje sie inaczej: sama „/" albo cokolwiek pod
+      // „/zamowienia" (karta zamowienia zyje wlasnie tam).
+      sekcja: e.href === '/' ? '/zamowienia' : undefined,
+    }));
 
 /** Czy `sciezka` nalezy do sekcji `prefiks` — sam ekran albo cokolwiek pod nim. */
 const wSekcji = (sciezka, prefiks) => sciezka === prefiks || sciezka.startsWith(`${prefiks}/`);
@@ -263,7 +275,7 @@ const wSekcji = (sciezka, prefiks) => sciezka === prefiks || sciezka.startsWith(
  */
 export function menuStron(sciezka = '/') {
   const czysta = String(sciezka).split('?')[0] || '/';
-  return STRONY.map(({ href, etykieta, sekcja }) => ({
+  return strony().map(({ href, etykieta, sekcja }) => ({
     href,
     etykieta,
     aktywna: sekcja ? czysta === href || wSekcji(czysta, sekcja) : wSekcji(czysta, href),

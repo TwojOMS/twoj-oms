@@ -1158,7 +1158,7 @@ export function listaZamowien(db) {
 
 /**
  * @param {import('node:sqlite').DatabaseSync} db
- * @param {number} zamowienieId
+ * @param {number|null} zamowienieId
  * @param {{akcja: string, wynik?: string | null}} wpis
  */
 export function dopiszLog(db, zamowienieId, { akcja, wynik = null }) {

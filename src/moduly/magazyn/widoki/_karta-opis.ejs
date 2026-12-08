@@ -1,9 +1,39 @@
-<section class="panel" id="opis-karty" aria-labelledby="opis-tytul">
-  <div class="panel-glowa"><h2 id="opis-tytul">Opis</h2></div>
+<%#
+  Opis oferty (sekcje jak w Allegro): odczyt to podgląd sekcji (dwuelementowe obok siebie), „Edytuj opis”
+  otwiera edytor. Bez JS „Edytuj opis” jest zwykłym odnośnikiem `?edytuj=opis`, a edytor — formularzem
+  serwerowym; z JS magazyn-karta.js przełącza panel w miejscu, a opis-edytor.js zamienia formularz na wizualny.
+%>
+<% const edycjaOpisu = opisKarty.edycja === true; const liczbaSekcji = opisKarty.podglad.length; %>
+<section class="panel<%= edycjaOpisu ? ' panel--edycja' : '' %>" id="opis-karty" data-kp-sekcja="opis" aria-labelledby="opis-tytul">
+  <div class="panel-glowa oe-glowa">
+    <h2 id="opis-tytul">Opis oferty</h2>
+    <span class="dopisek"><%= liczbaSekcji %> <%= liczbaSekcji === 1 ? 'sekcja' : [2, 3, 4].includes(liczbaSekcji % 10) && ![12, 13, 14].includes(liczbaSekcji % 100) ? 'sekcje' : 'sekcji' %></span>
+    <span class="oe-glowa-akcje">
+      <% if (opisKarty.mozeZarzadzacSzablonami) { %><a href="/magazyn/ustawienia/szablony-opisow">Szablony opisów</a><% } %>
+      <a class="link-edytuj" href="<%= edycjaOpisu ? `/magazyn/${karta.id}#opis-karty` : `/magazyn/${karta.id}?edytuj=opis#opis-karty` %>" data-kp-przelacz="opis" data-kp-etykieta="Edytuj opis" aria-expanded="<%= edycjaOpisu %>"><%= edycjaOpisu ? 'Zamknij' : 'Edytuj opis' %></a>
+    </span>
+  </div>
   <div class="panel-cialo">
     <% if (opisKarty.blad) { %><p class="pasek-uwaga" role="alert"><%= opisKarty.blad %></p><% } %>
-    <form method="post" action="/magazyn/<%= karta.id %>/opis#opis-karty" aria-labelledby="opis-tytul">
-      <%- include('_karta-opis-edytor.ejs', { nowa: false }) %>
-    </form>
+    <div data-kp-odczyt-cialo="opis"<%- edycjaOpisu ? ' hidden' : '' %>>
+      <% if (liczbaSekcji) { %>
+      <div class="oe-podglad" aria-label="Opis oferty — podgląd">
+        <% opisKarty.podglad.forEach(s => { %><div class="oe-podglad-sekcja oe-podglad-sekcja--<%= s.elementy.length >= 2 ? '2' : '1' %>">
+          <% s.elementy.forEach(e => { %><div class="oe-podglad-element">
+            <% if (e.typ === 'tekst') { %><%- e.html %><% } else { const z = opisKarty.zdjecia.find(z => z.adres === e.adres); %>
+              <img src="<%= z.podglad %>" alt="Zdjęcie karty" loading="lazy" referrerpolicy="no-referrer">
+            <% } %>
+          </div><% }); %>
+        </div><% }); %>
+      <!-- koniec odczytu opisu --></div>
+      <% } else { %>
+      <p class="magazyn-brak">Oferta nie ma jeszcze opisu. „Edytuj opis” — dodasz sekcje tekstu i zdjęć albo wstawisz szablon.</p>
+      <% } %>
+    </div>
+    <div data-kp-edycja-cialo="opis"<%- edycjaOpisu ? '' : ' hidden' %>>
+      <form method="post" action="/magazyn/<%= karta.id %>/opis#opis-karty" aria-labelledby="opis-tytul">
+        <%- include('_karta-opis-edytor.ejs', { nowa: false }) %>
+      </form>
+    </div>
   </div>
 </section>

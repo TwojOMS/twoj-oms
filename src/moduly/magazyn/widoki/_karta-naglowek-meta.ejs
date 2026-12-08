@@ -1,0 +1,10 @@
+<%# Miniatura i jedna linia faktów pod nazwą karty — wkładka do wspólnego nagłówka ekranu (h1 zostaje w partialu
+    _naglowek-ekranu.ejs). CSS kładzie miniaturę na lewo od nazwy. Klik w miniaturę prowadzi do galerii karty. %>
+<% if (zdjecieGlowne) { %><a class="kp-hero-miniatura" href="#zdjecia-karty" aria-label="Zdjęcia produktu"><img src="<%= zdjecieGlowne %>" alt="" width="48" height="48"></a><% } else { %><span class="kp-hero-miniatura kp-hero-miniatura--brak" aria-hidden="true">—</span><% } %>
+<span class="kp-hero-meta">
+  <span class="kp-mono"><%= karta.sku || 'bez SKU' %></span>
+  <% if (karta.ean) { %><span class="kp-meta-sep" aria-hidden="true">·</span><span>EAN <%= karta.ean %></span><% } %>
+  <% if (karta.kategoria) { %><span class="kp-meta-sep" aria-hidden="true">·</span><span><%= karta.kategoria %></span><% } %>
+  <% if (karta.marka) { %><span class="kp-meta-sep" aria-hidden="true">·</span><span><%= karta.marka %></span><% } %>
+  <% if (karta.wycofana) { %><span class="plakietka plakietka--wycofana">wycofana ze sprzedaży</span><% } %>
+</span>

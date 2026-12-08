@@ -101,7 +101,8 @@ function opisZPamieci(wiersze, konta) {
  * @param {{klucz: string, nazwa?: string, srodowisko?: 'produkcja'|'sandbox'} | null} konto `null` = wynik „bez konta”:
  *   tylko braki karty, bez zadania i bez zdjęć do wgrania.
  * @param {{srodowisko?: 'produkcja'|'sandbox', kontaSrodowiska?: string[], teraz?: Date|string, katalog?: object|null,
- *   migawka?: object, tworzenie?: boolean}} [opcje] `tworzenie` — podgląd/zatwierdzenie nowej oferty (odmowa wyjątku cennika spoza listy)
+ *   migawka?: object, tworzenie?: boolean, opis?: object[]}} [opcje] `tworzenie` — podgląd/zatwierdzenie nowej oferty (odmowa wyjątku cennika spoza listy);
+ *   `opis` — sekcje w formacie `opis_sekcje_json` zamiast opisu z bazy (podgląd niezapisanego opisu)
  */
 export function ofertaAllegroKarty(db, kartaId, konto, opcje = {}) {
   const wiersz = db.prepare('SELECT * FROM karty_produktow WHERE id = ?').get(kartaId);
@@ -117,10 +118,15 @@ export function ofertaAllegroKarty(db, kartaId, konto, opcje = {}) {
     };
   }
   let opis = null;
-  try {
-    opis = wiersz.opis_sekcje_json ? JSON.parse(wiersz.opis_sekcje_json) : null;
-  } catch {
-    opis = { sekcje: 'niepoprawny JSON' };
+  if (opcje.opis !== undefined) {
+    // Sekcje spoza bazy (podgląd niezapisanego opisu) — walidację i zamianę zdjęć robi domena, jak dla opisu z bazy.
+    opis = Array.isArray(opcje.opis) ? { sekcje: opcje.opis } : opcje.opis;
+  } else {
+    try {
+      opis = wiersz.opis_sekcje_json ? JSON.parse(wiersz.opis_sekcje_json) : null;
+    } catch {
+      opis = { sekcje: 'niepoprawny JSON' };
+    }
   }
   const karta = { ...wiersz, opis };
   const srodowisko = konto?.srodowisko ?? opcje.srodowisko ?? 'produkcja';
@@ -279,6 +285,7 @@ export function ofertaAllegroKarty(db, kartaId, konto, opcje = {}) {
       droga: wynik.droga,
       doWgrania: [],
       parametryWyliczone: wynik.parametryWyliczone,
+      szkic: wynik.szkic,
       bezKonta: true,
     };
   }

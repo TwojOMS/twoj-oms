@@ -1,0 +1,120 @@
+<%#
+  Podgląd oferty „jak na Allegro” — fragment HTML, który trasa podglądu opisu wstawia do okna podglądu w edytorze
+  opisu (szablon i karta). Wejście: podglad = { rodzaj, kartaId, konta: [{ klucz, nazwa }], konto, adresKont,
+  wybierzProdukt, blad, bledy: [{ tekst, odnosniki: [{ adres, napis }] }], ostrzezenia: [tekst],
+  szkic: null | { nazwa, zdjecia: [url], cena, parametry: [{ id?, nazwa, wartosc }],
+                  sekcje: [{ elementy: [{ typ: 'tekst', html } | { typ: 'zdjecie', url }] }] } }.
+  Układ strony oferty bez logo, nazwy i barw serwisu; style `.opa` w opis-edytor.css. Szerokość „Komputer / Telefon”
+  ustawia przodek `[data-opa-widok]` (okno podglądu). Niczego nie zapisuje i nie ma tu formularza — zmianę konta
+  obsługuje okno (`[data-opa-konto]`).
+%>
+<%_
+const p = podglad;
+const konta = Array.isArray(p.konta) ? p.konta : [];
+const bledy = Array.isArray(p.bledy) ? p.bledy : [];
+const ostrzezenia = Array.isArray(p.ostrzezenia) ? p.ostrzezenia : [];
+const s = p.wybierzProdukt ? null : p.szkic;
+// Allegro pokazuje w galerii najwyżej 16 zdjęć.
+const MINIATUR = 16;
+_%>
+<div class="opa" data-podglad-opisu>
+  <div class="opa-pasek">
+    <%_ if (konta.length) { _%>
+    <label class="opa-konto">Konto Allegro
+      <select data-opa-konto>
+        <%_ konta.forEach((k) => { _%>
+        <option value="<%= k.klucz %>"<%= k.klucz === p.konto ? ' selected' : '' %>><%= k.nazwa %></option>
+        <%_ }); _%>
+      </select>
+    </label>
+    <%_ } else { _%>
+    <p class="opa-komunikat">Podłącz konto Allegro, żeby zobaczyć podgląd. <a href="<%= p.adresKont %>">Przejdź do ustawień</a></p>
+    <%_ } _%>
+  </div>
+  <%_ if (p.blad) { _%>
+  <p class="opa-blad" role="alert"><%= p.blad %></p>
+  <%_ } _%>
+  <%_ if (p.wybierzProdukt) { _%>
+  <p class="opa-komunikat">Wybierz produkt, żeby zobaczyć podgląd.</p>
+  <%_ } _%>
+  <%_ if (bledy.length) { _%>
+  <section class="opa-blokady" aria-labelledby="opa-blokady-tytul">
+    <h2 id="opa-blokady-tytul" class="opa-blokady-tytul">Tej oferty nie da się jeszcze wystawić:</h2>
+    <ul>
+      <%_ bledy.forEach((b) => { _%>
+      <li><%= b.tekst %><% (b.odnosniki ?? []).forEach((o, i) => { %><%= i ? ' · ' : ' ' %><% if (o.adres) { %><a href="<%= o.adres %>"><%= o.napis %></a><% } else { %><%= o.napis %><% } %><% }); %></li>
+      <%_ }); _%>
+    </ul>
+  </section>
+  <%_ } _%>
+  <%_ if (ostrzezenia.length) { _%>
+  <ul class="opa-ostrzezenia">
+    <%_ ostrzezenia.forEach((o) => { _%>
+    <li><%= o %></li>
+    <%_ }); _%>
+  </ul>
+  <%_ } _%>
+  <%_ if (s) {
+    const zdjecia = (Array.isArray(s.zdjecia) ? s.zdjecia : []).slice(0, MINIATUR);
+    const parametry = Array.isArray(s.parametry) ? s.parametry : [];
+    const sekcje = Array.isArray(s.sekcje) ? s.sekcje : []; _%>
+  <article class="opa-oferta">
+    <div class="opa-gora">
+      <div class="opa-galeria">
+        <%_ if (zdjecia[0]) { _%>
+        <img class="opa-galeria-duze" src="<%= zdjecia[0] %>" alt="<%= s.nazwa %>">
+        <%_ } else { _%>
+        <div class="opa-brak-zdjecia opa-brak-zdjecia--duze">Brak zdjęć</div>
+        <%_ } _%>
+        <%_ if (zdjecia.length) { _%>
+        <ul class="opa-miniatury" aria-label="Zdjęcia oferty">
+          <%_ zdjecia.forEach((url, i) => { _%>
+          <li><%_ if (url) { _%><img class="opa-miniatura" src="<%= url %>" alt="Zdjęcie <%= i + 1 %>" loading="lazy"><%_ } else { _%><span class="opa-brak-zdjecia opa-brak-zdjecia--miniatura">Brak zdjęcia <%= i + 1 %></span><%_ } _%></li>
+          <%_ }); _%>
+        </ul>
+        <%_ } _%>
+      </div>
+      <div class="opa-dane">
+        <h2 class="opa-nazwa"><%= s.nazwa %></h2>
+        <p class="opa-cena"><%= s.cena ?? 'Brak ceny' %></p>
+        <%_ if (parametry.length) { _%>
+        <table class="opa-parametry">
+          <caption>Parametry</caption>
+          <tbody>
+            <%_ parametry.forEach((par) => { _%>
+            <tr>
+              <th scope="row"><%= par.nazwa ?? par.id ?? '—' %></th>
+              <td><%= par.wartosc %></td>
+            </tr>
+            <%_ }); _%>
+          </tbody>
+        </table>
+        <%_ } _%>
+      </div>
+    </div>
+    <section class="opa-opis" aria-labelledby="opa-opis-tytul">
+      <h2 id="opa-opis-tytul" class="opa-opis-tytul">Opis</h2>
+      <%_ if (!sekcje.length) { _%>
+      <p class="opa-komunikat">Opis jest pusty.</p>
+      <%_ } _%>
+      <%_ sekcje.forEach((sekcja, si) => { const elementy = Array.isArray(sekcja.elementy) ? sekcja.elementy : []; _%>
+      <div class="opa-sekcja opa-sekcja--<%= elementy.length >= 2 ? 2 : 1 %>">
+        <%_ elementy.forEach((el) => { _%>
+        <%_ if (el.typ === 'tekst') { _%>
+        <%# Tekst sekcji wstawiany surowo (znacznik z minusem), bo trasa przepuszcza w `html` wyłącznie znaczniki
+            h1, h2, p, b, ul, ol, li bez atrybutów — tak jak przyjmie je Allegro. Wszystko inne w tym widoku jest
+            escapowane (znacznik z równością). %>
+        <div class="opa-element opa-tekst"><%- el.html %></div>
+        <%_ } else if (el.url) { _%>
+        <div class="opa-element"><img src="<%= el.url %>" alt="Zdjęcie w sekcji <%= si + 1 %>" loading="lazy"></div>
+        <%_ } else { _%>
+        <%# Puste miejsce na zdjęcie (produkt nie ma N-tego zdjęcia) — szara ramka, nigdy pominięcie. %>
+        <div class="opa-element"><div class="opa-brak-zdjecia">Brak zdjęcia w tym miejscu</div></div>
+        <%_ } _%>
+        <%_ }); _%>
+      </div>
+      <%_ }); _%>
+    </section>
+  </article>
+  <%_ } _%>
+</div>

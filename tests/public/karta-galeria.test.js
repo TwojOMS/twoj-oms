@@ -446,7 +446,10 @@ describe('widok galerii na karcie', () => {
     const li = miniatury(html);
     expect(li[0]).toMatch(/<span class="plakietka karta-galeria-plakietka" data-glowne>główne<\/span>/);
     expect(li[1]).toMatch(/<span class="plakietka karta-galeria-plakietka" data-glowne hidden>główne<\/span>/);
-    expect(s).toMatch(/<ol class="karta-galeria"[^>]*aria-describedby="karta-galeria-pomoc"/);
+    expect(s).toMatch(
+      /<ol class="karta-galeria"[^>]*aria-label="Kolejność zdjęć — pierwsze jest główne;[^"]*w menu „⋯” przy zdjęciu"/,
+    );
+    expect(s).not.toContain('karta-galeria-pomoc');
     expect(s).toMatch(/id="karta-galeria-komunikat"[^>]*role="status"[^>]*aria-live="polite"/);
   });
 
@@ -468,9 +471,13 @@ describe('widok galerii na karcie', () => {
     dodaj(0);
     for (const url of ['/magazyn/1000', '/magazyn/1000?edytuj=dane']) {
       const html = await strona(url);
-      const uklad = html.indexOf('<div class="karta-dane-uklad">');
+      // Siatka zakładki „Podstawowe”: galeria w prawej kolumnie, dane w lewej.
+      const uklad = html.indexOf('<div class="kp-siatka-podstawowe">');
       expect(uklad).toBeGreaterThan(-1);
-      expect(uklad).toBeLessThan(html.indexOf('id="zdjecia-karty"'));
+      const prawa = html.indexOf('<aside class="kp-kolumna-prawa"', uklad);
+      expect(prawa).toBeGreaterThan(uklad);
+      expect(prawa).toBeLessThan(html.indexOf('id="zdjecia-karty"'));
+      expect(html.indexOf('id="zdjecia-karty"')).toBeLessThan(html.indexOf('<div class="kp-kolumna-lewa">', uklad));
       expect(html.indexOf('id="zdjecia-karty"')).toBeLessThan(html.indexOf('id="dane-karty"'));
       expect(html.split('id="zdjecia-karty"')).toHaveLength(2);
     }

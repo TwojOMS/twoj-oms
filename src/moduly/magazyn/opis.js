@@ -22,7 +22,7 @@ export function odczytajOpis(body) {
 
 // Zostawiamy strukturę do walidacji (także trzeci element). HTML nie może
 // przemycić obrazka — zdjęcia wybiera się wyłącznie z galerii karty.
-function oczyscOpis(opis) {
+export function oczyscOpis(opis) {
   // Tekst nie będący napisem (tablica z powtórzonego pola, obiekt z JSON) staje się pusty — nigdy surowym wejściem.
   return {
     sekcje: opis?.sekcje?.map((s) => ({
@@ -86,6 +86,32 @@ export function daneOpisu(db, kartaId, formularz = null) {
     podglad: doPodgladu,
     blad: formularz?.blad ?? null,
   };
+}
+
+/**
+ * JSON do `<script type="application/json">` w widoku: `<`, `>`, `&` i separatory linii jako `\uXXXX`,
+ * więc żaden wpisany tekst (np. `</script>`) nie zamknie znacznika; `JSON.parse` oddaje go bez zmian.
+ */
+export function jsonDoSkryptu(dane) {
+  return JSON.stringify(dane).replace(
+    /[<>&\u2028\u2029]/g,
+    (z) => `\\u${z.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
+/**
+ * Dane wizualnego edytora (opis-edytor.js): sekcje formularza, zdjęcia do wyboru (`adres`, `podglad` albo
+ * `etykieta` slotu szablonu) i szablony z już podstawionymi zdjęciami karty — jako bezpieczny JSON.
+ */
+export function daneEdytoraOpisu({ sekcje, zdjecia, szablony = [], trybSzablonu = false }) {
+  const element = (e) =>
+    e?.typ === 'zdjecie' ? { typ: 'zdjecie', adres: e.adres ?? '' } : { typ: 'tekst', html: e?.html ?? '' };
+  return jsonDoSkryptu({
+    sekcje: sekcje.map((s) => ({ elementy: s.elementy.map(element) })),
+    zdjecia: zdjecia.map((z) => (trybSzablonu ? { adres: z.adres, etykieta: z.etykieta } : z)),
+    szablony: szablony.map((s) => ({ id: s.id, nazwa: s.nazwa, sekcje: s.sekcje })),
+    trybSzablonu,
+  });
 }
 
 export function zmienSekcje(opis, akcja) {

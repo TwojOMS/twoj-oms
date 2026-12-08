@@ -302,11 +302,11 @@ a.oms-theme-button,a.oms-theme-button:visited{text-decoration:none}
 .oms-menu .oms-statusy a>span:first-child{display:flex;align-items:flex-start;gap:6px;min-width:0}
 .oms-menu .oms-statusy .oms-status-etykieta{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .oms-menu .oms-statusy .kropka{flex-shrink:0;margin-right:0;margin-top:calc((1.45em - .5rem)/2)}
-.oms-menu .oms-statusy .licznik,.oms-menu .oms-wiadomosci-licznik{flex-shrink:0;min-width:1.5rem;padding:0 .4rem;border-radius:.75rem;background:var(--powierzchnia-2);color:var(--tekst);font-size:.8rem;line-height:calc(1.45 * .92rem);text-align:center;font-variant-numeric:tabular-nums}
-.oms-menu a:has(.oms-wiadomosci-licznik){position:relative}
-.oms-menu .oms-wiadomosci-licznik{margin-left:auto}
+.oms-menu .oms-statusy .licznik,.oms-menu .oms-wiadomosci-licznik,.oms-menu .oms-menu-licznik{flex-shrink:0;min-width:1.5rem;padding:0 .4rem;border-radius:.75rem;background:var(--powierzchnia-2);color:var(--tekst);font-size:.8rem;line-height:calc(1.45 * .92rem);text-align:center;font-variant-numeric:tabular-nums}
+.oms-menu a:has(.oms-wiadomosci-licznik,.oms-menu-licznik){position:relative}
+.oms-menu :is(.oms-wiadomosci-licznik,.oms-menu-licznik){margin-left:auto}
 @media(min-width:900px){
-  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar .oms-menu a>.oms-wiadomosci-licznik{display:block;position:absolute;top:0;right:0;min-width:1rem;padding:0 .2rem;font-size:.65rem;line-height:1rem}
+  :is(.oms-shell--zwiniete,.oms-shell--ustawienia:not(:has(.oms-menu-local[open])))>.oms-sidebar .oms-menu a>:is(.oms-wiadomosci-licznik,.oms-menu-licznik){display:block;position:absolute;top:0;right:0;min-width:1rem;padding:0 .2rem;font-size:.65rem;line-height:1rem}
 }
 /* „+ Nowe zamówienie” wyróżnione tłem jak przycisk główny (.btn--glowny), nie zwykły odnośnik. */
 .oms-menu .oms-statusy .oms-nowe-zamowienie a,.oms-menu .oms-statusy .oms-nowe-zamowienie a:visited{justify-content:center;margin-top:8px;padding:7px 10px;border-radius:6px;background:var(--marka);color:var(--na-marce);font-weight:600;white-space:nowrap;text-decoration:none}

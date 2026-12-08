@@ -91,7 +91,8 @@ it.each([
   expect(r.body).not.toContain('name="kategoria_id"');
   expect(r.body).not.toContain('Podpowiedzi Allegro (tylko kategorie najniższego poziomu)');
   expect(r.body).toContain('Kategoria nieprzypisana w środowisku produkcja.');
-  expect(r.body).toContain('Albo numer kategorii Allegro');
+  expect(r.body).toContain('Szukaj kategorii Allegro po nazwie lub numerze');
+  expect(r.body).toContain('name="kategoria_reczna"');
 });
 
 it('ta sama gałąź z kilku nazw sprawdzana raz; najwyżej 20 GET-ów kategorii na ekran', async () => {

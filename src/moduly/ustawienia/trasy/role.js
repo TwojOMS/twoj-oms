@@ -1,5 +1,5 @@
 // Ekran „Role i uprawnienia” — tylko administrator (flaga admin, nie ptaszek Ustawień).
-import { EKRANY } from '../../../domena/ekrany.js';
+import { ekrany } from '../../../domena/ekrany.js';
 import { wylaczoneModuly } from '../../../oms/db/moduly-opcjonalne.js';
 import { nawigacjaUstawien } from '../nawigacja.js';
 import {
@@ -24,10 +24,6 @@ const KOMUNIKATY = {
   usunieto: 'Usunięto rolę.',
 };
 const lista = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
-const WIERSZE = [
-  ...EKRANY.map((e) => ({ klucz: e.klucz, etykieta: e.etykieta })),
-  ...KLUCZE_DODATKOWE.map((k) => ({ klucz: k, etykieta: 'Dostęp przez API (zewnętrzna aplikacja)' })),
-];
 
 export function registerRoleRoutes(app, { db, teraz }) {
   // `wlasnyUklad: true` — brak-dostepu.ejs to samodzielny dokument (patrz tylkoAdmin w trasy/konta.js).
@@ -36,20 +32,26 @@ export function registerRoleRoutes(app, { db, teraz }) {
     req.konto?.admin || (req.konto?.podgladDemo && req.method === 'GET')
       ? null
       : reply.code(403).view('brak-dostepu.ejs', { title: 'Brak dostępu', wlasnyUklad: true });
-  const widok = (req, reply, { blad = null, pola = {} } = {}) =>
-    reply.view('role.ejs', {
+  const widok = (req, reply, { blad = null, pola = {} } = {}) => {
+    const wylaczone = wylaczoneModuly(db);
+    const wiersze = [
+      ...ekrany().map((e) => ({
+        klucz: e.klucz,
+        etykieta: e.etykieta + (wylaczone.includes(e.klucz) ? ' (moduł wyłączony)' : ''),
+      })),
+      ...KLUCZE_DODATKOWE.map((k) => ({ klucz: k, etykieta: 'Dostęp przez API (zewnętrzna aplikacja)' })),
+    ];
+    return reply.view('role.ejs', {
       title: 'Role i uprawnienia',
       nawigacja: nawigacjaUstawien(req, reply),
       role: listaRol(db),
-      wiersze: WIERSZE.map((w) => ({
-        ...w,
-        etykieta: w.etykieta + (wylaczoneModuly(db).includes(w.klucz) ? ' (moduł wyłączony)' : ''),
-      })),
+      wiersze,
       odcisk: odciskMacierzy(db),
       zapisano: KOMUNIKATY[req.query?.zapisano] ?? null,
       blad,
       pola,
     });
+  };
   const obsluz = (req, reply, fn, cel) => {
     const odmowa = tylkoAdmin(req, reply);
     if (odmowa) return odmowa;
