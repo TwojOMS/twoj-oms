@@ -331,7 +331,6 @@ describe('paczka wydania dla klienta (paczka-klienta.mjs)', () => {
 
   it('pakuje listę plików z commita bez modułów prywatnych, wydanie.json z commit/tree i .env z OMS_REVISION', async () => {
     const { plikiPaczki } = await import('../../scripts/paczka-klienta.mjs');
-    const { zaplanujWyciecie } = await import('../../scripts/wytnij-moduly-prywatne.mjs');
     const commit = git('rev-parse', 'HEAD');
     const tree = git('rev-parse', 'HEAD^{tree}');
     const wyjscie = path.join(katalog(), 'wynik');
@@ -360,14 +359,15 @@ describe('paczka wydania dla klienta (paczka-klienta.mjs)', () => {
         .readdirSync(path.join(k, p), { withFileTypes: true })
         .flatMap((e) => (e.isDirectory() ? lista(k, path.posix.join(p, e.name)) : [path.posix.join(p, e.name)]));
     const wGicie = git('ls-tree', '-r', '--name-only', '--full-tree', commit).split('\n');
-    const plan = zaplanujWyciecie(ROOT, { demo: true });
+    // Kopia publiczna nie ma modułów prywatnych ani list wycięcia — paczka to pełna lista plików z commita.
+    const plan = { operacje: new Set(), edycje: new Map() };
     const wzgledna = (cel) => path.relative(fs.realpathSync(ROOT), cel).split(path.sep).join('/');
     const wyciete = [...plan.operacje].map(wzgledna);
     const przyciete = new Set([...plan.edycje.keys()].map(wzgledna));
     const czyWyciety = (plik) => wyciete.some((w) => plik === w || plik.startsWith(`${w}/`));
     const pelna = plikiPaczki(wGicie);
     const oczekiwane = pelna.filter((plik) => !czyWyciety(plik));
-    expect(oczekiwane.length).toBeLessThan(pelna.length);
+    expect(oczekiwane).toEqual(pelna);
     expect(lista(korzen).sort()).toEqual([...oczekiwane, 'wydanie.json', 'deploy/klient/.env'].sort());
     for (const wymagany of [
       'package.json',
