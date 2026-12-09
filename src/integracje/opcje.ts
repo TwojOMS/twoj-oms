@@ -21,6 +21,7 @@ export type OpcjeDpd = OpcjeTransportu & {
   channel: string;
   nadawca: NadawcaKuriera;
   formatEtykiety?: 'LBL_PRINTER' | 'A4';
+  centrumKosztowe?: string;
 };
 export type OpcjeInpost = OpcjeTransportu & {
   url: string;

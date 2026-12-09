@@ -156,7 +156,7 @@ describe('demo publiczne — gość wystawia oferty hurtem na atrapach', () => {
     expect(ofertaPoId(db, o.id).wyslanePola).toMatchObject({ szkic: true, aktywuj: true });
   });
 
-  it('gość przy braku w ustawieniach konta: pasek z prośbą do administratora, bez formularza; zapis 403', async () => {
+  it('gość przy braku w ustawieniach konta: sam pasek braków, bez formularza; zapis 403', async () => {
     const id = nowaKarta('GOSC-BRAK-1');
     const czasPrzed = ustawieniaOfertKonta(db, ERLI).czasWysylkiDni;
     zapiszUstawieniaOfertKonta(db, ERLI, { czasWysylkiDni: null });
@@ -164,7 +164,7 @@ describe('demo publiczne — gość wystawia oferty hurtem na atrapach', () => {
       const r = await gosc.post('/magazyn/oferty/podglad', { konto: ERLI, zaznaczone: [id] });
       expect(r.statusCode).toBe(200);
       expect(r.body).toContain('Uzupełnij ustawienia: czas wysyłki.');
-      expect(r.body).toContain('Poproś administratora o uzupełnienie.');
+      expect(r.body).not.toContain('Poproś administratora');
       expect(r.body).not.toContain('Zapisz i odśwież podgląd');
       const zapis = await gosc.post('/magazyn/oferty/ustawienia-konta', {
         konto: ERLI,

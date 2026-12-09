@@ -1,6 +1,6 @@
 import { stronaOdmowy } from '../../../core/web/odmowa.js';
 import { pobierzZamowienie, dopiszLog } from '../../../oms/db/zamowienia.js';
-import { dodajZwrot } from '../../../oms/db/zwroty.js';
+import { dodajZwrot, dodajZwrotZeZgloszenia } from '../../../oms/db/zwroty.js';
 import { parsujZwrot } from '../../../domena/zwrot.js';
 import { dzienWarszawa } from '../../../domena/format-daty.js';
 import { komunikatDlaOperatora } from '../../../domena/bledy.js';
@@ -38,6 +38,9 @@ export function registerZwrotyRoutes(app, { db, definicje }) {
     const z = zamowienieAlbo404(req, reply);
     if (!z) return reply;
     const dzis = dzienWarszawa(new Date().toISOString());
+    // Zgłoszenie zwrotu z kanału („Rozlicz”): zwrot i powiązanie zgłoszenia idą jedną transakcją.
+    const zgloszenie = String(req.body?.zgloszenie ?? '').trim();
+    const ekranZwrotu = `/zamowienia/${z.id}/zwrot${zgloszenie ? `?zgloszenie=${encodeURIComponent(zgloszenie)}` : ''}`;
     const { zwrot: nowy, blad } = parsujZwrot(z, req.body, { dzis });
     // Odmowa PRZED jakimkolwiek zapisem — inaczej polowicznie zapisany zwrot zostawialby
     // stan, ktorego nikt nie chcial (ta sama zasada, co przy faktach statusu).
@@ -45,18 +48,20 @@ export function registerZwrotyRoutes(app, { db, definicje }) {
       slad(z.id, 'zwrot.rejestracja', `BŁĄD: ${blad}`);
       return stronaOdmowy(reply, 400, blad, {
         tytul: 'Nie udało się obsłużyć zwrotu',
-        wroc: `/zamowienia/${z.id}/zwrot`,
+        wroc: ekranZwrotu,
         napisWroc: 'Wróć do ekranu zwrotu',
       });
     }
     let zapisany;
     try {
-      zapisany = dodajZwrot(db, z.id, nowy);
+      zapisany = zgloszenie
+        ? dodajZwrotZeZgloszenia(db, z.id, /^\d+$/.test(zgloszenie) ? Number(zgloszenie) : 0, nowy)
+        : dodajZwrot(db, z.id, nowy);
     } catch (e) {
       slad(z.id, 'zwrot.rejestracja', `BŁĄD: ${e.message}`);
       return stronaOdmowy(reply, 400, komunikatDlaOperatora(e), {
         tytul: 'Nie udało się obsłużyć zwrotu',
-        wroc: `/zamowienia/${z.id}/zwrot`,
+        wroc: ekranZwrotu,
         napisWroc: 'Wróć do ekranu zwrotu',
       });
     }

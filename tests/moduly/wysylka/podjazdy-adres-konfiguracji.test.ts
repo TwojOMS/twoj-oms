@@ -32,11 +32,11 @@ it('historyczne jawne config.nadawca zasila rzeczywistą trasę podjazdu bez two
       street: 'Polna 1',
       postalCode: '00-001',
       city: 'Miasto testowe',
-      countryCode: 'DE',
       email: 'firma@przyklad.invalid',
       phone: '500100200',
     }))
       expect(r.body).toContain(`name="${pole}" value="${wartosc}"`);
+    expect(r.body).toContain('<option value="DE" selected>Niemcy</option>');
     expect(fetch).not.toHaveBeenCalled();
     // Fabryczny moduł bez zwalidowanego DPD nie bierze adresu z surowych zmiennych.
     expect(

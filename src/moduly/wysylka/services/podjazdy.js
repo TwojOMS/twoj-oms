@@ -11,6 +11,18 @@ import {
   rozpocznijWysylkePodjazdu,
   zajmijSprawdzeniePodjazdu,
 } from '../db/podjazdy.js';
+import {
+  PRZEWOZNIK_DPD_UMOWA,
+  KURIER_DPD,
+  ETYKIETA_DPD_UMOWA,
+  paczkaDpd,
+  domyslnePaczki,
+  walidujPaczki,
+  klientDpd,
+  grupaDpd,
+  opisPaczek,
+  wynikZamowieniaDpd,
+} from './podjazdy-dpd.js';
 
 const TRZYDZIESCI_MINUT = 30 * 60 * 1000;
 // Dwa sekwencyjne GET-y Allegro mają po 30 s limitu. Lease musi przetrwać oba
@@ -30,9 +42,9 @@ const KURIER_ODBIERAJACY = new Map([
   ['03f26351-f683-4db2-8895-f2c599280e3c', 'DPD'],
   ['09bcdcdb-c62a-41c4-ba42-f2c599280e3c', 'DPD'],
   ['13f26351-26fb-48d4-b5dd-f2c599280e3c', 'DPD'],
-  // Pomiar (tylko GET zasobu przesyłki): obie usługi One podają transport
-  // ['ALLEGRO_ONE_KURIER'] i pickupAvailable: true. Propozycji terminów ani `pickupCarrier` przyjętego
-  // podjazdu One nie mierzono — `sprawdz` porównuje go z tą mapą, więc inny przewoźnik da stan „nieznany”.
+  // Zasób przesyłki obu usług One podaje transport ['ALLEGRO_ONE_KURIER'] i pickupAvailable: true.
+  // `pickupCarrier` przyjętego podjazdu One jest niepotwierdzony — `sprawdz` porównuje go z tą mapą,
+  // więc inny przewoźnik da stan „nieznany”.
   ['0d83955a-4297-4169-adef-9790d53b11ff', 'ALLEGRO_ONE_KURIER'], // Allegro One Kurier
   ['0b9bed2c-0bc1-4e1f-9694-29bb39ebb483', 'ALLEGRO_ONE_KURIER'], // Allegro One Box, One Kurier
 ]);
@@ -40,11 +52,10 @@ const KURIER_ODBIERAJACY = new Map([
 // Oferta samej daty (godzinę ustala przewoźnik) tylko dla One. DPD podaje okna (pomiar); puste okna DPD
 // zostają diagnozą — zlecenie u przewoźnika jest nieodwracalne, a samej daty dla DPD nikt nie mierzył.
 const dataBezGodzin = (kurier, data) => (kurier === 'ALLEGRO_ONE_KURIER' ? data : null);
-// Każdy kurier odbierający ma OSOBNY przełącznik: włączenie One nie odblokowuje DPD i odwrotnie.
-const USTAWIENIE_ZLECANIA = new Map([
-  ['DPD', 'podjazdy.allegro.dpd.aktywne'],
-  ['ALLEGRO_ONE_KURIER', 'podjazdy.allegro.one.aktywne'],
-]);
+// One zlecany bez przełącznika (wpisu One w ustawieniach nie czytamy). DPD (WzA) tylko przy włączonym
+// swoim wpisie; kurier spoza tej mapy i spoza One nie jest zlecany.
+const ZLECANIE_BEZ_USTAWIENIA = 'ALLEGRO_ONE_KURIER';
+const USTAWIENIE_ZLECANIA = new Map([['DPD', 'podjazdy.allegro.dpd.aktywne']]);
 
 function walidujAdres(adres) {
   const wymagane = ['name', 'street', 'postalCode', 'city', 'countryCode', 'email', 'phone'];
@@ -88,11 +99,19 @@ function aktywny(db, id) {
     .get(id);
 }
 
-export function createPodjazdy({ db, allegroDla, teraz = () => new Date(), uuid = randomUUID, moznaZlecac = null }) {
+export function createPodjazdy({
+  db,
+  allegroDla,
+  dpdDla,
+  teraz = () => new Date(),
+  uuid = randomUUID,
+  moznaZlecac = null,
+}) {
   // Fail closed during rollout: before enabling this setting we first record
   // the already ordered pickup so it cannot be requested a second time in OMS.
   const zlecanieAktywne = (kurier) => {
     if (moznaZlecac !== null) return moznaZlecac;
+    if (kurier === ZLECANIE_BEZ_USTAWIENIA) return true;
     const klucz = USTAWIENIE_ZLECANIA.get(kurier);
     return Boolean(klucz) && db.prepare('SELECT wartosc FROM ustawienia WHERE klucz=?').get(klucz)?.wartosc === '1';
   };
@@ -105,6 +124,10 @@ export function createPodjazdy({ db, allegroDla, teraz = () => new Date(), uuid 
     for (const id of walidujIds(ids)) {
       const p = paczka(db, id);
       if (!p) throw new Error(`Przesyłka ${id} nie istnieje.`);
+      if (p.kurier === KURIER_DPD) {
+        wynik.push(paczkaDpd(p, aktywny(db, id)));
+        continue;
+      }
       const klient = allegroDla(p.sklep);
       if (!klient) throw new Error(`Brak połączenia z kontem ${p.sklep}.`);
       if (p.kurier !== 'allegro_wza' || !p.id_przesylki_kuriera) {
@@ -147,7 +170,14 @@ export function createPodjazdy({ db, allegroDla, teraz = () => new Date(), uuid 
       throw new Error('Niepoprawna data podjazdu.');
     }
     const poprawnyAdres = walidujAdres(adres);
-    const przesylki = await sprawdzPaczki(ids);
+    const wszystkie = await sprawdzPaczki(ids);
+    const przesylki = wszystkie.filter((p) => !p.dpd);
+    const paczkiDpd = wszystkie.filter((p) => p.dpd);
+    // DPD przyjmuje zamówienie kuriera tylko z adresu w Polsce; sprawdzamy przed jakimkolwiek wywołaniem.
+    const klientUmowy = paczkiDpd.length ? klientDpd(dpdDla) : null;
+    if (klientUmowy && poprawnyAdres.countryCode !== 'PL') {
+      throw new Error(`${ETYKIETA_DPD_UMOWA}: odbiór tylko z adresu w Polsce.`);
+    }
     const grupyMap = new Map();
     for (const p of przesylki) {
       const klucz = `${p.kanal}|${p.metoda}`;
@@ -200,6 +230,12 @@ export function createPodjazdy({ db, allegroDla, teraz = () => new Date(), uuid 
     for (const grupa of grupy)
       grupa.moznaZlecac =
         zlecanieAktywne(grupa.kurierOdbierajacy) && (moznaZlecac === null ? Boolean(grupa.kurierOdbierajacy) : true);
+    if (klientUmowy) {
+      const odpowiedz = await klientUmowy.terminyOdbioru({ kod: poprawnyAdres.postalCode, kraj: 'PL' });
+      const grupa = grupaDpd({ data, przesylki: paczkiDpd, odpowiedz, paczki: domyslnePaczki(db, paczkiDpd.length) });
+      grupa.moznaZlecac = moznaZlecac !== false;
+      grupy.push(grupa);
+    }
     const id = uuid();
     const wygasaAt = new Date(teraz().getTime() + TRZYDZIESCI_MINUT).toISOString();
     zapiszPodgladPodjazdu(db, { id, kto, snapshot: { data, adres: poprawnyAdres, grupy }, wygasaAt });
@@ -220,12 +256,13 @@ export function createPodjazdy({ db, allegroDla, teraz = () => new Date(), uuid 
       grupy: snapshot.grupy.map((g) => {
         const wynik =
           db.prepare('SELECT * FROM podjazdy WHERE podglad_id=? AND grupa_id=?').get(zapis.id, g.id) ?? null;
-        return { ...g, wynik, moznaZlecac: !wynik && !wygasl && g.moznaZlecac && zlecanieAktywne(g.kurierOdbierajacy) };
+        const aktywne = g.rodzaj === PRZEWOZNIK_DPD_UMOWA || zlecanieAktywne(g.kurierOdbierajacy);
+        return { ...g, wynik, moznaZlecac: !wynik && !wygasl && g.moznaZlecac && aktywne };
       }),
     };
   }
 
-  async function zlec({ podgladId, grupaId, termin, kto = null }) {
+  async function zlec({ podgladId, grupaId, termin, paczki = null, kto = null }) {
     const istniejacy = db.prepare('SELECT * FROM podjazdy WHERE podglad_id=? AND grupa_id=?').get(podgladId, grupaId);
     if (istniejacy) return istniejacy;
     const podglad = db.prepare('SELECT * FROM podjazdy_podglady WHERE id=?').get(podgladId);
@@ -235,6 +272,7 @@ export function createPodjazdy({ db, allegroDla, teraz = () => new Date(), uuid 
     const snapshot = JSON.parse(podglad.snapshot_json);
     const grupa = snapshot.grupy.find((g) => g.id === grupaId);
     if (!grupa) throw new Error('Nieznana grupa podjazdu.');
+    if (grupa.rodzaj === PRZEWOZNIK_DPD_UMOWA) return zlecDpd({ podgladId, snapshot, grupa, termin, paczki, kto });
     if (!grupa.moznaZlecac || !zlecanieAktywne(grupa.kurierOdbierajacy)) {
       throw new Error(
         'Zlecanie podjazdów jest wstrzymane: nie potwierdzono przewoźnika odbierającego albo aktywacji usługi.',
@@ -325,9 +363,70 @@ export function createPodjazdy({ db, allegroDla, teraz = () => new Date(), uuid 
     }
   }
 
+  // Zamówienie kuriera DPD: termin z podglądu i z ŚWIEŻEJ listy przedziałów, rezerwacja paczek przed wywołaniem,
+  // jedno wywołanie (zwycięzca przejścia rezerwacji), wynik nieustalony bez ponowienia i z rezerwacją.
+  async function zlecDpd({ podgladId, snapshot, grupa, termin, paczki, kto }) {
+    if (!grupa.moznaZlecac) throw new Error('Zlecanie podjazdów jest wstrzymane.');
+    const oferta = grupa.terminy.find((t) => kluczTerminu(t) === kluczTerminu(termin));
+    if (!oferta) throw new Error('Termin nie pochodzi z aktualnego podglądu.');
+    const wybranyTermin = { date: oferta.date, minTime: oferta.minTime, maxTime: oferta.maxTime };
+    const parametry = walidujPaczki({ ...grupa.paczki, ...(paczki ?? {}) });
+    const odswiezone = await sprawdzPaczki(grupa.przesylki.map((p) => p.przesylkaId));
+    if (odswiezone.some((p, i) => !p.dpd || p.shipmentId !== grupa.przesylki[i].shipmentId)) {
+      throw new Error('Zestaw paczek się zmienił. Pobierz nowy podgląd.');
+    }
+    const klient = klientDpd(dpdDla);
+    const swieze = await klient.terminyOdbioru({ kod: snapshot.adres.postalCode, kraj: 'PL' });
+    if (!(swieze?.przedzialy ?? []).some((p) => p.od === wybranyTermin.minTime && p.do === wybranyTermin.maxTime)) {
+      throw new Error('Wybrany termin zniknął z aktualnych przedziałów DPD. Pobierz nowy podgląd.');
+    }
+    const rezerwacja = zarezerwujPodjazd(db, {
+      podgladId,
+      grupaId: grupa.id,
+      commandId: uuid(),
+      kanal: grupa.kanal,
+      przewoznik: PRZEWOZNIK_DPD_UMOWA,
+      adres: snapshot.adres,
+      termin: wybranyTermin,
+      przesylki: grupa.przesylki,
+      kto,
+    });
+    if (!rozpocznijWysylkePodjazdu(db, rezerwacja.id)) return pobierzPodjazd(db, rezerwacja.id);
+    let wynik;
+    try {
+      const zamowienia = new Set(grupa.przesylki.map((p) => paczka(db, p.przesylkaId)?.zamowienie_id));
+      for (const zamowienieId of zamowienia) {
+        if (zamowienieId)
+          dopiszLog(db, zamowienieId, {
+            akcja: 'podjazd.zlecenie',
+            wynik:
+              `Ręcznie (${kto ?? 'operator'}): ${ETYKIETA_DPD_UMOWA}, ${opisPaczek(parametry)}, ` +
+              `termin ${wybranyTermin.date} ${wybranyTermin.minTime}–${wybranyTermin.maxTime}, ` +
+              `zlecenie ${rezerwacja.command_id}`,
+          });
+      }
+      wynik = await klient.zamowKuriera({
+        dzien: wybranyTermin.date,
+        od: wybranyTermin.minTime,
+        do: wybranyTermin.maxTime,
+        nadawca: snapshot.adres,
+        paczki: parametry,
+      });
+    } catch (error) {
+      // Nie wiadomo, czy DPD przyjęło zamówienie: paczki zostają zarezerwowane, bez ponowienia.
+      return zapiszWynikPodjazdu(db, rezerwacja.id, {
+        stan: 'nieznany',
+        bladOpis: `Nieustalony wynik zamówienia kuriera DPD: ${error?.message ?? error}`,
+      });
+    }
+    return zapiszWynikPodjazdu(db, rezerwacja.id, wynikZamowieniaDpd(wynik));
+  }
+
   async function sprawdz({ id }) {
     const zlecenie = pobierzPodjazd(db, id);
     if (!zlecenie) throw new Error('Nieznane zlecenie podjazdu.');
+    // DPD nie udostępnia odczytu zamówienia kuriera — wiersz zostaje bez zmian.
+    if (zlecenie.przewoznik === PRZEWOZNIK_DPD_UMOWA) return zlecenie;
     if (['potwierdzony', 'odrzucony'].includes(zlecenie.stan)) return zlecenie;
     const klient = allegroDla(zlecenie.kanal);
     if (!klient) throw new Error('Konto Allegro jest niedostępne.');

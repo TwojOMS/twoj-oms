@@ -707,9 +707,15 @@ export function createPomocnikiMagazynu({
    * ⚠️⚠️ ODMOWA JEST CALOSCIOWA. Jedno pole, ktorego nie rozumiemy, wstrzymuje CALY zapis —
    * a nie „to, co dalo sie odczytac". Polowiczny zapis zostawialby w bazie stan, o ktorym
    * ekran mowi „nie zapisalem", i nikt by juz nie wiedzial, ktora polowa weszla.
+   *
+   * `opcje.podglad` — wolanie z podgladu ofert: tam puste pole znaczy „bez zmiany”, wiec komunikaty
+   * nie mowia o kasowaniu pustym polem, a polowiczny wymiar to jedno zdanie o brakujacej liczbie.
    */
-  function zmianyZFormularza(db, karta, body) {
+  function zmianyZFormularza(db, karta, body, opcje = {}) {
     const zmiany = {};
+    const podglad = opcje?.podglad === true;
+    // Koncowka „albo … zeby skasowac …” tylko na karcie (i w edycji hurtem) — na podgladzie bylaby nieprawda.
+    const kasowanie = (tekst) => (podglad ? '.' : tekst);
 
     for (const klucz of POLA_KARTY) {
       const surowe = pole(body, klucz);
@@ -733,7 +739,7 @@ export function createPomocnikiMagazynu({
           zmiany: null,
           blad:
             `„${surowe}" to nie jest wymiar w centymetrach. Wpisz samą liczbę ` +
-            '(np. 70 albo 10,5) albo zostaw pole puste, żeby skasować wymiar.',
+            `(np. 70 albo 10,5)${kasowanie(' albo zostaw pole puste, żeby skasować wymiar.')}`,
         };
       }
       zmiany[KOLUMNA_WYMIARU[klucz]] = wynik.mm;
@@ -748,7 +754,7 @@ export function createPomocnikiMagazynu({
           zmiany: null,
           blad:
             `„${wagaSurowa}" to nie jest waga w kilogramach. Wpisz samą liczbę ` +
-            '(np. 1,25) albo zostaw pole puste, żeby skasować wagę.',
+            `(np. 1,25)${kasowanie(' albo zostaw pole puste, żeby skasować wagę.')}`,
         };
       }
       zmiany.waga_g = waga.g;
@@ -765,7 +771,7 @@ export function createPomocnikiMagazynu({
           zmiany: null,
           blad:
             `„${eanSurowy}" to nie jest EAN. Wpisz 8 albo 13 cyfr kodu kreskowego ` +
-            '(z cyfrą kontrolną) albo zostaw pole puste, żeby skasować EAN.',
+            `(z cyfrą kontrolną)${kasowanie(' albo zostaw pole puste, żeby skasować EAN.')}`,
         };
       }
       zmiany.ean = ean;
@@ -780,7 +786,7 @@ export function createPomocnikiMagazynu({
           zmiany: null,
           blad:
             `„${cenaSurowa}" to nie jest cena w złotych. Wpisz samą kwotę ` +
-            '(np. 49,90) albo zostaw pole puste, żeby skasować cenę.',
+            `(np. 49,90)${kasowanie(' albo zostaw pole puste, żeby skasować cenę.')}`,
         };
       }
       zmiany.cena_gr = cena;
@@ -793,8 +799,8 @@ export function createPomocnikiMagazynu({
         return {
           zmiany: null,
           blad:
-            `„${stawkaSurowa}" to nie jest stawka VAT z listy. Wybierz stawkę z listy ` +
-            'albo „—", żeby skasować stawkę.',
+            `„${stawkaSurowa}" to nie jest stawka VAT z listy. Wybierz stawkę z listy` +
+            kasowanie(' albo „—", żeby skasować stawkę.'),
         };
       }
       zmiany.stawka_vat = stawka;
@@ -824,6 +830,7 @@ export function createPomocnikiMagazynu({
     // i zachowanie karty, ktore ma zostac. Odmawiamy WYLACZNIE mieszance.
     if ((szerokoscPoZapisie === null) !== (wysokoscPoZapisie === null)) {
       const brakujacy = szerokoscPoZapisie === null ? 'szerokości' : 'wysokości';
+      if (podglad) return { zmiany: null, blad: `Brakuje ${brakujacy}.` };
       return {
         zmiany: null,
         blad:

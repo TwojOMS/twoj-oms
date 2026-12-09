@@ -20,7 +20,7 @@ import slowniki from '../../fixtures/allegro/e3-dok-slowniki.json' with { type: 
 const KONTO = 'allegro_polcien';
 const T0 = '2026-11-14T08:00:00.000Z';
 const OFERTY = ['allegro:api:sale:offers:write', 'allegro:api:sale:settings:read'];
-const KOMUNIKAT = 'Zapisano poprawki — sprawdź podgląd i wystaw';
+const KOMUNIKAT = 'Zapisano poprawki.';
 const CENNIKI_KONTA = [
   { id: 'cennik-1', nazwa: 'Pracownia Półcień — standard' },
   { id: 'cen-gabaryt', nazwa: 'Pracownia Półcień — kurier gabaryt' },
@@ -224,7 +224,9 @@ describe('administrator poprawia blokady na podglądzie', () => {
     const id = karta(1);
     const r = await podglad([id]);
     expect(r.statusCode).toBe(200);
-    expect(r.body).toContain('Odmowa: Uzupełnij parametr „Kolor kloszu”');
+    // Przy polu poprawki sam powód, bez instrukcji z tekstu domeny.
+    expect(r.body).toContain('Odmowa: brak parametru „Kolor kloszu”.');
+    expect(r.body).not.toContain('Odmowa: Uzupełnij parametr „Kolor kloszu”');
     expect(r.body).toContain(`name="${pole(id, 'parametr:201')}"`);
     expect(wystaw(r.body)).toBe('0');
 
@@ -412,15 +414,12 @@ describe('odnosnikiBledu — dokąd prowadzi odmowa', () => {
     expect(odnosnikiBledu(odmowa('znak-instalacji'), 7, konto, true)).toEqual([]);
   });
 
-  it('ustawienia konta: konfigurator dla administratora, zdanie dla innych', () => {
+  it('ustawienia konta: konfigurator dla administratora, nic dla innych', () => {
     for (const kod of ['ustawienia', 'narzut', 'czas-wysylki', 'ilosc']) {
       expect(odnosnikiBledu(odmowa(kod), 7, konto, true)).toEqual([
         { adres: `/ustawienia/integracje/allegro/${KONTO}/oferty`, napis: 'Konfigurator konta Półcień — krok Oferty' },
       ]);
-      const inni = odnosnikiBledu(odmowa(kod), 7, konto, false);
-      expect(inni).toHaveLength(1);
-      expect(inni[0].adres).toBeUndefined();
-      expect(inni[0].napis).toContain('ustawia administrator');
+      expect(odnosnikiBledu(odmowa(kod), 7, konto, false)).toEqual([]);
     }
   });
 });

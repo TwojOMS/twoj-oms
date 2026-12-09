@@ -8,7 +8,7 @@ import {
   zapiszWyjatekCennika,
   zrodloWyjatkuCennika,
 } from '../../oms/db/cenniki-kart.ts';
-import { LIMIT_NAZWY } from '../../domena/allegro-oferta-z-karty.js';
+import { dlugoscNazwyAllegro, LIMIT_NAZWY } from '../../domena/allegro-oferta-z-karty.js';
 import { WERSJA_OPISU_KATEGORII } from '../../domena/tresc-oferty-allegro.js';
 import { STAWKI_VAT } from '../../domena/vat.js';
 import { zapiszKarteAllegro, zmianyAllegroZFormularza } from './karta-allegro-formularz.js';
@@ -175,6 +175,39 @@ export function polePoprawki(blad, kontekst) {
   }
 }
 
+/**
+ * Powód odmowy przy polu poprawki: jedno zdanie z pól odmowy (`kod`, `powod`) i deskryptora pola — bez tekstu
+ * domeny, który niesie też instrukcję naprawy na karcie. Odmowa spoza listy → tekst domeny.
+ * @param {OdmowaDomeny} blad
+ * @param {PolePoprawki} pole
+ * @returns {string}
+ */
+export function powodOdmowyZPolem(blad, pole) {
+  switch (blad?.kod) {
+    case 'parametr':
+      return `brak parametru „${pole.etykieta}”.`;
+    case 'kategoria':
+      return 'brak kategorii Allegro.';
+    case 'kategoria-nie-lisc':
+      return 'brak najniższej kategorii Allegro.';
+    case 'nazwa': {
+      const dlugosc = pole.obecna ? dlugoscNazwyAllegro(pole.obecna) : 0;
+      return dlugosc ? `nazwa dla Allegro ma ${dlugosc} znaków (najwyżej ${LIMIT_NAZWY}).` : 'brak nazwy dla Allegro.';
+    }
+    case 'gtin':
+    case 'kategoria-bez-produktow':
+      return 'brak EAN.';
+    case 'cennik':
+      return 'brak wymiarów i wagi.';
+    case 'vat':
+      return 'brak stawki VAT obsługiwanej przez Allegro.';
+    case 'cena':
+      return 'brak ceny brutto karty.';
+    default:
+      return blad?.tekst ?? '';
+  }
+}
+
 /** Klucz wspólnego braku albo `null` (EAN, nazwa, wymiary i cena są różne na każdej karcie — nigdy wspólne). */
 function kluczWspolny(b) {
   if (b.kod === 'parametr') {
@@ -190,7 +223,7 @@ function kluczWspolny(b) {
 }
 
 /**
- * Ten sam brak w co najmniej dwóch kartach → jedna grupa (jedno pole nad listą). Tekst, etykieta i pole z pierwszej
+ * Ten sam brak w co najmniej dwóch kartach → jedna grupa (jedno pole nad listą). Powód, etykieta i pole z pierwszej
  * odmowy grupy. Odmowa bez pola (np. podgląd nie-admina) nie tworzy grupy.
  * @param {readonly WierszPoprawek[]} wiersze
  * @returns {GrupaBrakow[]}
@@ -204,7 +237,14 @@ export function grupyWspolnychBrakow(wiersze) {
       const klucz = kluczWspolny(b);
       if (!klucz) continue;
       const g = grupy.get(klucz);
-      if (!g) grupy.set(klucz, { klucz, etykieta: b.pole.etykieta, tekst: b.tekst, pole: b.pole, kartaIds: [w.id] });
+      if (!g)
+        grupy.set(klucz, {
+          klucz,
+          etykieta: b.pole.etykieta,
+          tekst: powodOdmowyZPolem(b, b.pole),
+          pole: b.pole,
+          kartaIds: [w.id],
+        });
       else if (!g.kartaIds.includes(w.id)) g.kartaIds.push(w.id);
     }
   }
@@ -227,6 +267,7 @@ class OdrzuconePoprawki extends Error {}
  * i cennik wiersza. Przyjmuje tylko pola, które wiersz oferuje (`wiersze[].bledy[].pole`) — reszta formularza
  * nic nie zapisuje. Całość w jednej transakcji: jedno złe pole → nic nie zapisane, `bledy` przy nazwie pola
  * (pole wspólne → nazwa wspólna; połowiczny wymiar → pierwsze przysłane pole wymiaru), `zmienione: []`.
+ * `zmienione` — karty, w których coś zapisano z inną wartością niż dotąd (te same wartości nic nie zapisują).
  * @param {{ db: import('node:sqlite').DatabaseSync, pomoc: { zmianyZFormularza: Function, zapiszKarte: Function },
  *   body: any, wiersze: readonly WierszPoprawek[], grupy: readonly GrupaBrakow[], srodowisko: 'produkcja'|'sandbox',
  *   konto: string, kontoCennikow: { etykieta: string, cenniki: Opcja[] | null } | null, aktor?: string | null }} o
@@ -321,12 +362,15 @@ export function zapiszPoprawkiZPodgladu({ db, pomoc, body, wiersze, grupy, srodo
           const przyslane = klucze.filter((k) => p.pola.has(k));
           if (!przyslane.length) continue;
           const wycinek = Object.fromEntries(przyslane.map((k) => [k, p.pola.get(k)?.wartosc]));
-          const w = pomoc.zmianyZFormularza(db, karta, wycinek);
+          const w = pomoc.zmianyZFormularza(db, karta, wycinek, { podglad: true });
           if (w.blad) {
             const nazwa = /** @type {string} */ (p.pola.get(przyslane[0])?.nazwa);
             bledy[nazwa] ??= w.blad;
           } else Object.assign(zmiany, w.zmiany);
         }
+        // Wartość równa tej na karcie to nie zmiana — bez zapisu i bez komunikatu „Zapisano poprawki.”.
+        for (const [kolumna, wartosc] of Object.entries(zmiany))
+          if ((karta[kolumna] ?? null) === wartosc) delete zmiany[kolumna];
         if (Object.keys(zmiany).length) {
           pomoc.zapiszKarte(db, id, zmiany);
           zmieniona = true;

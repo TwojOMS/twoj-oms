@@ -52,10 +52,16 @@ function zbudujWProbie() {
 }
 
 describe('piaskownica bez fabryk — odmowy DPD i InPost', () => {
-  it('DPD: dokładnie 3 metody, każda odrzuca dosłownym tekstem ze statusem 400', async () => {
+  it('DPD: dokładnie 5 metod, każda odrzuca dosłownym tekstem ze statusem 400', async () => {
     zbudujWProbie();
     const odmowa: any = przechwycone.dpd!({});
-    expect(Object.keys(odmowa).sort()).toEqual(['nadaj', 'sprawdzPolaczenie', 'statusPrzesylki']);
+    expect(Object.keys(odmowa).sort()).toEqual([
+      'nadaj',
+      'sprawdzPolaczenie',
+      'statusPrzesylki',
+      'terminyOdbioru',
+      'zamowKuriera',
+    ]);
     for (const m of Object.keys(odmowa)) {
       await expect(odmowa[m]()).rejects.toMatchObject({
         message: 'Piaskownica: prawdziwe DPD jest tu wyłączone — nic nie poszło do DPD.',

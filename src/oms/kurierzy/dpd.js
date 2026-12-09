@@ -11,7 +11,7 @@ const esc = (s) =>
 
 // DPD odrzuca kod z myślnikiem: '00-001' -> NONEXISTING_POSTAL_CODE, '00001' -> OK.
 // Woo oddaje ZAWSZE z myślnikiem, więc bez tego nadanie padałoby na każdym zamówieniu.
-const kodPocztowy = (k) => String(k ?? '').replace(/\D/g, '');
+export const kodPocztowy = (k) => String(k ?? '').replace(/\D/g, '');
 
 // Dwa wywołania SOAP nie uzasadniają nowej zależności npm. Kopertę składamy stringiem,
 // a odpowiedź czytamy po nazwie pola — surowa odpowiedź i tak trafia do bazy, więc
@@ -99,6 +99,7 @@ export function createDpdClient({
   infoUrl,
   channel,
   formatEtykiety = 'LBL_PRINTER',
+  centrumKosztowe = '',
   fetchImpl,
   http = transport({ fetchImpl, limitCzasuMs: LIMIT_NADANIA_MS }),
 }) {
@@ -170,7 +171,11 @@ export function createDpdClient({
       // z poswiadczeniami, gdyby niosl je komunikat sterownika.
       tekst = await res.text();
     } catch (e) {
-      throw bladOperatora(`DPD nieosiągalne: ${oczysc(e.message)}`);
+      // `limitCzasu` odróżnia przerwanie po limicie od innych awarii połączenia — przy zamówieniu kuriera
+      // to znaczy „nie wiadomo, czy zlecenie powstało”, a nie „DPD odmówiło”.
+      throw bladOperatora(`DPD nieosiągalne: ${oczysc(e.message)}`, {
+        limitCzasu: e?.name === 'TimeoutError' || e?.name === 'AbortError',
+      });
     }
     const fault = pole(tekst, 'faultstring');
     if (fault) throw bladOperatora(`DPD odrzuciło żądanie: ${oczysc(fault)}`);
@@ -494,5 +499,189 @@ export function createDpdClient({
     return { ok: true };
   }
 
-  return { nadaj, statusPrzesylki, sprawdzPolaczenie };
+  const authData = () =>
+    `<authDataV1><login>${esc(login)}</login><masterFid>${esc(fid)}</masterFid><password>${esc(haslo)}</password></authDataV1>`;
+
+  // Terminy odbioru dla kodu pocztowego miejsca nadania (getCourierOrderAvailabilityV1). Operacja nie przyjmuje
+  // daty — przedziały dotyczą dnia, o który pyta wołający. `range` przychodzi jako tekst „GG:MM-GG:MM”; przedział,
+  // którego nie da się odczytać, nie trafia do wyboru, tylko do `nieparsowalne` (surowe wartości do diagnozy).
+  // `offset` oddajemy bez interpretacji. Odczyt niczego nie zakłada po stronie DPD.
+  // ⚠️ Kształt odpowiedzi wzięty ze schematu XSD usługi, nie z przechwycenia żywego serwera.
+  async function terminyOdbioru({ kod, kraj = 'PL' } = {}) {
+    const zip = kodPocztowy(kod);
+    if (!zip) throw bladOperatora('DPD: brak kodu pocztowego miejsca odbioru.');
+    const odp = await soap(`<dpd:getCourierOrderAvailabilityV1>
+      <senderPlaceV1><countryCode>${esc(String(kraj ?? '').trim() || 'PL')}</countryCode><zipCode>${zip}</zipCode></senderPlaceV1>
+      ${authData()}
+    </dpd:getCourierOrderAvailabilityV1>`);
+    const ret = pole(odp, 'return');
+    if (ret === null)
+      throw bladOperatora('DPD odpowiedziało, ale nie rozpoznaję odpowiedzi o terminy odbioru.', {
+        surowa: oczysc(odp),
+      });
+    // Ta sama zasada co przy V4: HTTP 200 nie znaczy sukcesu, liczy się status w treści.
+    const bloki = ret.match(/<(?:\w+:)?ranges>[\s\S]*?<\/(?:\w+:)?ranges>/g) ?? [];
+    const status = pole(ret.replace(/<(?:\w+:)?ranges>[\s\S]*?<\/(?:\w+:)?ranges>/g, ''), 'status');
+    if (status !== 'OK') {
+      throw bladOperatora(`DPD nie podało terminów odbioru: ${oczysc(status ?? 'brak statusu')}`, {
+        surowa: oczysc(odp),
+      });
+    }
+    const przedzialy = [];
+    const nieparsowalne = [];
+    for (const blok of bloki) {
+      const range = pole(blok, 'range') ?? '';
+      const offset = pole(blok, 'offset');
+      const godziny = przedzialGodzin(range);
+      if (godziny) przedzialy.push({ ...godziny, range, offset });
+      else nieparsowalne.push({ range, offset });
+    }
+    return { status, przedzialy, nieparsowalne, surowa: oczysc(odp) };
+  }
+
+  // Zamówienie kuriera (packagesPickupCallV4, operationType INSERT). Operacja jest NIEODWRACALNA i nie ma odczytu
+  // zlecenia, więc wynik jest jawnym stanem, a nie wyjątkiem:
+  //  - `potwierdzony`: jest numer zlecenia i status OK;
+  //  - `odrzucony`: brak numeru, a DPD podało błędy albo status inny niż OK — po stronie DPD nic nie powstało;
+  //  - `nieustalony`: numer bez statusu OK, odpowiedź nieczytelna, limit czasu, awaria połączenia albo fault SOAP —
+  //    zlecenie mogło powstać. Klient NIGDY nie ponawia wywołania; `powod` mówi, co się stało.
+  // Wyjątek rzucamy wyłącznie przed wysłaniem (niekompletne dane) — wtedy do DPD nic nie poszło.
+  // Elementy w kolejności alfabetycznej, jak sekwencje w schemacie tej usługi. `standardParcel`, `checkSum`,
+  // `orderNumber` i `updateMode` celowo nie są wysyłane.
+  // ⚠️ Kształt odpowiedzi wzięty ze schematu XSD usługi, nie z przechwycenia żywego serwera.
+  async function zamowKuriera({ dzien, od, do: doGodziny, nadawca: miejsce, platnik, paczki } = {}) {
+    const z = daneZamowienia({ dzien, od, doGodziny, miejsce, paczki });
+    const nazwaPlatnika = String(platnik?.nazwa ?? '').trim() || nadawca.nazwa;
+    const centrum = String(centrumKosztowe ?? '').trim();
+    const cialo = `<dpd:packagesPickupCallV4>
+      <dpdPickupParamsV3>
+        <operationType>INSERT</operationType>
+        <orderType>DOMESTIC</orderType>
+        <pickupCallSimplifiedDetails>
+          <packagesParams><dox>false</dox><pallet>false</pallet><parcelMaxDepth>${z.dlugoscMax}</parcelMaxDepth><parcelMaxHeight>${z.wysokoscMax}</parcelMaxHeight><parcelMaxWeight>${z.wagaMax}</parcelMaxWeight><parcelMaxWidth>${z.szerokoscMax}</parcelMaxWidth><parcelsCount>${z.liczba}</parcelsCount><parcelsWeight>${z.wagaLaczna}</parcelsWeight></packagesParams>
+          <pickupCustomer><customerFullName>${esc(z.nazwa)}</customerFullName><customerName>${esc(z.nazwa)}</customerName><customerPhone>${esc(z.telefon)}</customerPhone></pickupCustomer>
+          <pickupPayer>${centrum ? `<payerCostCenter>${esc(centrum)}</payerCostCenter>` : ''}<payerName>${esc(nazwaPlatnika)}</payerName><payerNumber>${esc(fid)}</payerNumber></pickupPayer>
+          <pickupSender><senderAddress>${esc(z.ulica)}</senderAddress><senderCity>${esc(z.miasto)}</senderCity><senderFullName>${esc(z.nazwa)}</senderFullName><senderName>${esc(z.nazwa)}</senderName><senderPhone>${esc(z.telefon)}</senderPhone><senderPostalCode>${kodPocztowy(z.kod)}</senderPostalCode></pickupSender>
+        </pickupCallSimplifiedDetails>
+        <pickupDate>${z.dzien}</pickupDate>
+        <pickupTimeFrom>${z.od}</pickupTimeFrom>
+        <pickupTimeTo>${z.do}</pickupTimeTo>
+        <waybillsReady>true</waybillsReady>
+      </dpdPickupParamsV3>
+      ${authData()}
+    </dpd:packagesPickupCallV4>`;
+
+    let odp;
+    try {
+      odp = await soap(cialo);
+    } catch (e) {
+      return {
+        stan: 'nieustalony',
+        powod: e?.limitCzasu ? 'limit_czasu' : 'blad_wywolania',
+        numer: null,
+        status: null,
+        opis: oczysc(e?.message),
+        bledy: [],
+        surowa: e?.surowa ? oczysc(e.surowa) : null,
+      };
+    }
+    const surowa = oczysc(odp);
+    const ret = pole(odp, 'return');
+    if (ret === null) {
+      return {
+        stan: 'nieustalony',
+        powod: 'odpowiedz_nieczytelna',
+        numer: null,
+        status: null,
+        opis: 'DPD odpowiedziało, ale nie rozpoznaję odpowiedzi na zamówienie kuriera.',
+        bledy: [],
+        surowa,
+      };
+    }
+    const numer = pole(ret, 'orderNumber') || null;
+    const statusInfo = pole(ret, 'statusInfo') ?? '';
+    const bledy = (statusInfo.match(/<(?:\w+:)?errorDetails>[\s\S]*?<\/(?:\w+:)?errorDetails>/g) ?? []).map((b) => ({
+      code: oczysc(pole(b, 'code') ?? ''),
+      description: oczysc(pole(b, 'description') ?? ''),
+      fields: oczysc(pole(b, 'fields') ?? ''),
+    }));
+    const status = pole(statusInfo.replace(/<(?:\w+:)?errorDetails>[\s\S]*?<\/(?:\w+:)?errorDetails>/g, ''), 'status');
+    const opisBledow = bledy.map((b) => (b.description ? `${b.code}: ${b.description}` : b.code)).join('; ');
+    if (numer && status === 'OK') {
+      return { stan: 'potwierdzony', numer, status, opis: null, bledy, surowa };
+    }
+    if (!numer && (bledy.length || (status && status !== 'OK'))) {
+      return { stan: 'odrzucony', numer: null, status, opis: opisBledow || oczysc(status), bledy, surowa };
+    }
+    return {
+      stan: 'nieustalony',
+      powod: numer ? 'bez_potwierdzenia' : 'odpowiedz_nieczytelna',
+      numer,
+      status,
+      opis: opisBledow || (status ? oczysc(status) : null),
+      bledy,
+      surowa,
+    };
+  }
+
+  return { nadaj, statusPrzesylki, sprawdzPolaczenie, terminyOdbioru, zamowKuriera };
+}
+
+const GODZINA = /^(\d{1,2}):(\d{2})$/;
+const minuty = (g) => {
+  const m = GODZINA.exec(g);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h <= 23 && min <= 59 ? h * 60 + min : null;
+};
+const hhmm = (g) => g.padStart(5, '0');
+
+/** „GG:MM-GG:MM” (spacje, półpauza i pauza dozwolone) → { od, do } albo null, gdy się nie parsuje. */
+function przedzialGodzin(range) {
+  const m = /^\s*(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})\s*$/.exec(String(range ?? ''));
+  if (!m) return null;
+  const a = minuty(m[1]);
+  const b = minuty(m[2]);
+  if (a === null || b === null || a >= b) return null;
+  return { od: hhmm(m[1]), do: hhmm(m[2]) };
+}
+
+const dodatnia = (v) => {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').trim());
+  return Number.isFinite(n) && n > 0 && String(v ?? '').trim() !== '' ? n : null;
+};
+
+/** Sprawdza dane zamówienia kuriera przed wysłaniem; adres przyjmuje klucze formularza podjazdu albo polskie. */
+function daneZamowienia({ dzien, od, doGodziny, miejsce, paczki }) {
+  const bledy = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dzien ?? ''))) bledy.push('dzień RRRR-MM-DD');
+  const a = minuty(String(od ?? ''));
+  const b = minuty(String(doGodziny ?? ''));
+  if (a === null || b === null || !/^\d{2}:\d{2}$/.test(od) || !/^\d{2}:\d{2}$/.test(doGodziny))
+    bledy.push('godziny GG:MM');
+  else if (a >= b) bledy.push('godzina „od” przed „do”');
+  const m = miejsce ?? {};
+  const t = (...k) => String(k.map((x) => m[x]).find((v) => v != null) ?? '').trim();
+  const adres = {
+    nazwa: t('name', 'nazwa'),
+    ulica: t('street', 'ulica'),
+    kod: t('postalCode', 'kod'),
+    miasto: t('city', 'miasto'),
+    telefon: t('phone', 'telefon'),
+    kraj: (t('countryCode', 'kraj') || 'PL').toUpperCase(),
+  };
+  for (const k of ['nazwa', 'ulica', 'miasto', 'telefon']) if (!adres[k]) bledy.push(`adres: ${k}`);
+  if (!kodPocztowy(adres.kod)) bledy.push('adres: kod');
+  if (adres.kraj !== 'PL') bledy.push(`kraj ${adres.kraj} (tylko krajowe)`);
+  const p = paczki ?? {};
+  const liczba = dodatnia(p.liczba);
+  if (liczba === null || !Number.isInteger(liczba)) bledy.push('liczba paczek');
+  const wymiary = {};
+  for (const k of ['wagaLaczna', 'wagaMax', 'dlugoscMax', 'szerokoscMax', 'wysokoscMax']) {
+    wymiary[k] = dodatnia(p[k]);
+    if (wymiary[k] === null) bledy.push(`paczki: ${k}`);
+  }
+  if (bledy.length) throw bladOperatora(`DPD: niekompletne zamówienie kuriera (${bledy.join(', ')}).`);
+  return { dzien, od, do: doGodziny, ...adres, liczba, ...wymiary };
 }

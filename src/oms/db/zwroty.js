@@ -58,8 +58,29 @@ export function zwrot(db, zamowienieId, zwrotId) {
  * PRAWDZIWE zwroty o tej samej dacie, kwocie i tych samych pozycjach sa nieodroznialne od
  * powtorki i komunikat mowi wprost, co zrobic (`bladOperatora` nizej).
  */
-export function dodajZwrot(db, zamowienieId, { data, kwota, kwotaDostawy = null, powod = null, pozycje = [] }) {
-  let nowyId = null;
+export function dodajZwrot(db, zamowienieId, dane) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const nowy = dodajZwrotBezTransakcji(db, zamowienieId, dane);
+    db.exec('COMMIT');
+    return nowy;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+/**
+ * Treść zapisu zwrotu (bariera bliźniaka, nagłówek, pozycje) BEZ otwierania transakcji — dla ścieżek,
+ * które w tej samej transakcji zapisują coś jeszcze. Wołający MUSI mieć otwarte `BEGIN IMMEDIATE`:
+ * bariera bliźniaka chroni przed wyścigiem tylko pod blokadą zapisu. SQLite nie zagnieżdża transakcji,
+ * więc ta funkcja nie może mieć własnego `BEGIN`.
+ */
+export function dodajZwrotBezTransakcji(
+  db,
+  zamowienieId,
+  { data, kwota, kwotaDostawy = null, powod = null, pozycje = [] },
+) {
   const kandydat = { data, kwota, kwotaDostawy, pozycje };
   const zapisz = db.prepare(
     'INSERT INTO zwroty (zamowienie_id, data, kwota, kwota_dostawy, powod, utworzony_at)' + ' VALUES (?,?,?,?,?,?)',
@@ -67,35 +88,74 @@ export function dodajZwrot(db, zamowienieId, { data, kwota, kwotaDostawy = null,
   const zapiszPozycje = db.prepare(
     'INSERT INTO zwroty_pozycje (zwrot_id, klucz_pozycji, nazwa, ilosc, kwota) VALUES (?,?,?,?,?)',
   );
+  const blizniak = zwrotyZamowienia(db, zamowienieId).find((w) => czyTenSamZwrot(kandydat, w));
+  if (blizniak) {
+    // ⚠️ RADA MUSI BYĆ PRAWDZIWA. Rada „zmień datę albo
+    // kwotę" byłaby namową na ZAPISANIE NIEPRAWDY: data zwrotu RZADZI MIESIACEM PODATKOWYM
+    // (art. 14 ust. 1m PIT, art. 29a ust. 13 VAT), a kwota idzie wprost do korekty i do
+    // raportu. Dwa prawdziwe zwroty tego samego dnia, za te sama kwote i te same pozycje sa
+    // nieodroznialne od powtorki, wiec jedyna uczciwa rada to POLACZYC je w jeden wpis.
+    throw bladOperatora(
+      `Taki sam zwrot jest już zapisany przy tym zamówieniu (${blizniak.data}, ${blizniak.kwota} zł) ` +
+        '— panel niczego nie dopisał. Jeśli klient naprawdę dostał te pieniądze dwa razy tego ' +
+        'samego dnia, wpisz to jako jeden zwrot na łączną kwotę: data i kwota zwrotu rządzą ' +
+        'miesiącem podatkowym i muszą zostać prawdziwe.',
+    );
+  }
+  const nowyId = Number(
+    zapisz.run(zamowienieId, data, String(kwota), kwotaDostawy == null ? null : String(kwotaDostawy), powod, teraz())
+      .lastInsertRowid,
+  );
+  for (const p of pozycje) {
+    zapiszPozycje.run(nowyId, p.klucz_pozycji, p.nazwa, Number(p.ilosc), String(p.kwota));
+  }
+  return zwrot(db, zamowienieId, nowyId);
+}
+
+/** Zgłoszenie zwrotu z kanału przy tym zamówieniu (z rozpakowanymi pozycjami) albo `null`. */
+export function zgloszenieZwrotu(db, zamowienieId, zgloszenieId) {
+  const w = db
+    .prepare('SELECT * FROM zwroty_kanalu WHERE id = ? AND zamowienie_id = ?')
+    .get(Number(zgloszenieId), zamowienieId);
+  if (!w) return null;
+  let pozycje = [];
+  try {
+    const surowe = JSON.parse(w.pozycje_json);
+    if (Array.isArray(surowe)) pozycje = surowe;
+  } catch {
+    // Uszkodzony zapis pozycji = zgłoszenie bez pozycji; formularz zostaje do wypełnienia ręcznie.
+  }
+  return { ...w, pozycje };
+}
+
+/**
+ * Zwrot ze zgłoszenia kanału: zapis zwrotu (wszystkie bariery `dodajZwrotBezTransakcji`) i powiązanie
+ * zgłoszenia z nowym zwrotem w JEDNEJ transakcji. Jedno zgłoszenie rozlicza najwyżej jeden zwrot —
+ * sprawdzenie stoi pod blokadą zapisu, a `UPDATE` ma ten sam warunek `zwrot_id IS NULL`.
+ */
+export function dodajZwrotZeZgloszenia(db, zamowienieId, zgloszenieId, dane) {
   db.exec('BEGIN IMMEDIATE');
   try {
-    const blizniak = zwrotyZamowienia(db, zamowienieId).find((w) => czyTenSamZwrot(kandydat, w));
-    if (blizniak) {
-      // ⚠️ RADA MUSI BYĆ PRAWDZIWA. Rada „zmień datę albo
-      // kwotę" byłaby namową na ZAPISANIE NIEPRAWDY: data zwrotu RZADZI MIESIACEM PODATKOWYM
-      // (art. 14 ust. 1m PIT, art. 29a ust. 13 VAT), a kwota idzie wprost do korekty i do
-      // raportu. Dwa prawdziwe zwroty tego samego dnia, za te sama kwote i te same pozycje sa
-      // nieodroznialne od powtorki, wiec jedyna uczciwa rada to POLACZYC je w jeden wpis.
-      throw bladOperatora(
-        `Taki sam zwrot jest już zapisany przy tym zamówieniu (${blizniak.data}, ${blizniak.kwota} zł) ` +
-          '— panel niczego nie dopisał. Jeśli klient naprawdę dostał te pieniądze dwa razy tego ' +
-          'samego dnia, wpisz to jako jeden zwrot na łączną kwotę: data i kwota zwrotu rządzą ' +
-          'miesiącem podatkowym i muszą zostać prawdziwe.',
-      );
-    }
-    nowyId = Number(
-      zapisz.run(zamowienieId, data, String(kwota), kwotaDostawy == null ? null : String(kwotaDostawy), powod, teraz())
-        .lastInsertRowid,
-    );
-    for (const p of pozycje) {
-      zapiszPozycje.run(nowyId, p.klucz_pozycji, p.nazwa, Number(p.ilosc), String(p.kwota));
-    }
+    const nowy = dodajZwrotZeZgloszeniaBezTransakcji(db, zamowienieId, zgloszenieId, dane);
     db.exec('COMMIT');
+    return nowy;
   } catch (e) {
     db.exec('ROLLBACK');
     throw e;
   }
-  return zwrot(db, zamowienieId, nowyId);
+}
+
+/** Treść `dodajZwrotZeZgloszenia` bez własnej transakcji — wołający MUSI mieć otwarte `BEGIN IMMEDIATE`. */
+export function dodajZwrotZeZgloszeniaBezTransakcji(db, zamowienieId, zgloszenieId, dane) {
+  const zgloszenie = zgloszenieZwrotu(db, zamowienieId, zgloszenieId);
+  if (!zgloszenie) throw bladOperatora('Nie ma takiego zgłoszenia zwrotu przy tym zamówieniu.');
+  if (zgloszenie.zwrot_id != null) throw bladOperatora('Zgłoszenie jest już rozliczone.');
+  const nowy = dodajZwrotBezTransakcji(db, zamowienieId, dane);
+  const wiazanie = db
+    .prepare('UPDATE zwroty_kanalu SET zwrot_id = ? WHERE id = ? AND zamowienie_id = ? AND zwrot_id IS NULL')
+    .run(nowy.id, zgloszenie.id, zamowienieId);
+  if (!wiazanie.changes) throw bladOperatora('Zgłoszenie jest już rozliczone.');
+  return nowy;
 }
 
 /**
@@ -112,8 +172,42 @@ export function dodajZwrot(db, zamowienieId, { data, kwota, kwotaDostawy = null,
  * rezerwacji korekty nizej: granica FAKTU nalezy do bazy, bo tylko tam nie da sie jej wyprzedzic.
  */
 export function usunZwrot(db, zamowienieId, zwrotId) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const w = usunZwrotBezTransakcji(db, zamowienieId, zwrotId);
+    db.exec('COMMIT');
+    return w;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+const maTabele = (db, nazwa) =>
+  Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(nazwa));
+
+// Zlecenia zwrotu pieniędzy zamknięte BEZ przeniesienia pieniędzy — tylko takie nie blokują usunięcia.
+const ZLECENIA_BEZ_PIENIEDZY = "('odrzucony','VALIDATE_FAILED','CANCELED')";
+
+/**
+ * Zlecenie zwrotu pieniędzy w kanale albo przyjęcie towaru na stan to fakty spoza samego wpisu zwrotu:
+ * skasowanie zwrotu zgubiłoby jedyny ślad, że pieniądze wyszły albo towar wrócił. Zlecenia zamknięte bez
+ * pieniędzy kasujemy razem ze zwrotem (klucz obcy bez `ON DELETE` inaczej zablokowałby `DELETE`).
+ * Tabele należą do modułu zwrotów — w bazie bez niego nie ma czego sprawdzać.
+ */
+function usunZwrotBezTransakcji(db, zamowienieId, zwrotId) {
   const w = zwrot(db, zamowienieId, zwrotId);
   if (!w) throw bladOperatora('Nie ma takiego zwrotu przy tym zamówieniu.');
+  const zlecenia = maTabele(db, 'zwroty_pieniedzy');
+  const przyjecia = maTabele(db, 'zwroty_przyjecia');
+  const fakt =
+    (zlecenia &&
+      db
+        .prepare(`SELECT 1 FROM zwroty_pieniedzy WHERE zwrot_id = ? AND status NOT IN ${ZLECENIA_BEZ_PIENIEDZY}`)
+        .get(w.id)) ||
+    (przyjecia && db.prepare('SELECT 1 FROM zwroty_przyjecia WHERE zwrot_id = ?').get(w.id));
+  if (fakt) throw bladOperatora('Do tego zwrotu jest zlecenie zwrotu pieniędzy w Allegro albo przyjęcie towaru.');
+  if (zlecenia) db.prepare('DELETE FROM zwroty_pieniedzy WHERE zwrot_id = ?').run(w.id);
   const wynik = db
     .prepare(
       'DELETE FROM zwroty WHERE id = ? AND zamowienie_id = ? AND pieniadze_oddane_at IS NULL' +

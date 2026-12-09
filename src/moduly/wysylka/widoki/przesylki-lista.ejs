@@ -135,7 +135,7 @@
               <span class="prz065-status"><%= p.etykietaEtapu %></span>
               <% if (p.bezRuchu) { %> <span class="stan-zle">bez ruchu</span><% } %>
               <% if (p.przejeta_at) { %><br><span class="drobne">Przejęta przez przewoźnika · <%= fmtDataCzasKrotko(p.przejeta_at) %></span>
-              <% } else if (p.aktywnyPodjazd) { %><br><span class="drobne">Podjazd: <%= p.aktywnyPodjazd.stan %> · <a href="/przesylki/podjazdy/<%= p.aktywnyPodjazd.id %>">szczegóły</a></span>
+              <% } else if (p.aktywnyPodjazd) { %><br><span class="drobne">Podjazd: <%= p.stanPodjazdu %> · <a href="/przesylki/podjazdy/<%= p.aktywnyPodjazd.id %>">szczegóły</a></span>
                 <% if (p.podjazdPoTerminie) { %><br><span class="stan-zle">Termin podjazdu minął — brak potwierdzenia odbioru</span><% } %>
               <% } else if (p.kurier === 'allegro_wza' && p.status === 'nadana') { %><br><span class="drobne">Brak podjazdu w OMS</span><% } %>
             </td>

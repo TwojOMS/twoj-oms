@@ -83,6 +83,21 @@ const ARGUMENTY = {
   dopasujKategorie: ['Lampy'],
   podgladOplat: [{ name: 'Lampa' }],
   oplatyOferty: [ID],
+  // Zwroty kupujących: zgłoszenia, rabaty transakcyjne i zwrot pieniędzy.
+  pobierzZwrotyKupujacych: [{ zmienioneOd: '2026-11-01T00:00:00Z', offset: 0 }],
+  pobierzZwrotKupujacego: [ID],
+  pobierzRabatyTransakcyjne: [],
+  zlecZwrotPieniedzy: [
+    {
+      payment: { id: ID },
+      order: { id: ID },
+      commandId: ID_SPRAWY,
+      reason: 'REFUND',
+      lineItems: [{ id: ID, type: 'QUANTITY', quantity: 1 }],
+    },
+  ],
+  pobierzZwrotPieniedzy: [ID],
+  pobierzZwrotyPieniedzyZamowienia: [ID],
 };
 
 // DOKŁADNIE te zapisy wolno robić. Każda zmiana tej listy to decyzja, nie poprawka testu.
@@ -114,6 +129,8 @@ const ZAPISY = [
   'PUT /sale/offer-publication-commands/{id}',
   // Prognoza prowizji: POST, ale bez skutku po stronie Allegro.
   'POST /pricing/offer-fee-preview',
+  // Zwrot pieniędzy kupującemu — przenosi pieniądze z salda sprzedawcy, nie da się go anulować.
+  'POST /payments/refunds',
 ].sort();
 
 const BOGATA = {
@@ -140,6 +157,10 @@ const BOGATA = {
   matchingCategories: [],
   quotes: [],
   commissions: [],
+  customerReturns: [],
+  refundClaims: [],
+  refunds: [],
+  count: 0,
 };
 
 function szpieg() {

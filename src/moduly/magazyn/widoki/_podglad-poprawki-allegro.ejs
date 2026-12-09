@@ -43,7 +43,7 @@ _%>
     <div class="kat-szukaj-wiersz">
       <input id="<%= id %>-szukaj" type="search" data-kat-szukaj value="<%= wartosc %>"
         placeholder="Wpisz nazwę (np. abażur, lampa) lub numer…" autocomplete="off" spellcheck="false"
-        role="combobox" aria-expanded="false" aria-controls="<%= id %>-lista" aria-autocomplete="list"<%- aria(nazwa, [id + '-pomoc']) %>>
+        role="combobox" aria-expanded="false" aria-controls="<%= id %>-lista" aria-autocomplete="list"<%- aria(nazwa) %>>
       <button type="button" class="btn btn--maly" data-kat-podpowiedz title="Szukaj kategorii pasujących do nazwy karty">Podpowiedz</button>
     </div>
     <ul id="<%= id %>-lista" class="kat-lista" data-kat-lista role="listbox" aria-label="Kategorie Allegro" hidden></ul>
@@ -54,7 +54,6 @@ _%>
   </div>
   <p class="kat-blad" id="<%= id %>-kat-blad" data-kat-blad hidden>Nie zapisano: wybierz kategorię z listy, wpisz sam numer albo wyczyść pole.</p>
   <% if (bledyPop[nazwa]) { %><p class="blad-pola pasek-blokada" id="blad-<%= idPola(nazwa) %>"><%= bledyPop[nazwa] %></p><% } %>
-  <p class="podpowiedz" id="<%= id %>-pomoc">Puste pole = bez zmiany kategorii.</p>
 </div>
 <%_ } else {
   const id = idPola(nazwa);

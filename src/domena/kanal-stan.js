@@ -62,6 +62,10 @@ export function stanKanalu(wejscie) {
     brakOfert = false,
     aplikacjaMaOferty = false,
     chceOfert = false,
+    // To samo dla zgody na zwroty pieniędzy — osobne flagi, ta sama reguła.
+    brakZwrotowPieniedzy = false,
+    aplikacjaMaZwrotyPieniedzy = false,
+    chceZwrotowPieniedzy = false,
   } = wejscie;
 
   const nazwa = kanal ? `Kanał ${kanal}` : 'Kanał Allegro';
@@ -145,6 +149,13 @@ export function stanKanalu(wejscie) {
   // doda, a zużyje działającą parę), i człowiek kliknął „Chcę wystawiać oferty". Samo
   // „aplikacja może" nie wystarcza — zdrowe konto nie zaprasza do przewiązania.
   const zgodaOfertOtwarta = Boolean(brakOfert && aplikacjaMaOferty && chceOfert);
+  // Zgoda na zwroty pieniędzy — te same trzy warunki, własne flagi.
+  const zgodaZwrotowPieniedzyOtwarta = Boolean(
+    brakZwrotowPieniedzy && aplikacjaMaZwrotyPieniedzy && chceZwrotowPieniedzy,
+  );
+  const doda = [zgodaOfertOtwarta && 'wystawianie ofert', zgodaZwrotowPieniedzyOtwarta && 'zwroty pieniędzy'].filter(
+    Boolean,
+  );
 
   return {
     kanal,
@@ -158,8 +169,9 @@ export function stanKanalu(wejscie) {
     // z tego nie da. Przycisk stojacy obok innych przyciskow zaprasza do klikniecia
     // „na wszelki wypadek" i zabija dzialajacy kanal. Dlatego „Połącz z Allegro" nie jest
     // zwyklym przyciskiem: pojawia sie tylko w stanach z listy nizej.
-    wolnoWiazac: uprzedzenie || niekompletny || zgodaOfertOtwarta,
+    wolnoWiazac: uprzedzenie || niekompletny || zgodaOfertOtwarta || zgodaZwrotowPieniedzyOtwarta,
     zgodaOfertOtwarta,
+    zgodaZwrotowPieniedzyOtwarta,
     brakujaceUprawnienia,
     zostaloDni,
     refreshWygasaAt,
@@ -179,8 +191,8 @@ export function stanKanalu(wejscie) {
         ? `${nazwa} działa, ale token nie ma uprawnień: ${brakujaceUprawnienia.join(', ')}. ` +
           'Odświeżenie tokenu ich NIE doda — najpierw nadaj je w aplikacji na ' +
           'apps.developer.allegro.pl, potem przewiąż kanał.'
-        : zgodaOfertOtwarta
-          ? `${nazwa}: konto działa — ponowna zgoda doda wystawianie ofert.`
+        : doda.length > 0
+          ? `${nazwa}: konto działa — ponowna zgoda doda ${doda.join(' i ')}.`
           : null,
   };
 }

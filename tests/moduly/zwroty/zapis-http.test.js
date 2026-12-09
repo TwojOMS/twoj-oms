@@ -222,14 +222,14 @@ describe('rzeczywisty zapis zwrotu przez chronione HTTP', () => {
       expect(r.headers.location).toBe(`/zamowienia/${id}/zwrot`);
     });
   });
-  it('nieistniejące zamówienie daje 404, manifest nie dodaje tabel ani zegarów', async () => {
+  it('nieistniejące zamówienie daje 404, manifest ma tylko migrację zwrotów z kanałów, bez zegarów', async () => {
     await przypadek(async ({ wyslij, stan, modulZwroty }) => {
       const r = await wyslij(undefined, {}, '/zamowienia/99999/zwrot');
       expect(r.statusCode).toBe(404);
       expect(r.body).toContain('<p class="pasek-uwaga" role="alert">Nie ma takiego zamówienia</p>');
       expect(stan()).toEqual({ zwroty: [], pozycje: [], log: [] });
-      expect(modulZwroty.migracje).toEqual([]);
-      expect(modulZwroty.menu).toEqual([]);
+      expect(modulZwroty.migracje.map((m) => [m.numer, m.nazwa])).toEqual([[1, 'zwroty z kanałów']]);
+      expect(modulZwroty.menu.map((p) => [p.adres, p.uprawnienie])).toEqual([['/zwroty', 'zwroty-zamowienia']]);
       expect(modulZwroty.uprawnienia.map((u) => u.klucz)).toContain('zwroty-zamowienia');
     });
   });

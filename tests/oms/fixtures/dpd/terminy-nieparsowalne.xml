@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kształt odpowiedzi zbudowany ze schematu XSD usługi DPDPackageObjServices, nie przechwycony z żywego serwera. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><ns2:getCourierOrderAvailabilityV1Response xmlns:ns2="http://dpdservices.dpd.com.pl/"><return><ranges><offset>60</offset><range>10:00-13:00</range></ranges><ranges><offset>0</offset><range>po południu</range></ranges><ranges><offset>0</offset><range>17:00-13:00</range></ranges><ranges><offset>0</offset><range>25:00-26:00</range></ranges><status>OK</status></return></ns2:getCourierOrderAvailabilityV1Response></soap:Body></soap:Envelope>

@@ -15,6 +15,12 @@ const POWODY = new Map(
   }),
 );
 
+/** Kod powodu zwrotu ERLI → polski opis; brak kodu → `null`, kod spoza mapy zostaje sobą. */
+export function opisPowoduErli(kod) {
+  if (kod == null || kod === '') return null;
+  return POWODY.get(kod) ?? String(kod);
+}
+
 /** Czysta projekcja zgłoszeń do karty; dane konta nigdy nie są częścią wyniku. */
 export function zgloszeniaZwrotowErli(returns = [], pozycje = []) {
   return (returns ?? []).map((z) => ({

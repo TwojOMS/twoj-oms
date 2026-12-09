@@ -214,8 +214,8 @@ it('E3.21 — rzeczywisty podgląd pokazuje powód braku marki jako odmowę', as
     });
     expect(r.statusCode, r.body).toBe(200);
     expect(r.body).toContain('Odmowa:');
-    expect(r.body).toContain('Kategoria „Lampy” wymaga parametru „Marka” dla nowego produktu');
-    expect(r.body).toContain('uzupełnij markę na karcie albo przypisz regułę w Magazyn → Kategorie Allegro.');
+    expect(r.body).toContain('brak parametru „Marka”.');
+    expect(r.body).not.toContain('uzupełnij markę na karcie');
     expect(ofertyKarty(db, id)).toEqual([]);
   } finally {
     await app.close();

@@ -12,7 +12,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { bladAllegro } from '../kontrakty-allegro.ts';
 import { createAllegroClient } from '../../../oms/allegro/client.js';
 import { kontoZTokenu } from '../../../domena/tozsamosc-kanalu.js';
-import { UPRAWNIENIA_OFERT } from '../../../domena/uprawnienia-kanalu.js';
+import { UPRAWNIENIA_OFERT, UPRAWNIENIA_ZWROTOW_PIENIEDZY } from '../../../domena/uprawnienia-kanalu.js';
 type Tozsamosc = { probaId: string; kontoId: string; login: string; wersja: number };
 type WynikDevice = Wynik<({ gotowe: true } & Tozsamosc) | { gotowe: false; odstepMs: number }>;
 type KodDevice = {
@@ -65,6 +65,9 @@ export function createAutoryzacjaAllegro(o: {
   // Czy aplikacja Device (panel) ma sprawdzone zakresy ofert. Tylko wtedy zapytanie
   // /device prosi także o nie; bez znacznika prośba o nie skończyłaby się `invalid_scope` i zablokowała łączenie.
   zakresyOfert?: (s: SrodowiskoAllegro, clientId: string) => boolean;
+  // Czy prosić także o zakresy zwrotów pieniędzy. Wymaga znacznika aplikacji ORAZ „chcę” tego konta:
+  // zakresy pieniędzy nie trafiają do żądania samą możliwością aplikacji.
+  zakresyZwrotowPieniedzy?: (s: SrodowiskoAllegro, clientId: string, klucz: string) => boolean;
   // Czy połączone konto z panelu może przejść ponowną zgodę („Połącz ponownie z Allegro”)
   // bez zrywania połączenia. Próba i kandydat żyją wtedy tylko w pamięci, jak dla env.
   ponownieDlaPanelu?: (klucz: string) => boolean;
@@ -337,6 +340,9 @@ export function createAutoryzacjaAllegro(o: {
                 scope: [
                   ...UPRAWNIENIA_NOWEGO_POLACZENIA,
                   ...(o.zakresyOfert?.(k.srodowisko, p.app.clientId) ? UPRAWNIENIA_OFERT : []),
+                  ...(o.zakresyZwrotowPieniedzy?.(k.srodowisko, p.app.clientId, klucz)
+                    ? UPRAWNIENIA_ZWROTOW_PIENIEDZY
+                    : []),
                 ].join(' '),
               }),
         }),

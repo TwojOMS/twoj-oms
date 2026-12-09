@@ -200,7 +200,7 @@ describe('reset demo — ekrany, faktury, przesyłki i raporty', () => {
     const { status, html } = await strona('/przesylki/podjazdy/historia');
     expect(status).toBe(200);
     expect(html).not.toContain('Nie ma jeszcze zleconych podjazdów');
-    expect(html).toContain('potwierdzony');
+    expect(html).toContain('Potwierdzony');
     const id = zBazy((db) => db.prepare('SELECT id FROM podjazdy ORDER BY id LIMIT 1').get().id);
     expect((await strona(`/przesylki/podjazdy/${id}`)).status).toBe(200);
   });

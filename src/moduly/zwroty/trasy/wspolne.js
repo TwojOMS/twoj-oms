@@ -7,6 +7,7 @@ import {
   zwrot,
   odblokujKorekte,
   zapiszRecznyNumerKorekty,
+  zgloszenieZwrotu,
 } from '../../../oms/db/zwroty.js';
 import {
   parsujZwrot,
@@ -29,10 +30,65 @@ import { adresKartyZamowienia, adresEkranuZwrotu } from '../../../domena/adres-k
 import { bezpiecznyPowrotNaListe } from '../../../domena/filtry-listy.js';
 import { ktoKlikal } from '../../zamowienia/wspolne.js';
 import { odmianaNazwyProgramu, gdzieDokument } from '../../../domena/nazwa-programu.js';
+import { umiejetnosciZamowienia } from '../../../domena/moduly-kanalow.ts';
+import { maZgodeNaZwrotyPieniedzy } from '../../../domena/uprawnienia-kanalu.js';
+import { STATUSY_BEZ_PIENIEDZY, STATUSY_W_TOKU, powodOdmowyZleceniaPonownie } from '../../../domena/zwrot-pieniedzy.js';
+import { wczytajTokeny } from '../../../oms/db/tokeny.js';
+import { zl } from '../../../domena/kwoty.js';
+import { createZwrotyPieniedzy } from '../services/zwrot-pieniedzy.js';
+import { createPrzyjecie } from '../services/przyjecie.js';
+
+/**
+ * Krok 1 wypełniony ze zgłoszenia zwrotu z kanału, w kształcie ciała formularza (`wpisane`): ilości pozycji
+ * z dopasowanym kluczem (reszta 0), dostawa zaznaczona, gdy zgłoszenie obejmuje wszystkie pozostałe sztuki
+ * i dostawa jeszcze nie wróciła, powód zgłoszenia, data = dziś. Kwoty zostają puste, więc formularz liczy
+ * je dla tych ilości tak samo, jak przy ręcznym zwrocie.
+ */
+export function wpisaneZeZgloszenia(z, zgloszenie, dzis) {
+  const bazowy = formularzZwrotu(z, { dzis });
+  const sztuki = new Map();
+  for (const p of zgloszenie?.pozycje ?? []) {
+    const ile = Number(p?.ilosc);
+    if (p?.klucz == null || !Number.isInteger(ile) || ile <= 0) continue;
+    sztuki.set(String(p.klucz), (sztuki.get(String(p.klucz)) ?? 0) + ile);
+  }
+  const ilosci = bazowy.pozycje.map((p) => sztuki.get(p.klucz) ?? 0);
+  const wszystkie =
+    bazowy.pozycje.some((p) => p.doZwrotu > 0) && bazowy.pozycje.every((p, i) => ilosci[i] >= p.doZwrotu);
+  return {
+    klucz: bazowy.pozycje.map((p) => p.klucz),
+    nazwa: bazowy.pozycje.map((p) => p.nazwa),
+    ilosc: ilosci.map(String),
+    pozycja_kwota: bazowy.pozycje.map(() => undefined),
+    ...(wszystkie && bazowy.dostawa.zaznaczona ? { zwroc_dostawe: '1' } : {}),
+    kwota_dostawy: '',
+    data: dzis,
+    powod: zgloszenie?.powod ?? '',
+  };
+}
 
 // Helpery widoku i odmów wspólne dla ośmiu tras zwrotów (formularz.js, akcje.js, korekty.js).
-export function createWspolne({ db, korekta = null, definicje, infakt: programFaktur = null }) {
+export function createWspolne({ db, korekta = null, definicje, infakt: programFaktur = null, klienci = null }) {
   const korektaDostepna = Boolean(korekta);
+  const zwrotyPieniedzy = createZwrotyPieniedzy({ db });
+  const przyjecie = createPrzyjecie({ db });
+
+  // Stan kanału zamówienia liczony przy każdym żądaniu: zgoda konta czytana z tokenu w bazie, nie z formularza.
+  const kanalZwrotu = (z) => {
+    let zgoda = false;
+    try {
+      zgoda = maZgodeNaZwrotyPieniedzy(wczytajTokeny(db, z.sklep)?.access_token);
+    } catch {
+      zgoda = false;
+    }
+    const umie = umiejetnosciZamowienia({ sklep: z.sklep });
+    return {
+      klient: klienci?.[z.sklep] ?? null,
+      zwrotPieniedzy: umie.zwrotPieniedzy === true,
+      zwrotyApi: umie.zwroty === 'api',
+      zgoda,
+    };
+  };
   const powrotKarty = (req) => bezpiecznyPowrotNaListe(req.query?.powrot ?? req.body?.powrot, definicje);
   const adresKarty = (req, id) => adresKartyZamowienia(id, { powrot: powrotKarty(req) }, definicje);
   // Ekran zwrotu z tym samym `powrot` (przekierowanie po zleceniu korekty, „Odśwież stan”).
@@ -50,6 +106,16 @@ export function createWspolne({ db, korekta = null, definicje, infakt: programFa
       return null;
     }
     return z;
+  };
+
+  // Zgłoszenie zwrotu z kanału z adresu („Rozlicz”) albo z pola ukrytego kroków 1 i 2. Puste = zwykły zwrot.
+  const zgloszenieFormularza = (z, surowe) => {
+    const tekst = String(surowe ?? '').trim();
+    if (!tekst) return { zgloszenie: null, blad: null, kod: 200 };
+    const zg = /^\d+$/.test(tekst) ? zgloszenieZwrotu(db, z.id, Number(tekst)) : null;
+    if (!zg) return { zgloszenie: null, blad: 'Nie ma takiego zgłoszenia zwrotu przy tym zamówieniu.', kod: 404 };
+    if (zg.zwrot_id != null) return { zgloszenie: null, blad: 'Zgłoszenie jest już rozliczone.', kod: 409 };
+    return { zgloszenie: zg, blad: null, kod: 200 };
   };
 
   // Skrot na dwie formy tego samego wpisu. Slad zapisujemy ZAWSZE tym samym ksztaltem, co
@@ -92,7 +158,26 @@ export function createWspolne({ db, korekta = null, definicje, infakt: programFa
     // moze sie udac. Widok ma NIE RYSOWAC przycisku, ktory i tak dostalby 400 — zamiast tego
     // pokazuje to samo zdanie, ktore trasa by oddala.
     korektaBlokada: Object.fromEntries((z.zwroty ?? []).map((w) => [w.id, powodOdmowyKorektyDlaFaktury(w, z.zwroty)])),
+    pieniadzeAllegro: Object.fromEntries((z.zwroty ?? []).map((w) => [w.id, zleceniaPieniedzy(z, w)])),
+    // Przyjęcie towaru na stan: wiersze pozycji z numerem kolejnym; `null` = bez formularza.
+    przyjecia: Object.fromEntries((z.zwroty ?? []).map((w) => [w.id, przyjecie.stan(z, w)])),
+    przyjetoTowar: Object.fromEntries((z.zwroty ?? []).map((w) => [w.id, przyjecie.maPrzyjecia(w.id)])),
   });
+
+  // Zlecenia zwrotu pieniędzy przez kanał przy jednym zwrocie: lista ze statusami po polsku i które przyciski
+  // wolno pokazać. `null` = zwrot bez zleceń.
+  const zleceniaPieniedzy = (z, w) => {
+    const lista = zwrotyPieniedzy.zleceniaZwrotu(z.id, w.id).map((x) => ({ ...x, kwotaZl: zl(x.kwota_gr) }));
+    if (!lista.length) return null;
+    const ostatnie = lista[lista.length - 1];
+    return {
+      lista,
+      sprawdz: ostatnie.status === 'wynik_nieznany' ? ostatnie.id : null,
+      ponownie: powodOdmowyZleceniaPonownie(ostatnie, w) == null,
+      wToku: lista.some((x) => STATUSY_W_TOKU.includes(x.status)),
+      zPieniedzmi: lista.some((x) => !STATUSY_BEZ_PIENIEDZY.includes(x.status)),
+    };
+  };
 
   /**
    * Renderuje KROK 1. `wpisane` (cialo formularza) wygrywa z podpowiedziami — dzieki temu
@@ -125,9 +210,14 @@ export function createWspolne({ db, korekta = null, definicje, infakt: programFa
     // „Zarejestruj zwrot", na ekranie bez pól. Regule liczy DOMENA (tym samym zdaniem, ktore
     // oddaje `parsujZwrot`), a trasa tylko nie rysuje formularza, ktory nie ma prawa sie zapisac.
     const odmowaZamowienia = powodOdmowyRejestracjiZwrotu(z);
-    let bladEkranu = blad ?? odmowaZamowienia;
+    // Zgłoszenie jedzie w adresie przy pierwszym wejściu, potem w ciele formularza (odmowa, „Wstecz — popraw”).
+    const zgl = zgloszenieFormularza(z, wpisane ? wpisane.zgloszenie : req.query?.zgloszenie);
+    let bladEkranu = blad ?? odmowaZamowienia ?? zgl.blad;
     try {
-      if (!odmowaZamowienia) formularz = formularzZwrotu(z, { dzis, wpisane });
+      if (!odmowaZamowienia && !zgl.blad) {
+        const zeZgloszenia = !wpisane && zgl.zgloszenie ? wpisaneZeZgloszenia(z, zgl.zgloszenie, dzis) : null;
+        formularz = formularzZwrotu(z, { dzis, wpisane: wpisane ?? zeZgloszenia });
+      }
     } catch (e) {
       // ⚠️ `kwotaOczekiwanaGrosze` i `wartoscPozycjiGrosze` RZUCAJA przy pozycji bez ceny —
       // i takiemu zamowieniu `parsujZwrot` odmawia zapisu z tego samego powodu (bariera kwoty
@@ -135,7 +225,7 @@ export function createWspolne({ db, korekta = null, definicje, infakt: programFa
       // narysowac formularz, ktory nie ma prawa sie zapisac.
       bladEkranu = bladEkranu ?? komunikatDlaOperatora(e);
     }
-    return reply.code(kod).view('zwrot.ejs', {
+    return reply.code(zgl.blad ? zgl.kod : kod).view('zwrot.ejs', {
       title: `Zamówienie ${z.numer} / Zwrot`,
       okruszki: [{ tekst: `Zamówienie ${z.numer}`, href: `/zamowienia/${z.id}` }, { tekst: 'Zwrot' }],
       z,
@@ -144,6 +234,7 @@ export function createWspolne({ db, korekta = null, definicje, infakt: programFa
       adresZwrotu: adresZwrotu(req, z.id),
       dzis,
       formularz,
+      zgloszenie: zgl.zgloszenie,
       korektaDostepna,
       // Nazwa programu fakturowego w zdaniach o korekcie (bez programu — inFakt, jak dotąd).
       nazwaProgramu: odmianaNazwyProgramu(programFaktur),
@@ -154,5 +245,16 @@ export function createWspolne({ db, korekta = null, definicje, infakt: programFa
     });
   };
 
-  return { powrotKarty, adresKarty, adresZwrotu, zamowienieAlbo404, slad, decyzja, pokazKrok1 };
+  return {
+    powrotKarty,
+    adresKarty,
+    adresZwrotu,
+    zamowienieAlbo404,
+    slad,
+    decyzja,
+    pokazKrok1,
+    zgloszenieFormularza,
+    kanalZwrotu,
+    zwrotyPieniedzy,
+  };
 }

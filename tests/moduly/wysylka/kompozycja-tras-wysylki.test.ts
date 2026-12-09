@@ -196,12 +196,12 @@ describe('rzeczywiste manifesty i HTTP', () => {
         street: 'Testowa 15',
         postalCode: '00-001',
         city: 'Testowo',
-        countryCode: 'PL',
         email: 'nadawca@przyklad.invalid',
         phone: '500100200',
       })) {
         expect(r.body).toContain(`name="${pole}" value="${wartosc}"`);
       }
+      expect(r.body).toContain('<option value="PL" selected>Polska</option>');
       expect(fetch).not.toHaveBeenCalled();
     } finally {
       await a.app.close();

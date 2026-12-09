@@ -35,6 +35,7 @@ import {
 } from '../../domena/przesylka-stan.js';
 import { wyliczStatus, doZrobienia, anulowaneWymagaUwagi, uwagaDolaczonychAnulowanych } from '../../domena/status.js';
 import { podsumowanieZwrotow } from '../../domena/zwrot-widok.js';
+import { opisStatusuZwrotuPieniedzy } from '../../domena/zwrot-pieniedzy.js';
 import {
   powodOdmowyKorektyDlaFaktury,
   powodOdmowyWystawieniaKorekty,
@@ -127,7 +128,7 @@ import { odnosnikPozycji } from '../../domena/link-pozycji.js';
 import { sprawyKarty } from '../../domena/sprawy-karty.js';
 import { nadanieErliNaKarcie } from '../kanaly/services/kanal-erli.ts';
 import { metodaNadaniaErli } from '../wysylka/services/droga-nadania-erli.js';
-import { zgloszeniaZwrotowErli } from '../../domena/erli-zwroty.js';
+import { terminDecyzji } from '../../domena/zwrot-kanalu.js';
 import {
   plakietkaFakturyAllegro,
   wolnoWyslacDoAllegro,
@@ -177,6 +178,17 @@ import {
 } from './wspolne.js';
 // Pola nabywcy, których odmowa (`pole` z domeny) otwiera „Dane do faktury” w edycji.
 const POLA_FAKTURY_W_DANYCH = ['nip', 'nazwa', 'kraj'];
+
+// Wspólny status zgłoszenia zwrotu po polsku; status spoza mapy karta pokazuje kodem kanału.
+const STATUS_ZGLOSZENIA_KARTY = new Map(
+  Object.entries({
+    zgloszony: 'Zgłoszony',
+    w_drodze: 'W drodze',
+    doreczony: 'Doręczony',
+    pieniadze_oddane: 'Pieniądze oddane',
+    odrzucony: 'Odrzucony',
+  }),
+);
 
 export function createKontekstZamowien(opcje) {
   const {
@@ -666,19 +678,76 @@ export function createKontekstZamowien(opcje) {
     return { doSalda: g, wplaty };
   }
 
+  // Zgłoszenia zwrotu z kanału dla tego zamówienia, każdy kanał z tej samej tabeli. Gotowe napisy dla widoku;
+  // „Rozlicz” prowadzi do formularza zwrotu tylko przy zgłoszeniu, które nie ma jeszcze zwrotu w OMS.
+  function zgloszeniaZwrotuKarty(z, req) {
+    // Tabelę zakłada moduł zwrotów; instalacja bez niego nie ma zgłoszeń.
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'zwroty_kanalu'").get()) return [];
+    const powrot = powrotKarty(req);
+    return db
+      .prepare(
+        `SELECT id, status, status_kanalu, utworzono_w_kanale_at, doreczono_at, przewoznik, numer_nadania,
+                powod, komentarz_kupujacego, pozycje_json, zwrot_id
+           FROM zwroty_kanalu WHERE zamowienie_id = ? ORDER BY utworzono_w_kanale_at, id`,
+      )
+      .all(z.id)
+      .map((w) => {
+        let pozycje = [];
+        try {
+          pozycje = JSON.parse(w.pozycje_json);
+        } catch {
+          /* nieczytelne pozycje — zgłoszenie bez listy pozycji */
+        }
+        const pytanie = new URLSearchParams({ zgloszenie: String(w.id) });
+        if (powrot !== '/') pytanie.set('powrot', powrot);
+        return {
+          status: STATUS_ZGLOSZENIA_KARTY.get(w.status) ?? w.status_kanalu,
+          zgloszono: w.utworzono_w_kanale_at,
+          doreczono: w.doreczono_at,
+          termin: terminDecyzji(w.doreczono_at),
+          przesylka: [w.przewoznik, w.numer_nadania].filter(Boolean).join(' '),
+          pozycje: (Array.isArray(pozycje) ? pozycje : []).map((p) => ({
+            nazwa: p?.nazwa ?? p?.offerId ?? '',
+            ilosc: p?.ilosc,
+          })),
+          powod: w.powod,
+          komentarz: w.komentarz_kupujacego,
+          rozlicz:
+            w.zwrot_id == null ? `/zamowienia/${encodeURIComponent(String(z.id))}/zwrot?${pytanie.toString()}` : null,
+        };
+      });
+  }
+
+  // Prowizja zwrócona przez kanał: suma przyznanych rabatów transakcyjnych zamówienia; brak takich rabatów → null.
+  function prowizjaZwroconaKarty(z) {
+    // Tabelę zakłada moduł zwrotów; instalacja bez niego nie ma rabatów.
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'zwroty_rabaty'").get()) return null;
+    return (
+      db
+        .prepare("SELECT SUM(kwota_gr) AS gr FROM zwroty_rabaty WHERE zamowienie_id = ? AND status = 'GRANTED'")
+        .get(z.id)?.gr ?? null
+    );
+  }
+
+  // Ostatnie zlecenie zwrotu pieniędzy przez kanał przy każdym zwrocie zamówienia: kwota i status po polsku.
+  function zwrotyPieniedzyKarty(z) {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'zwroty_pieniedzy'").get()) return [];
+    return db
+      .prepare(
+        `SELECT zp.kwota_gr, zp.status FROM zwroty_pieniedzy zp JOIN zwroty w ON w.id = zp.zwrot_id
+         WHERE w.zamowienie_id = ?
+           AND zp.id = (SELECT MAX(x.id) FROM zwroty_pieniedzy x WHERE x.zwrot_id = zp.zwrot_id)
+         ORDER BY zp.id`,
+      )
+      .all(z.id)
+      .map((w) => `${zlotowki(zl(w.kwota_gr))} · ${opisStatusuZwrotuPieniedzy(w.status)}`);
+  }
+
   async function renderujKarte(req, reply, z, dodatki = {}) {
     const nadanieKanalu = nadanieErliNaKarcie(db, z);
     const drogaErli = metodaNadaniaErli(db, z);
-    let zgloszeniaZwrotowKanalu = [];
-    // nadanieKanalu istnieje wyłącznie dla typu ERLI ustalonego z rejestru, bez HTTP.
-    if (nadanieKanalu) {
-      try {
-        const surowe = JSON.parse(z.surowe_json ?? 'null');
-        zgloszeniaZwrotowKanalu = zgloszeniaZwrotowErli(surowe?.returns, surowe?.items);
-      } catch {
-        /* brak czytelnych danych źródłowych — brak zgłoszeń */
-      }
-    }
+    const zgloszeniaZwrotowKanalu = zgloszeniaZwrotuKarty(z, req);
+    const prowizjaZwroconaGr = prowizjaZwroconaKarty(z);
     // Liczniki kolumny bocznej czekaja na indeks listy — stad funkcja asynchroniczna;
     // wszyscy wolajacy i tak oddaja jej wynik z trasy asynchronicznej.
     const panelStatusow = await statusyDlaKarty(z, req);
@@ -1046,6 +1115,8 @@ export function createKontekstZamowien(opcje) {
       nadanieKanalu,
       drogaErli,
       zgloszeniaZwrotowKanalu,
+      prowizjaZwrocona: prowizjaZwroconaGr == null ? null : zlotowki(zl(prowizjaZwroconaGr)),
+      zwrotyPieniedzy: zwrotyPieniedzyKarty(z),
       // Nazwa i ekran programu fakturowego w zdaniach karty (bez programu — inFakt, jak dotąd).
       nazwaProgramu,
       gdzieProgramu,

@@ -3,7 +3,7 @@ import type { SrodowiskoAllegro, Wynik, Aktor } from '../kontrakty-allegro.ts';
 import type { AplikacjaWewnetrzna, HttpAllegro } from '../../../oms/allegro/dcr.ts';
 import { zarejestrujInstalacje } from '../../../oms/allegro/dcr.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import { UPRAWNIENIA_OFERT } from '../../../domena/uprawnienia-kanalu.js';
+import { UPRAWNIENIA_OFERT, UPRAWNIENIA_ZWROTOW_PIENIEDZY } from '../../../domena/uprawnienia-kanalu.js';
 import {
   wczytajKonfiguracjeIntegracji,
   zapiszKonfiguracjeIntegracji,
@@ -329,6 +329,80 @@ export function createAplikacjaAllegro(o: {
     );
     return { ok: true, dane: { oferty } };
   }
+  // Czy aplikacja Allegro ma zakresy zwrotów pieniędzy — zestaw równoległy do ofert (osobny klucz
+  // i osobne sprawdzenie, przepływ ofert bez zmian). Znacznik per odcisk Client ID, jak wyżej.
+  const zwrotyKey = (s: SrodowiskoAllegro) => 'allegro_zwroty_aplikacja:' + s;
+  const mapaZwrotow = (
+    s: SrodowiskoAllegro,
+  ): Record<string, { zwrotyPieniedzy: boolean; koncowka: string; sprawdzono: string }> => {
+    const m = wczytajKonfiguracjeIntegracji(o.db, zwrotyKey(s))?.ustawienia?.aplikacje;
+    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  };
+  /** true/false = sprawdzone dla tego Client ID; null = nie sprawdzano (albo Client ID się zmienił). */
+  function aplikacjaMaZwrotyPieniedzy(s: SrodowiskoAllegro, clientId: string): boolean | null {
+    if (!['produkcja', 'sandbox'].includes(s) || !clientId) return null;
+    const w = mapaZwrotow(s)[odcisk(clientId)];
+    return typeof w?.zwrotyPieniedzy === 'boolean' ? w.zwrotyPieniedzy : null;
+  }
+  /** Próbne /device z samymi zakresami zwrotów pieniędzy. Kodu urządzenia nie czytamy ani nie
+   * używamy; zapisywany jest wyłącznie znacznik. Bez `blokadaDevice` — jak `sprawdzOferty`. */
+  async function sprawdzZwrotyPieniedzy(
+    s: SrodowiskoAllegro,
+    para: ParaDevice & { userAgent?: string },
+    aktor: Aktor,
+  ): Promise<Wynik<{ zwrotyPieniedzy: boolean }>> {
+    if (
+      !['produkcja', 'sandbox'].includes(s) ||
+      ![para?.clientId, para?.clientSecret].every((v) => typeof v === 'string' && v.length > 0)
+    )
+      return bladAllegro('walidacja', 'Aplikacja Allegro tego konta nie jest skonfigurowana.');
+    const ua =
+      para.userAgent ?? (o.userAgent ? (typeof o.userAgent === 'function' ? o.userAgent() : o.userAgent) : undefined);
+    let zwrotyPieniedzy: boolean;
+    try {
+      const r = await o.http(HOSTY_ALLEGRO[s].auth + '/device', {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(30000),
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Authorization: 'Basic ' + Buffer.from(para.clientId + ':' + para.clientSecret).toString('base64'),
+          ...(ua ? { 'User-Agent': ua } : {}),
+        },
+        body: new URLSearchParams({
+          client_id: para.clientId,
+          scope: UPRAWNIENIA_ZWROTOW_PIENIEDZY.join(' '),
+        }).toString(),
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && typeof d?.device_code === 'string' && d.device_code) zwrotyPieniedzy = true;
+      else if (r.status === 400 && d?.error === 'invalid_scope') zwrotyPieniedzy = false;
+      else return bladAllegro('tymczasowy', 'Nie udało się sprawdzić uprawnień aplikacji Allegro. Spróbuj ponownie.');
+    } catch {
+      return bladAllegro('tymczasowy', 'Nie udało się sprawdzić uprawnień aplikacji Allegro. Spróbuj ponownie.');
+    }
+    const teraz = (o.teraz ?? (() => new Date()))();
+    zapiszKonfiguracjeIntegracji(
+      o.db,
+      zwrotyKey(s),
+      {
+        ustawienia: {
+          aplikacje: {
+            ...mapaZwrotow(s),
+            [odcisk(para.clientId)]: {
+              zwrotyPieniedzy,
+              koncowka: para.clientId.slice(-4),
+              sprawdzono: teraz.toISOString(),
+            },
+          },
+        },
+        sekrety: {},
+      },
+      { konto: aktor as any, teraz },
+    );
+    return { ok: true, dane: { zwrotyPieniedzy } };
+  }
   return {
     aplikacjaDlaInstalacji,
     zarejestruj,
@@ -337,5 +411,7 @@ export function createAplikacjaAllegro(o: {
     stanAplikacji,
     aplikacjaMaOferty,
     sprawdzOferty,
+    aplikacjaMaZwrotyPieniedzy,
+    sprawdzZwrotyPieniedzy,
   };
 }

@@ -15,7 +15,7 @@ import slowniki from '../../fixtures/allegro/e3-dok-slowniki.json' with { type: 
 const KONTO = 'allegro_polcien';
 const T0 = '2026-11-14T08:00:00.000Z';
 const OFERTY = ['allegro:api:sale:offers:write', 'allegro:api:sale:settings:read'];
-const KOMUNIKAT = 'Zapisano poprawki — sprawdź podgląd i wystaw';
+const KOMUNIKAT = 'Zapisano poprawki.';
 const EAN = '5901234123457';
 const MOC = {
   id: '202',
@@ -250,7 +250,9 @@ describe('dwie odmowy z polem EAN w jednym wierszu', () => {
     const a = karta(1, { ean: '' });
     const r = await podglad([a]);
     expect(r.statusCode).toBe(200);
-    expect(r.body).toContain('nie pozwala tworzyć produktów');
+    // Pierwsza odmowa ma pole EAN, więc sam powód; druga (bez pola) zostaje z tekstem domeny.
+    expect(r.body).toContain('Odmowa: brak EAN.');
+    expect(r.body).not.toContain('nie pozwala tworzyć produktów');
     expect(r.body).toContain('wymaga parametru „EAN (GTIN)”');
     expect(ileKontrolek(r.body, poleEan(a))).toBe(1);
     const wszystkie = ids(r.body);

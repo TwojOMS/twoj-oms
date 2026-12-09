@@ -116,10 +116,25 @@ export function ofertyPodjazdu(odpowiedz, shipmentIds, adres, dataGotowosci = nu
 const NAZWY_KURIEROW = { DPD: 'DPD', ALLEGRO_ONE_KURIER: 'Allegro One Kurier' };
 export const nazwaKuriera = (kod) => NAZWY_KURIEROW[kod] ?? kod;
 
-// Termin podjazdu dla ludzi: z oknem godzin albo sama data (godzinę ustala przewoźnik).
+const OPISY_STANU = {
+  zarezerwowany: 'Czeka na potwierdzenie',
+  oczekuje: 'Czeka na potwierdzenie',
+  potwierdzony: 'Potwierdzony',
+  nieznany: 'Nieustalony',
+  odrzucony: 'Odrzucony',
+};
+// Stan podjazdu dla ludzi; kod spoza listy zostaje bez zmian.
+export const opisStanu = (stan) => OPISY_STANU[stan] ?? stan;
+
+const DNI_TYGODNIA = ['ndz', 'pn', 'wt', 'śr', 'czw', 'pt', 'sob'];
+
+// Termin podjazdu dla ludzi: „wt 8.12.2026, 13:00–17:00” albo sama data (godzinę ustala przewoźnik).
 export function opisTerminu(t) {
   if (!t?.date) return '';
-  return t.minTime && t.maxTime ? `${t.date}, ${t.minTime}–${t.maxTime}` : `${t.date} — godzinę ustali przewoźnik`;
+  const [rok, miesiac, dzien] = t.date.split('-').map(Number);
+  const dzienTygodnia = DNI_TYGODNIA[new Date(Date.UTC(rok, miesiac - 1, dzien)).getUTCDay()];
+  const data = `${dzienTygodnia} ${dzien}.${miesiac}.${rok}`;
+  return t.minTime && t.maxTime ? `${data}, ${t.minTime}–${t.maxTime}` : `${data} — godzinę ustali przewoźnik`;
 }
 
 // Gdy wspólnego terminu nie ma, operator musi zobaczyć, CO zwróciło Allegro:

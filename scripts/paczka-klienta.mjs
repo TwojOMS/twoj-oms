@@ -51,6 +51,8 @@ const WZORCE = [
   /^docs\/allegro-podlaczenie\.md$/,
   // Wystawianie ofert Allegro z karty (zgoda, podgląd, hamulce).
   /^docs\/kanal-allegro-oferty\.md$/,
+  // Zwroty: zakładka, rozliczenie, zwrot pieniędzy przez kanał (odsyłacz z instrukcji podłączenia Allegro).
+  /^docs\/zwroty\.md$/,
   /^docs\/twojefaktury(?:-ksef)?\.md$/,
 ];
 

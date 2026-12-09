@@ -1,5 +1,6 @@
 // Podgląd oferty „jak na Allegro” z edytora opisu (szablon i karta): fragment HTML `_podglad-opisu-allegro.ejs`
-// do okna podglądu. Pokazuje stan edytora (sekcje z żądania), nie zapis. Trasa WYŁĄCZNIE CZYTA: żadnego zapisu w bazie,
+// do okna podglądu. Pokazuje stan edytora (sekcje z żądania), nie zapis; rodzaj „oferta” (ekran wystawiania)
+// — zapisaną kartę na koncie wystawiania, z opisem z treści oferty. Trasa WYŁĄCZNIE CZYTA: żadnego zapisu w bazie,
 // żadnego wgrywania zdjęć ani wołania Allegro — opis kategorii tylko z pamięci podręcznej (`ofertaAllegroKarty`).
 import { ZNACZNIK_WGRANIA } from '../../domena/allegro-oferta-z-karty.js';
 import { maDostepDoAdresu, maDostepDoEkranu } from '../../domena/ekrany.js';
@@ -82,10 +83,11 @@ export function registerPodgladOpisuAllegro(app, { db, kontaAllegro = () => [] }
     const rodzaj = cialo.rodzaj;
     /** @type {any} */
     const podglad = {
-      rodzaj: rodzaj === 'szablon' ? 'szablon' : 'karta',
+      rodzaj: rodzaj === 'szablon' || rodzaj === 'oferta' ? rodzaj : 'karta',
       kartaId: null,
       konta: [],
       konto: null,
+      kontoOferty: null,
       adresKont: ADRES_KONT,
       wybierzProdukt: false,
       blad: null,
@@ -103,13 +105,45 @@ export function registerPodgladOpisuAllegro(app, { db, kontaAllegro = () => [] }
       return odpowiedz(kod);
     };
 
-    if (rodzaj !== 'szablon' && rodzaj !== 'karta') return odmowa(400, 'Nieznany rodzaj podglądu.');
+    if (rodzaj !== 'szablon' && rodzaj !== 'karta' && rodzaj !== 'oferta')
+      return odmowa(400, 'Nieznany rodzaj podglądu.');
     // Bramka adresu wpuszcza każde zalogowane konto (`ekranDlaAdresu`), więc prawo sprawdzamy tu: szablon — jak ekran
-    // szablonów opisów (Ustawienia), karta — jak odczyt karty (ekran Magazyn).
+    // szablonów opisów (Ustawienia), karta i oferta — jak odczyt karty (ekran Magazyn).
     if (rodzaj === 'szablon' && !maDostepDoAdresu(req.konto, EKRAN_SZABLONOW))
       return odmowa(403, 'Nie masz dostępu do szablonów opisów.');
-    if (rodzaj === 'karta' && !maDostepDoEkranu(req.konto, 'magazyn'))
+    if (rodzaj !== 'szablon' && !maDostepDoEkranu(req.konto, 'magazyn'))
       return odmowa(403, 'Nie masz dostępu do Magazynu.');
+
+    if (rodzaj === 'oferta') {
+      // Ekran wystawiania: zapisana karta na koncie, na które się wystawia — ta sama domena i opcje co
+      // podgląd ofert (`ofertaAllegroKarty`, tworzenie), opis z karty w sekcjach Allegro. Konto przypięte, bez wyboru.
+      const id = Number(cialo.kartaId);
+      if (!Number.isSafeInteger(id) || id <= 0) return odmowa(400, 'Nieprawidłowy produkt.');
+      const karta = kartaPoId(db, id);
+      if (!karta) return odmowa(404, 'Nie ma takiej karty produktu.');
+      podglad.kartaId = karta.id;
+      const konta = kontaAllegro();
+      const konto = konta.find((k) => k.klucz === cialo.konto);
+      if (!konto) return odmowa(400, 'Nie ma takiego konta Allegro.');
+      podglad.konto = konto.klucz;
+      podglad.kontoOferty = konto.nazwa || konto.klucz;
+      const wynik = ofertaAllegroKarty(
+        db,
+        karta.id,
+        { klucz: konto.klucz, nazwa: konto.nazwa, srodowisko: konto.srodowisko },
+        {
+          kontaSrodowiska: konta.filter((k) => k.srodowisko === konto.srodowisko).map((k) => k.klucz),
+          migawka: migawkaStanow(db),
+          tworzenie: true,
+        },
+      );
+      blokadyWidoku(req, podglad, wynik, karta.id, konto);
+      podglad.szkic = szkicWidoku(db, karta, konto, wynik.szkic, (lokalny) =>
+        sekcjeOpisuOferty(wynik.szkic?.description, lokalny),
+      );
+      return odpowiedz(200);
+    }
+
     if (!Array.isArray(cialo.sekcje)) return odmowa(400, 'Nieprawidłowy opis. Sprawdź listę sekcji i elementów.');
     const kartaId = cialo.kartaId == null || cialo.kartaId === '' ? null : Number(cialo.kartaId);
     if (kartaId !== null && !Number.isSafeInteger(kartaId)) return odmowa(400, 'Nieprawidłowy produkt.');
@@ -143,37 +177,62 @@ export function registerPodgladOpisuAllegro(app, { db, kontaAllegro = () => [] }
       { klucz: konto.klucz, nazwa: konto.nazwa, srodowisko: konto.srodowisko },
       { kontaSrodowiska, migawka: migawkaStanow(db), tworzenie: true, opis: doDomeny },
     );
-    const admin = req.konto?.admin === true;
-    // Podgląd szablonu widzi też konto bez Magazynu: odnośnik, który odbiłby je 403 (karta, kategorie), znika,
-    // a blokada zostaje samym tekstem.
-    const dostepne = (b) =>
-      odnosnikiBledu(b, karta.id, konto, admin).filter(
-        (o) => !o.adres || maDostepDoAdresu(req.konto, o.adres.split('#')[0]),
-      );
-    podglad.bledy = [
-      ...opis.puste.map((tekst) => ({ tekst, odnosniki: [] })),
-      ...wynik.bledy.map((b) => ({ tekst: b.tekst, odnosniki: dostepne(b) })),
-    ];
-    podglad.ostrzezenia = wynik.ostrzezenia.map((o) => o.tekst);
-
-    const wiersze = db.prepare('SELECT id, adres_zrodlowy, plik FROM zdjecia_kart WHERE karta_id = ?').all(karta.id);
-    const wgrane = new Map(
-      db
-        .prepare(
-          `SELECT a.zdjecie_id, a.adres FROM zdjecia_kart_allegro a JOIN zdjecia_kart z ON z.id = a.zdjecie_id
-        WHERE z.karta_id = ? AND a.konto = ?`,
-        )
-        .all(karta.id, konto.klucz)
-        .map((w) => [w.zdjecie_id, w.adres]),
-    );
-    const szkic = wynik.szkic;
-    podglad.szkic = {
-      nazwa: szkic?.name ?? karta.nazwa,
-      zdjecia: (szkic?.images ?? []).map((url) => adresLokalny(url, wiersze, wgrane)),
-      cena: Number.isSafeInteger(szkic?.cenaGrosze) ? cenaPolska(zl(szkic.cenaGrosze)) : null,
-      parametry: (szkic?.parametry ?? []).map((p) => ({ id: p.id, nazwa: p.nazwa, wartosc: p.wartosc })),
-      sekcje: sekcjeWidoku(opis.sekcje, zdjecia),
-    };
+    blokadyWidoku(req, podglad, wynik, karta.id, konto, opis.puste);
+    podglad.szkic = szkicWidoku(db, karta, konto, wynik.szkic, () => sekcjeWidoku(opis.sekcje, zdjecia));
     return odpowiedz(200);
   });
+}
+
+/** Blokady i ostrzeżenia domeny do okna; `puste` — blokady trasy (puste miejsca na zdjęcia) przed blokadami domeny. */
+function blokadyWidoku(req, podglad, wynik, kartaId, konto, puste = []) {
+  const admin = req.konto?.admin === true;
+  // Podgląd szablonu widzi też konto bez Magazynu: odnośnik, który odbiłby je 403 (karta, kategorie), znika,
+  // a blokada zostaje samym tekstem.
+  const dostepne = (b) =>
+    odnosnikiBledu(b, kartaId, konto, admin).filter(
+      (o) => !o.adres || maDostepDoAdresu(req.konto, o.adres.split('#')[0]),
+    );
+  podglad.bledy = [
+    ...puste.map((tekst) => ({ tekst, odnosniki: [] })),
+    ...wynik.bledy.map((b) => ({ tekst: b.tekst, odnosniki: dostepne(b) })),
+  ];
+  podglad.ostrzezenia = wynik.ostrzezenia.map((o) => o.tekst);
+}
+
+/**
+ * Szkic oferty do widoku: nazwa, zdjęcia oferty jako pliki magazynu OMS, cena, parametry. Sekcje opisu daje
+ * `sekcje(lokalny)` — `lokalny` zamienia adres zdjęcia oferty (znacznik wgrania albo adres Allegro) na podgląd.
+ */
+function szkicWidoku(db, karta, konto, szkic, sekcje) {
+  const wiersze = db.prepare('SELECT id, adres_zrodlowy, plik FROM zdjecia_kart WHERE karta_id = ?').all(karta.id);
+  const wgrane = new Map(
+    db
+      .prepare(
+        `SELECT a.zdjecie_id, a.adres FROM zdjecia_kart_allegro a JOIN zdjecia_kart z ON z.id = a.zdjecie_id
+        WHERE z.karta_id = ? AND a.konto = ?`,
+      )
+      .all(karta.id, konto.klucz)
+      .map((w) => [w.zdjecie_id, w.adres]),
+  );
+  const lokalny = (url) => adresLokalny(url, wiersze, wgrane);
+  return {
+    nazwa: szkic?.name ?? karta.nazwa,
+    zdjecia: (szkic?.images ?? []).map(lokalny),
+    cena: Number.isSafeInteger(szkic?.cenaGrosze) ? cenaPolska(zl(szkic.cenaGrosze)) : null,
+    parametry: (szkic?.parametry ?? []).map((p) => ({ id: p.id, nazwa: p.nazwa, wartosc: p.wartosc })),
+    sekcje: sekcje(lokalny),
+  };
+}
+
+/**
+ * Opis oferty w sekcjach Allegro (`description.sections[].items[]`, TEXT/IMAGE) do widoku. TEXT przeszedł w domenie
+ * `poprawneSekcje` (tylko h1, h2, p, b, ul, ol, li bez atrybutów) — tak jak opis z edytora w `sekcjePodgladu`.
+ */
+function sekcjeOpisuOferty(description, lokalny) {
+  const lista = (x) => (Array.isArray(x) ? x : []);
+  return lista(description?.sections).map((s) => ({
+    elementy: lista(s?.items).map((i) =>
+      i?.type === 'IMAGE' ? { typ: 'zdjecie', url: lokalny(i.url) } : { typ: 'tekst', html: String(i?.content ?? '') },
+    ),
+  }));
 }

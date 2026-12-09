@@ -1,5 +1,5 @@
 import { UPRAWNIENIA_NOWEGO_POLACZENIA } from '../../oms/allegro/oauth-code.ts';
-import { UPRAWNIENIA_OFERT } from '../../domena/uprawnienia-kanalu.js';
+import { UPRAWNIENIA_OFERT, UPRAWNIENIA_ZWROTOW_PIENIEDZY } from '../../domena/uprawnienia-kanalu.js';
 
 export type SrodowiskoInstrukcji = 'produkcja' | 'sandbox';
 
@@ -22,8 +22,12 @@ export const OPISY_UPRAWNIEN: Readonly<Record<string, string>> = Object.freeze({
   // Opcjonalne — tylko do wystawiania ofert.
   'allegro:api:sale:offers:write': 'oferty — wystawianie i zmiana',
   'allegro:api:sale:settings:read': 'ustawienia sprzedaży — odczyt',
+  // Opcjonalne — tylko do zwrotu pieniędzy kupującemu przez Allegro.
+  'allegro:api:payments:read': 'płatności — odczyt zwrotów pieniędzy',
+  'allegro:api:payments:write': 'płatności — zwrot pieniędzy kupującemu',
 });
 const DOPISEK_OPCJONALNE = ' (opcjonalne — tylko jeśli chcesz wystawiać oferty z Twojego OMS)';
+const DOPISEK_OPCJONALNE_ZWROTY = ' (opcjonalne — tylko jeśli chcesz zwracać pieniądze przez Allegro z Twojego OMS)';
 
 export const CEL_APLIKACJI =
   'Twój OMS łączy się z Allegro przez aplikację Twojej firmy. Zakładasz ją raz; potem podłączysz nią jedno albo kilka kont Allegro.';
@@ -34,6 +38,10 @@ export function uprawnieniaDoZaznaczenia() {
   return [
     ...UPRAWNIENIA_NOWEGO_POLACZENIA.map((nazwa) => ({ nazwa, opis: OPISY_UPRAWNIEN[nazwa] ?? '' })),
     ...UPRAWNIENIA_OFERT.map((nazwa) => ({ nazwa, opis: (OPISY_UPRAWNIEN[nazwa] ?? '') + DOPISEK_OPCJONALNE })),
+    ...UPRAWNIENIA_ZWROTOW_PIENIEDZY.map((nazwa) => ({
+      nazwa,
+      opis: (OPISY_UPRAWNIEN[nazwa] ?? '') + DOPISEK_OPCJONALNE_ZWROTY,
+    })),
   ];
 }
 
@@ -59,7 +67,7 @@ export function krokiInstrukcji(s: SrodowiskoInstrukcji) {
     {
       tekst: 'W sekcji Uprawnienia zaznacz wszystkie z listy poniżej.',
       lista: true,
-      po: 'Oznaczone „opcjonalne” zaznacz tylko, jeśli chcesz wystawiać oferty. W istniejącej aplikacji uprawnienia zmienisz w Zarządzanie aplikacjami → edycja.',
+      po: 'Oznaczone „opcjonalne” zaznacz tylko, jeśli chcesz wystawiać oferty albo zwracać pieniądze przez Allegro. W istniejącej aplikacji uprawnienia zmienisz w Zarządzanie aplikacjami → edycja.',
     },
     { tekst: 'Zaakceptuj regulamin REST API i zatwierdź formularz.' },
     { tekst: 'Skopiuj Client ID i Client Secret z karty aplikacji i wklej poniżej.' },

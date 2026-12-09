@@ -38,6 +38,8 @@ export function wczytajKurierow(env: Srodowisko) {
         email: env.DPD_NADAWCA_EMAIL?.trim() || '',
       }
     : null;
+  // Opcjonalne centrum kosztowe płatnika przy zamówieniu kuriera DPD; z pliku wygrywa także z Ustawieniami.
+  const centrumKosztoweDpd = env.DPD_CENTRUM_KOSZTOWE?.trim() || '';
   const dpd = env.DPD_URL?.trim()
     ? {
         url: wymagane(env, 'DPD_URL'),
@@ -46,6 +48,7 @@ export function wczytajKurierow(env: Srodowisko) {
         fid: wymagane(env, 'DPD_FID'),
         infoUrl: wymagane(env, 'DPD_INFO_URL'),
         channel: wymagane(env, 'DPD_INFO_CHANNEL'),
+        centrumKosztowe: centrumKosztoweDpd,
         nadawca: nadawca!,
       }
     : null;
@@ -68,12 +71,17 @@ export function wczytajKurierow(env: Srodowisko) {
     dpd,
     inpost,
     adresFirmyZPliku: adresFirmyZEnv(env),
+    centrumKosztoweDpd,
     pobranieNadawca: { nazwa: nadawca?.nazwa, rachunek: env.OMS_RACHUNEK?.trim() },
   };
 }
 
 type ZapisDpd = { ustawienia: Record<string, string>; sekrety: Record<string, string> };
-type KlientDpd = KurierNadania & { sprawdzPolaczenie?: () => Promise<unknown> };
+type KlientDpd = KurierNadania & {
+  sprawdzPolaczenie?: () => Promise<unknown>;
+  terminyOdbioru?: (o: any) => Promise<unknown>;
+  zamowKuriera?: (o: any) => Promise<unknown>;
+};
 
 /**
  * Kurier DPD skonfigurowany w Ustawieniach. Każde wywołanie czyta BIEŻĄCY zapis z bazy, więc zmiana
@@ -88,10 +96,12 @@ export function kurierDpdZUstawien({
   wczytaj,
   nadawca,
   fabryka,
+  centrumKosztowe = '',
 }: {
   wczytaj: () => ZapisDpd | null;
   nadawca: () => AdresFirmy | null;
   fabryka: (o: any) => KlientDpd;
+  centrumKosztowe?: string;
 }) {
   let klucz: string | null = null;
   let klient: KlientDpd | null = null;
@@ -109,7 +119,7 @@ export function kurierDpdZUstawien({
       );
     const nowy = JSON.stringify([zapis, adres]);
     if (nowy !== klucz || !klient) {
-      klient = fabryka(opcjeKlientaDpd(zapis, adres));
+      klient = fabryka(opcjeKlientaDpd(zapis, adres, centrumKosztowe));
       klucz = nowy;
     }
     return klient;
@@ -118,6 +128,8 @@ export function kurierDpdZUstawien({
     nadaj: (...a: Parameters<KurierNadania['nadaj']>) => biezacy().nadaj(...a),
     statusPrzesylki: (numer: string) => biezacy().statusPrzesylki!(numer),
     sprawdzPolaczenie: () => biezacy().sprawdzPolaczenie!(),
+    terminyOdbioru: (o: unknown) => biezacy().terminyOdbioru!(o),
+    zamowKuriera: (o: unknown) => biezacy().zamowKuriera!(o),
     get bezSledzenia() {
       return !String(wczytaj()?.sekrety?.kanal ?? '').trim();
     },

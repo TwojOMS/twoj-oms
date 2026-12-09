@@ -109,6 +109,19 @@ it('264: brak zwrotu przy oznaczeniu pieniędzy wraca na listę', async () => {
   przygotuj();
   await sprawdz(adres('pieniadze', 99999), 400, 'Nie ma takiego zwrotu przy tym zamówieniu.');
 });
+it('ręczne „Pieniądze oddane" przy zleceniu zwrotu pieniędzy w toku → odmowa bez zapisu', async () => {
+  przygotuj();
+  p.db
+    .prepare(
+      `INSERT INTO zwroty_pieniedzy (zwrot_id, kanal, payment_id, order_id, command_id, ladunek_json, kwota_gr, powod,
+         status, zlecono_at, kto)
+       VALUES (?, 'test', 'platnosc-1', 'zam-1', '00000000-0000-4000-8000-000000000001', '{}', 1000, 'REFUND',
+         'NEW', '2026-08-03T12:00:00.000Z', 'ola')`,
+    )
+    .run(w.id);
+  await sprawdz(adres('pieniadze'), 400, 'Zwrot pieniędzy tego zwrotu jest w toku');
+  expect(zwroty.zwrot(p.db, id, w.id).pieniadze_oddane_at).toBeNull();
+});
 for (const akcja of ['usun', 'korekta/odblokuj', 'korekta/reczna']) {
   it(`265/270/273: brak zwrotu: ${akcja}`, async () => {
     przygotuj();

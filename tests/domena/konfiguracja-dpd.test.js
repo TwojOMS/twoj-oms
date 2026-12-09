@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { sprawdzFormularzDpd, opcjeKlientaDpd, ADRESY_DPD } from '../../src/domena/konfiguracja-dpd.js';
 import { sledzeniePrzesylki } from '../../src/domena/sledzenie-przesylki.js';
+import { wczytajKurierow } from '../../src/moduly/wysylka/kurierzy.ts';
 
 const OK = { nazwa: 'DPD', login: '11112222', fid: '333444', haslo: 'h', typEtykiety: 'LBL_PRINTER' };
 
@@ -9,8 +10,21 @@ describe('sprawdzFormularzDpd', () => {
   it('poprawny formularz: bez błędów, przycięte pola, hasło dosłownie (spacje w środku hasła zostają)', () => {
     const w = sprawdzFormularzDpd({ ...OK, login: ' 11112222 ', haslo: 'a b ' });
     expect(w.bledy).toEqual([]);
-    expect(w.ustawienia).toEqual({ nazwa: 'DPD', login: '11112222', fid: '333444', typEtykiety: 'LBL_PRINTER' });
+    expect(w.ustawienia).toEqual({
+      nazwa: 'DPD',
+      login: '11112222',
+      fid: '333444',
+      typEtykiety: 'LBL_PRINTER',
+      centrumKosztowe: '',
+    });
     expect(w.sekrety).toEqual({ haslo: 'a b ', kanal: '' });
+  });
+
+  it('centrum kosztowe: opcjonalne, przycięte, najwyżej 64 znaki', () => {
+    expect(sprawdzFormularzDpd({ ...OK, centrumKosztowe: ' MPK-07 ' }).ustawienia.centrumKosztowe).toBe('MPK-07');
+    expect(sprawdzFormularzDpd({ ...OK, centrumKosztowe: 'x'.repeat(65) }).bledy).toEqual([
+      'Centrum kosztowe może mieć najwyżej 64 znaki.',
+    ]);
   });
 
   it('każde pole wymagane ma własny powód', () => {
@@ -57,12 +71,43 @@ describe('opcjeKlientaDpd', () => {
       infoUrl: '',
       channel: '',
       formatEtykiety: 'A4',
+      centrumKosztowe: '',
       nadawca: { nazwa: 'N' },
     });
+  });
+  it('centrum kosztowe z Ustawień; DPD_CENTRUM_KOSZTOWE z pliku wygrywa, puste w pliku nie przykrywa', () => {
+    const z = { ...zapis, ustawienia: { ...zapis.ustawienia, centrumKosztowe: 'MPK-FORM' } };
+    expect(opcjeKlientaDpd(z, null).centrumKosztowe).toBe('MPK-FORM');
+    expect(opcjeKlientaDpd(z, null, ' MPK-ENV ').centrumKosztowe).toBe('MPK-ENV');
+    expect(opcjeKlientaDpd(z, null, '  ').centrumKosztowe).toBe('MPK-FORM');
+    expect(opcjeKlientaDpd(zapis, null).centrumKosztowe).toBe('');
   });
   it('z kanałem: adres usługi zdarzeń DPD Info', () => {
     const o = opcjeKlientaDpd({ ...zapis, sekrety: { haslo: 'h', kanal: 'K' } }, null);
     expect(o).toMatchObject({ infoUrl: ADRESY_DPD.infoUrl, channel: 'K' });
+  });
+});
+
+describe('DPD_CENTRUM_KOSZTOWE w pliku konfiguracji', () => {
+  const env = {
+    DPD_URL: 'https://dpd.example/api',
+    DPD_LOGIN: 'l',
+    DPD_PASSWORD: 'h',
+    DPD_FID: '1',
+    DPD_INFO_URL: 'https://dpd.example/info',
+    DPD_INFO_CHANNEL: 'k',
+    DPD_NADAWCA_NAZWA: 'Pracownia Półcień',
+    DPD_NADAWCA_ULICA: 'Lampowa 1',
+    DPD_NADAWCA_KOD: '00-950',
+    DPD_NADAWCA_MIASTO: 'Warszawa',
+  };
+  it('DPD z pliku: centrum kosztowe przycięte trafia do opcji klienta; brak = puste', () => {
+    expect(wczytajKurierow({ ...env, DPD_CENTRUM_KOSZTOWE: ' MPK-ENV ' }).dpd.centrumKosztowe).toBe('MPK-ENV');
+    expect(wczytajKurierow(env).dpd.centrumKosztowe).toBe('');
+  });
+  it('DPD z Ustawień: wartość z pliku jest dostępna dla klienta z Ustawień', () => {
+    expect(wczytajKurierow({ DPD_CENTRUM_KOSZTOWE: ' MPK-ENV ' }).centrumKosztoweDpd).toBe('MPK-ENV');
+    expect(wczytajKurierow({}).centrumKosztoweDpd).toBe('');
   });
 });
 

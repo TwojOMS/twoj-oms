@@ -1496,6 +1496,8 @@ describe('src/oms.js pozostaje cienkim punktem wejścia', () => {
         ['automatyzacje', 60000],
         // Ponawianie statusu po błędzie przejściowym (co 15 min).
         ['ponawianieStatusow', 900000],
+        // Odczyt zgłoszeń zwrotu z kanałów (co 15 min, także zaraz po starcie).
+        ['pollerZwrotow', 900000],
         // Migawka powiadomień (co minutę, plus raz zaraz po starcie).
         ['migawkaPowiadomien', 60000],
         // Sprzątanie dziennika API (raz na dobę).
@@ -1511,7 +1513,7 @@ describe('src/oms.js pozostaje cienkim punktem wejścia', () => {
         ['straznikStanow', 30000],
       ].sort(),
     );
-    expect(wynik.liczba).toBe(21);
+    expect(wynik.liczba).toBe(22);
     expect(zrodlo).not.toMatch(/setInterval/);
   });
 });

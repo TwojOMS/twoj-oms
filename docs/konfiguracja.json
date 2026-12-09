@@ -45,9 +45,9 @@
   "statystyki": {
     "plikiKodowe": 428,
     "bledyParsera": 0,
-    "odczytyProduktu": 143,
+    "odczytyProduktu": 144,
     "dynamiczneOdczytyProduktu": 37,
-    "zmienneProduktu": 80,
+    "zmienneProduktu": 81,
     "rodzinyDynamiczne": 11,
     "declaracjeGuardOnly": 7,
     "zmienneNarzedziISystemu": 14,
@@ -480,7 +480,7 @@
         {
           "id": "AST-058",
           "path": "src/moduly/wysylka/kurierzy.ts",
-          "line": 71,
+          "line": 75,
           "expression": "env.OMS_RACHUNEK",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -489,7 +489,7 @@
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
         "src/core/sprzedawca.ts:12",
-        "src/moduly/wysylka/kurierzy.ts:71"
+        "src/moduly/wysylka/kurierzy.ts:75"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -2493,7 +2493,7 @@
         {
           "id": "AST-053",
           "path": "src/moduly/wysylka/kurierzy.ts",
-          "line": 41,
+          "line": 43,
           "expression": "env.DPD_URL",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -2504,7 +2504,7 @@
         "src/moduly/wysylka/kurierzy.ts:19",
         "src/moduly/wysylka/kurierzy.ts:27",
         "src/moduly/wysylka/kurierzy.ts:30",
-        "src/moduly/wysylka/kurierzy.ts:41"
+        "src/moduly/wysylka/kurierzy.ts:43"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -2698,6 +2698,36 @@
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
         "src/moduly/wysylka/kurierzy.ts:19"
+      ],
+      "aktywacja": "włączenie właściciela w kompozycji",
+      "wlaczoneWMainNaPinie": true,
+      "sourceReviewCommit": "05f827c5669c750f04bc17c4357187445335e29a"
+    },
+    {
+      "nazwa": "DPD_CENTRUM_KOSZTOWE",
+      "wlasciciel": "wysylka / DPD",
+      "sekcja": "Wysyłka",
+      "opis": "Centrum kosztowe płatnika, wysyłane do DPD przy zamówieniu kuriera; opcjonalne.",
+      "zakres": "produkt",
+      "wymagalnosc": "opcjonalna",
+      "domyslna": "",
+      "skutekBraku": "payerCostCenter nie jest wysyłane, chyba że pole „Centrum kosztowe” jest wypełnione w Ustawieniach DPD. Niepusta wartość z pliku wygrywa z polem Ustawień (także dla DPD skonfigurowanego w panelu).",
+      "skutekBrakuPoLudzku": "Zamówienie kuriera DPD idzie bez centrum kosztowego, chyba że wpiszesz je w Ustawieniach DPD.",
+      "walidacja": "trim; pusta albo biała wartość nie przykrywa pola z Ustawień.",
+      "sekret": false,
+      "odczyty": [
+        {
+          "id": "AST-168",
+          "path": "src/moduly/wysylka/kurierzy.ts",
+          "line": 42,
+          "expression": "env.DPD_CENTRUM_KOSZTOWE",
+          "kind": "statyczny",
+          "via": "bezpośrednio"
+        }
+      ],
+      "wywolaniaPosrednie": [],
+      "sciezkaOdczytu": [
+        "src/moduly/wysylka/kurierzy.ts:42"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3173,7 +3203,7 @@
         {
           "id": "AST-054",
           "path": "src/moduly/wysylka/kurierzy.ts",
-          "line": 53,
+          "line": 56,
           "expression": "env.INPOST_TOKEN",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -3184,7 +3214,7 @@
         "src/core/tryb.ts:24",
         "src/moduly/wysylka/kurierzy.ts:19",
         "src/moduly/wysylka/kurierzy.ts:30",
-        "src/moduly/wysylka/kurierzy.ts:53"
+        "src/moduly/wysylka/kurierzy.ts:56"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3242,7 +3272,7 @@
         {
           "id": "AST-055",
           "path": "src/moduly/wysylka/kurierzy.ts",
-          "line": 58,
+          "line": 61,
           "expression": "env.INPOST_URL",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -3251,7 +3281,7 @@
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
         "src/moduly/wysylka/kurierzy.ts:29",
-        "src/moduly/wysylka/kurierzy.ts:58"
+        "src/moduly/wysylka/kurierzy.ts:61"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3272,7 +3302,7 @@
         {
           "id": "AST-056",
           "path": "src/moduly/wysylka/kurierzy.ts",
-          "line": 62,
+          "line": 65,
           "expression": "env.INPOST_PACZKOMAT_NADAWCZY",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -3280,7 +3310,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/kurierzy.ts:62"
+        "src/moduly/wysylka/kurierzy.ts:65"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3303,7 +3333,7 @@
         {
           "id": "AST-073",
           "path": "src/moduly/wysylka/modul.ts",
-          "line": 79,
+          "line": 125,
           "expression": "env.OMS_ETYKIETY_DIR",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -3311,7 +3341,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/modul.ts:79"
+        "src/moduly/wysylka/modul.ts:125"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3334,7 +3364,7 @@
         {
           "id": "AST-074",
           "path": "src/moduly/wysylka/modul.ts",
-          "line": 79,
+          "line": 125,
           "expression": "env.OMS_ETYKIETY_KATALOG",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -3342,7 +3372,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/modul.ts:79"
+        "src/moduly/wysylka/modul.ts:125"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3365,7 +3395,7 @@
         {
           "id": "AST-072",
           "path": "src/moduly/wysylka/modul.ts",
-          "line": 68,
+          "line": 107,
           "expression": "env[klucz]",
           "kind": "dynamiczny",
           "via": "zamknięta mapa helpera"
@@ -3373,7 +3403,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/modul.ts:68"
+        "src/moduly/wysylka/modul.ts:107"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3395,7 +3425,7 @@
         {
           "id": "AST-072",
           "path": "src/moduly/wysylka/modul.ts",
-          "line": 68,
+          "line": 107,
           "expression": "env[klucz]",
           "kind": "dynamiczny",
           "via": "zamknięta mapa helpera"
@@ -3403,7 +3433,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/modul.ts:68"
+        "src/moduly/wysylka/modul.ts:107"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -5585,7 +5615,7 @@
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 104,
+      "line": 107,
       "expression": "env[klucz]",
       "names": [
         "OMS_PRZESYLKI_ODSTEP_MS",
@@ -7485,69 +7515,6 @@
       "call": "wymagane(env, 'DPD_NADAWCA_MIASTO')"
     },
     {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 43,
-      "expression": "env",
-      "callee": "wymagane",
-      "call": "wymagane(env, 'DPD_URL')"
-    },
-    {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 44,
-      "expression": "env",
-      "callee": "wymagane",
-      "call": "wymagane(env, 'DPD_LOGIN')"
-    },
-    {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 45,
-      "expression": "env",
-      "callee": "wymagane",
-      "call": "wymagane(env, 'DPD_PASSWORD')"
-    },
-    {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 46,
-      "expression": "env",
-      "callee": "wymagane",
-      "call": "wymagane(env, 'DPD_FID')"
-    },
-    {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 47,
-      "expression": "env",
-      "callee": "wymagane",
-      "call": "wymagane(env, 'DPD_INFO_URL')"
-    },
-    {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 48,
-      "expression": "env",
-      "callee": "wymagane",
-      "call": "wymagane(env, 'DPD_INFO_CHANNEL')"
-    },
-    {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 54,
-      "expression": "env",
-      "callee": "wymagane",
-      "call": "wymagane(env, 'INPOST_ORGANIZACJA')"
-    },
-    {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 59,
-      "expression": "env",
-      "callee": "wymagane",
-      "call": "wymagane(env, 'INPOST_TOKEN')"
-    },
-    {
-      "path": "src/moduly/wysylka/kurierzy.ts",
-      "line": 70,
-      "expression": "env",
-      "callee": "adresFirmyZEnv",
-      "call": "adresFirmyZEnv(env)"
-    },
-    {
       "path": "src/moduly/zamowienia/modul.ts",
       "line": 63,
       "expression": "env",
@@ -7560,34 +7527,6 @@
       "expression": "env",
       "callee": "konfiguracjaZamowien",
       "call": "konfiguracjaZamowien(env)"
-    },
-    {
-      "path": "src/moduly/wysylka/modul.ts",
-      "line": 123,
-      "expression": "env",
-      "callee": "wczytajKurierow",
-      "call": "wczytajKurierow(env)"
-    },
-    {
-      "path": "src/moduly/wysylka/modul.ts",
-      "line": 128,
-      "expression": "env",
-      "callee": "efektywnyTryb",
-      "call": "efektywnyTryb(env)"
-    },
-    {
-      "path": "src/moduly/wysylka/modul.ts",
-      "line": 129,
-      "expression": "env",
-      "callee": "odstep",
-      "call": "odstep(env, 'OMS_PRZESYLKI_ODSTEP_MS', 3600000)"
-    },
-    {
-      "path": "src/moduly/wysylka/modul.ts",
-      "line": 130,
-      "expression": "env",
-      "callee": "odstep",
-      "call": "odstep(env, 'OMS_PODJAZDY_ODSTEP_MS', 600000)"
     },
     {
       "path": "src/moduly/koszty/modul.ts",
@@ -7966,6 +7905,97 @@
       "expression": "env",
       "callee": "modulyPrywatne",
       "call": "modulyPrywatne(env, szwyPrywatne)"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 45,
+      "expression": "env",
+      "callee": "wymagane",
+      "call": "wymagane(env, 'DPD_URL')"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 46,
+      "expression": "env",
+      "callee": "wymagane",
+      "call": "wymagane(env, 'DPD_LOGIN')"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 47,
+      "expression": "env",
+      "callee": "wymagane",
+      "call": "wymagane(env, 'DPD_PASSWORD')"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 48,
+      "expression": "env",
+      "callee": "wymagane",
+      "call": "wymagane(env, 'DPD_FID')"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 49,
+      "expression": "env",
+      "callee": "wymagane",
+      "call": "wymagane(env, 'DPD_INFO_URL')"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 50,
+      "expression": "env",
+      "callee": "wymagane",
+      "call": "wymagane(env, 'DPD_INFO_CHANNEL')"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 57,
+      "expression": "env",
+      "callee": "wymagane",
+      "call": "wymagane(env, 'INPOST_ORGANIZACJA')"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 62,
+      "expression": "env",
+      "callee": "wymagane",
+      "call": "wymagane(env, 'INPOST_TOKEN')"
+    },
+    {
+      "path": "src/moduly/wysylka/kurierzy.ts",
+      "line": 73,
+      "expression": "env",
+      "callee": "adresFirmyZEnv",
+      "call": "adresFirmyZEnv(env)"
+    },
+    {
+      "path": "src/moduly/wysylka/modul.ts",
+      "line": 126,
+      "expression": "env",
+      "callee": "wczytajKurierow",
+      "call": "wczytajKurierow(env)"
+    },
+    {
+      "path": "src/moduly/wysylka/modul.ts",
+      "line": 131,
+      "expression": "env",
+      "callee": "efektywnyTryb",
+      "call": "efektywnyTryb(env)"
+    },
+    {
+      "path": "src/moduly/wysylka/modul.ts",
+      "line": 132,
+      "expression": "env",
+      "callee": "odstep",
+      "call": "odstep(env, 'OMS_PRZESYLKI_ODSTEP_MS', 3600000)"
+    },
+    {
+      "path": "src/moduly/wysylka/modul.ts",
+      "line": 133,
+      "expression": "env",
+      "callee": "odstep",
+      "call": "odstep(env, 'OMS_PODJAZDY_ODSTEP_MS', 600000)"
     }
   ],
   "prefiksy": {
@@ -8328,7 +8358,7 @@
     },
     {
       "path": "src/moduly/wysylka/kurierzy.ts",
-      "sha256": "7e2ac5e1acc0b6b41f09d2631be37fafdcfc79b02ad5989f19aadbc40e671e2b",
+      "sha256": "ad6fb20d8a78248b66eeed6873745f9a1e9cf2841c8bae3590c524fc37bda42c",
       "normalizacja": "LF"
     },
     {
@@ -8338,7 +8368,7 @@
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "sha256": "0472b9a14f8c0760d7c3756ddce958cfd33158d42a45cdc9055562c06819fa24",
+      "sha256": "7d616394dd2514eb5bfe13d91e9bf66fbe95a07469bf0fc047b24c76fc1c3e8f",
       "normalizacja": "LF"
     },
     {
@@ -8689,7 +8719,7 @@
       },
       {
         "path": "src/moduly/wysylka/kurierzy.ts",
-        "sha256": "7e2ac5e1acc0b6b41f09d2631be37fafdcfc79b02ad5989f19aadbc40e671e2b",
+        "sha256": "ad6fb20d8a78248b66eeed6873745f9a1e9cf2841c8bae3590c524fc37bda42c",
         "odczyty": [
           {
             "expression": "env[klucz]",
@@ -8719,7 +8749,7 @@
       },
       {
         "path": "src/moduly/wysylka/modul.ts",
-        "sha256": "0472b9a14f8c0760d7c3756ddce958cfd33158d42a45cdc9055562c06819fa24",
+        "sha256": "7d616394dd2514eb5bfe13d91e9bf66fbe95a07469bf0fc047b24c76fc1c3e8f",
         "odczyty": [
           {
             "expression": "env[klucz]",
@@ -8834,7 +8864,7 @@
       },
       {
         "path": "src/moduly/wysylka/modul.ts",
-        "sha256": "0472b9a14f8c0760d7c3756ddce958cfd33158d42a45cdc9055562c06819fa24",
+        "sha256": "7d616394dd2514eb5bfe13d91e9bf66fbe95a07469bf0fc047b24c76fc1c3e8f",
         "expression": "wczytajKurierow(env)"
       },
       {

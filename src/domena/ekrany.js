@@ -85,9 +85,9 @@ const EKRANY_RDZENIA = Object.freeze([
   {
     klucz: 'zwroty-zamowienia',
     etykieta: 'Obsługa zwrotu i korekty',
-    href: null,
-    prefiksy: [],
-    nawigacja: { dzial: 'sprzedaz', grupa: 'obsluga', kolejnosc: 15 },
+    href: '/zwroty',
+    prefiksy: ['/zwroty'],
+    nawigacja: { dzial: 'sprzedaz', grupa: 'obsluga', kolejnosc: 25 },
   },
   {
     klucz: 'pozostale-dokumenty-zamowienia',

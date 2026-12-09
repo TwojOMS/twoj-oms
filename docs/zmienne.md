@@ -117,6 +117,7 @@ Sekcja środowiska narzędzi i testów nie jest listą wymaganych ustawień inst
 
 | Zmienna | Wymagana? | Domyślnie | Do czego | Co się stanie bez niej | Można w panelu? |
 |---|---|---|---|---|---|
+| <code>DPD_CENTRUM_KOSZTOWE</code> | opcjonalna | pusty tekst | Centrum kosztowe płatnika, wysyłane do DPD przy zamówieniu kuriera; opcjonalne. | Zamówienie kuriera DPD idzie bez centrum kosztowego, chyba że wpiszesz je w Ustawieniach DPD. | Nie |
 | <code>DPD_FID</code> | wymagana, gdy DPD_URL jest niepuste | brak wartości domyślnej | Numer płatnika (FID) z umowy z DPD, pod którym rozliczane są paczki. | Gdy DPD jest włączone (ustawiony DPD_URL), brak numeru płatnika zatrzymuje start. Bez DPD_URL ta zmienna niczego nie włącza. | Tak — Ustawienia → Integracje → DPD |
 | <code>DPD_INFO_CHANNEL</code> | wymagana, gdy DPD_URL jest niepuste | sekret — nie wklejaj do czatu ani do repo | Dane dostępowe (kanał) do usługi DPD ze statusami paczek; traktuj jak sekret. | Gdy DPD jest włączone (ustawiony DPD_URL), brak tych danych zatrzymuje start. Bez DPD_URL ta zmienna niczego nie włącza. | Tak — Ustawienia → Integracje → DPD |
 | <code>DPD_INFO_URL</code> | wymagana, gdy DPD_URL jest niepuste | brak wartości domyślnej | Adres usługi DPD ze statusami paczek (śledzenie przesyłek). | Gdy DPD jest włączone (ustawiony DPD_URL), brak tego adresu zatrzymuje start. Bez DPD_URL ta zmienna niczego nie włącza. | Nie |

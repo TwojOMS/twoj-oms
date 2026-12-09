@@ -79,7 +79,7 @@ describe('Ustawienia → Kurier DPD', () => {
     const r = await get(app, '/ustawienia/integracje/dpd', admin);
     expect(r.statusCode, r.body).toBe(200);
     const f = formularz(r.body);
-    for (const pole of ['nazwa', 'login', 'fid', 'haslo', 'typEtykiety', 'kanal'])
+    for (const pole of ['nazwa', 'login', 'fid', 'haslo', 'typEtykiety', 'kanal', 'centrumKosztowe'])
       expect(f).toContain(`name="${pole}"`);
     expect(f).toMatch(/<input[^>]*type="password"[^>]*name="haslo"|<input[^>]*name="haslo"[^>]*type="password"/u);
     expect(f).toContain('value="LBL_PRINTER"');
@@ -102,7 +102,13 @@ describe('Ustawienia → Kurier DPD', () => {
     const r = await post(app, '/ustawienia/integracje/dpd', admin, FORMULARZ);
     expect(r.statusCode, r.body).toBe(303);
     const zapis = wczytajKonfiguracjeIntegracji(db, 'dpd');
-    expect(zapis.ustawienia).toEqual({ nazwa: 'DPD', login: '11112222', fid: '333444', typEtykiety: 'A4' });
+    expect(zapis.ustawienia).toEqual({
+      nazwa: 'DPD',
+      login: '11112222',
+      fid: '333444',
+      typEtykiety: 'A4',
+      centrumKosztowe: '',
+    });
     expect(zapis.sekrety.haslo).toBe(HASLO);
     expect(zapis.kontoLogin).toBe('adam');
 
@@ -145,6 +151,23 @@ describe('Ustawienia → Kurier DPD', () => {
       infoUrl: expect.stringContaining('dpdinfoservices'),
     });
     expect(podglad.kurierzy.dpd.bezSledzenia).toBe(false);
+  });
+
+  it('centrum kosztowe z formularza trafia do klienta DPD i wraca na ekran; DPD_CENTRUM_KOSZTOWE z pliku wygrywa', async () => {
+    const zFormularza = panel();
+    await post(zFormularza.app, '/ustawienia/integracje/dpd', zFormularza.admin, {
+      ...FORMULARZ,
+      centrumKosztowe: 'MPK-FORM',
+    });
+    await zFormularza.podglad.kurierzy.dpd.sprawdzPolaczenie();
+    expect(zFormularza.utworzone.at(-1).centrumKosztowe).toBe('MPK-FORM');
+    const ekran = await get(zFormularza.app, '/ustawienia/integracje/dpd', zFormularza.admin);
+    expect(formularz(ekran.body)).toContain('value="MPK-FORM"');
+
+    const zPliku = panel({ env: { DPD_CENTRUM_KOSZTOWE: 'MPK-ENV' } });
+    await post(zPliku.app, '/ustawienia/integracje/dpd', zPliku.admin, { ...FORMULARZ, centrumKosztowe: 'MPK-FORM' });
+    await zPliku.podglad.kurierzy.dpd.sprawdzPolaczenie();
+    expect(zPliku.utworzone.at(-1).centrumKosztowe).toBe('MPK-ENV');
   });
 
   it('błędny formularz: 400 z powodami, nic nie zapisane, wpisane hasło nie wraca w odpowiedzi', async () => {

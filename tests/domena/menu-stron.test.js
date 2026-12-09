@@ -16,6 +16,7 @@ describe('menuStron', () => {
     // zaraz po „Raporty", tak samo jak w EKRANY.
     expect(menuStron('/koszty').map((p) => p.etykieta)).toEqual([
       'Zamówienia',
+      'Obsługa zwrotu i korekty',
       'Przesyłki',
       'Okresy rozliczeniowe',
       'Faktury',

@@ -1,6 +1,7 @@
 <%#
   Podgląd oferty „jak na Allegro” — fragment HTML, który trasa podglądu opisu wstawia do okna podglądu w edytorze
-  opisu (szablon i karta). Wejście: podglad = { rodzaj, kartaId, konta: [{ klucz, nazwa }], konto, adresKont,
+  opisu (szablon i karta) i na ekranie wystawiania ofert (oferta — konto przypięte: `kontoOferty` zamiast
+  wyboru). Wejście: podglad = { rodzaj, kartaId, konta: [{ klucz, nazwa }], konto, kontoOferty, adresKont,
   wybierzProdukt, blad, bledy: [{ tekst, odnosniki: [{ adres, napis }] }], ostrzezenia: [tekst],
   szkic: null | { nazwa, zdjecia: [url], cena, parametry: [{ id?, nazwa, wartosc }],
                   sekcje: [{ elementy: [{ typ: 'tekst', html } | { typ: 'zdjecie', url }] }] } }.
@@ -19,7 +20,9 @@ const MINIATUR = 16;
 _%>
 <div class="opa" data-podglad-opisu>
   <div class="opa-pasek">
-    <%_ if (konta.length) { _%>
+    <%_ if (p.kontoOferty) { _%>
+    <p class="opa-konto">Konto Allegro: <%= p.kontoOferty %></p>
+    <%_ } else if (konta.length) { _%>
     <label class="opa-konto">Konto Allegro
       <select data-opa-konto>
         <%_ konta.forEach((k) => { _%>
@@ -27,7 +30,7 @@ _%>
         <%_ }); _%>
       </select>
     </label>
-    <%_ } else { _%>
+    <%_ } else if (p.rodzaj !== 'oferta') { _%>
     <p class="opa-komunikat">Podłącz konto Allegro, żeby zobaczyć podgląd. <a href="<%= p.adresKont %>">Przejdź do ustawień</a></p>
     <%_ } _%>
   </div>

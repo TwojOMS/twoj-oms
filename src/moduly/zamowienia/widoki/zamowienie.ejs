@@ -346,13 +346,21 @@
         </div>
         <% if (!dane.metodaZmienionaRecznie && nadanieKanalu?.linia) { %><div><span>Nadanie</span><span><%= nadanieKanalu.linia %></span></div><% } %>
         <% if (!dane.metodaZmienionaRecznie && nadanieKanalu?.sprawa) { %><div class="pasek-blokada"><span>Nadanie</span><span><%= nadanieKanalu.sprawa %></span></div><% } %>
-        <% for (const zwrot of zgloszeniaZwrotowKanalu) { %>
-          <p><b>Zgłoszenie zwrotu z ERLI</b><% if (zwrot.data) { %> · <%= fmtDataCzas(zwrot.data) %><% } %><br>
-            <%= zwrot.powod %><% if (zwrot.komentarz) { %> · <%= zwrot.komentarz %><% } %><br>
-            <% for (const pozycja of zwrot.pozycje) { %><%= pozycja.nazwa %> — <%= pozycja.ilosc %> szt.<br><% } %>
-            <% if (mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %><a href="<%= adresPodwidoku('zwrot') %>">Przejdź do ZWROTÓW</a><% } %>
-          </p>
+        <%# Zgłoszenia zwrotu z kanału (każdy kanał); napisy i adres „Rozlicz” liczy kontekst karty. %>
+        <% for (const zg of zgloszeniaZwrotowKanalu) { %>
+          <div class="zgloszenie-zwrotu"><span>Zgłoszenie zwrotu</span><span>
+            <b><%= zg.status %></b> · <%= fmtDataCzas(zg.zgloszono) %>
+            <% if (zg.doreczono) { %><br>Doręczono <%= fmtDataCzas(zg.doreczono) %><% if (zg.termin) { %> · Termin decyzji <%= fmtDzien(zg.termin) %><% } %><% } %>
+            <% if (zg.przesylka) { %><br><%= zg.przesylka %><% } %>
+            <% for (const pozycja of zg.pozycje) { %><br><%= pozycja.nazwa %> — <%= pozycja.ilosc %> szt.<% } %>
+            <% if (zg.powod || zg.komentarz) { %><br><%= [zg.powod, zg.komentarz].filter(Boolean).join(' · ') %><% } %>
+            <% if (zg.rozlicz && mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %><br><a href="<%= zg.rozlicz %>">Rozlicz</a><% } %>
+          </span></div>
         <% } %>
+        <%# Suma przyznanych rabatów transakcyjnych zamówienia — kwotę liczy kontekst karty. %>
+        <% if (prowizjaZwrocona) { %><div class="prowizja-zwrocona"><span>Prowizja zwrócona</span><span><%= prowizjaZwrocona %></span></div><% } %>
+        <%# Ostatnie zlecenie zwrotu pieniędzy przez kanał przy każdym zwrocie — kwota i status liczy kontekst karty. %>
+        <% (locals.zwrotyPieniedzy ?? []).forEach(function (opis) { %><div><span>Zwrot pieniędzy</span><span><%= opis %></span></div><% }); %>
         <%# Do kiedy paczka ma wyjechać. Napisy i ocena z domeny (terminNaKarcie) — ta sama %>
         <%# miara, co zegar listy, „Po terminie” i statystyki; widok niczego nie liczy. %>
         <% const tw = terminWysylkiKarty; %>

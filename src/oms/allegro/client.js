@@ -56,6 +56,11 @@ import { HOSTY_ALLEGRO } from './dcr.ts';
 //   PUT   /sale/offer-publication-commands/{commandId}         (zakończenie lub wznowienie ofert)
 //   POST  /pricing/offer-fee-preview                           (prognoza prowizji, bez skutku)
 // ⛔ METODY DELETE NIE MA I NIE BĘDZIE: ofertę się kończy (publication ENDED), nie kasuje.
+//
+// ⚠️ ZWROT PIENIĘDZY KUPUJĄCEMU — PRZENOSI PIENIĄDZE z salda sprzedawcy, zlecenia nie da się anulować:
+//   POST  /payments/refunds                                    (jedna próba na commandId, bez ponawiania)
+// Ten sam `commandId` Allegro traktuje jako to samo zlecenie, więc wynik niepewny (limit czasu, 5xx)
+// rozstrzyga odczyt albo powtórka Z TYM SAMYM `commandId` — nigdy nowy identyfikator.
 // Test wywoluje KAZDA metode klienta i porownuje zbior zapisow z ta lista.
 
 // ⚠️ Limit dlugosci wiadomosci bierzemy Z DOMENY, a nie z wlasnej stalej — ta sama liczba
@@ -229,6 +234,21 @@ export const LIMIT_ETYKIETY_MS = 30 * 1000;
 // że Allegro nic nie zrobiło, dlatego czekamy rozsądnie długo i po błędzie odczytujemy
 // ten sam commandId zamiast ponawiać POST.
 export const LIMIT_PODJAZDU_MS = 30 * 1000;
+
+// Zwroty kupujących. Lista zgłoszeń i rabaty transakcyjne chodzą z pollera, w tle (strona zgłoszeń to
+// do 1000 obiektów). Pojedyncze zgłoszenie i odczyt zwrotów pieniędzy idą przy ekranie, gdzie czeka
+// człowiek — krótki limit; błąd odczytu ukrywa wtedy akcję zamiast wstrzymywać ekran.
+// Zlecenie zwrotu pieniędzy dostaje hojny limit jak inne nieodwracalne zapisy: przerwanie nie cofa
+// zlecenia, tylko robi wynik nieznany.
+export const LIMIT_ZAPYTANIA_ZWROTOW_MS = 30 * 1000;
+export const LIMIT_ZAPYTANIA_ZWROTU_MS = 5000;
+export const LIMIT_ZWROTU_PIENIEDZY_MS = 30 * 1000;
+// Sufity stron zasobów: `customer-returns` przyjmuje `limit` 1–1000, `refund-claims` do 100.
+export const LIMIT_STRONY_ZWROTOW = 1000;
+export const LIMIT_STRONY_RABATOW = 100;
+export const LIMIT_STRONY_ZWROTOW_PIENIEDZY = 100;
+const POWODY_ZWROTU_PIENIEDZY = ['REFUND', 'COMPLAINT'];
+const WZOR_KWOTY_ALLEGRO = /^\d+\.\d{2}$/;
 
 // ⚠️ DWIE WARTOSCI W DOKUMENTACJI ALLEGRO: raz 2 MB (allegro-api#4130), raz 3 MB (tutorial).
 // Bierzemy OSTRZEJSZA. Nasze PDF-y z inFaktu waza ~50 KB, wiec w praktyce to bez znaczenia —
@@ -1501,6 +1521,147 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
     return dane;
   }
 
+  // ─── ZWROTY KUPUJĄCYCH ──────────────────────────────────────────────────────────────────
+  //
+  // ⚠️ `pobierzZwroty` (wyżej) to WARUNKI ZWROTÓW oferty, nie zwroty kupujących — inny zasób.
+  // ⚠️ Allegro PO CICHU IGNORUJE nieznany parametr zapytania: literówka w nazwie filtra daje całą
+  // listę zamiast odmowy. Nazwy parametrów pilnuje test kształtu adresu.
+
+  /**
+   * Strona zgłoszeń zwrotów: `GET /order/customer-returns` (typ beta). Kursor (`zmienioneOd`)
+   * idzie jako `updatedAt.gte`; bez kursora pierwszy przebieg filtruje po `createdAt.gte`.
+   * Nigdy oba naraz — Allegro złączyłoby je koniunkcją i stare zgłoszenie, które właśnie się
+   * zmieniło, wypadłoby z okna. Bez żadnej daty odmawiamy: odczyt całej historii nie jest
+   * domyślną, tylko błędem wołającego.
+   */
+  async function pobierzZwrotyKupujacych({ zmienioneOd, utworzoneOd, offset = 0 } = {}) {
+    wymagaj(Number.isSafeInteger(offset) && offset >= 0, `offset zgłoszeń zwrotów musi być liczbą od 0 („${offset}").`);
+    wymagaj(Boolean(zmienioneOd || utworzoneOd), 'odczyt zgłoszeń zwrotów wymaga daty (zmienioneOd albo utworzoneOd).');
+    const p = new URLSearchParams({ limit: String(LIMIT_STRONY_ZWROTOW), offset: String(offset) });
+    if (zmienioneOd) p.set('updatedAt.gte', naDateAllegro(zmienioneOd, 'kursor zgłoszeń zwrotów'));
+    else p.set('createdAt.gte', naDateAllegro(utworzoneOd, 'podłoga zgłoszeń zwrotów'));
+    const d = await get(`/order/customer-returns?${p}`, LIMIT_ZAPYTANIA_ZWROTOW_MS, AKCEPTUJEMY_BETA);
+    // 200 bez listy albo bez liczby nie może udawać „brak zwrotów": stronicowanie stoi na `count`.
+    if (!Array.isArray(d?.customerReturns) || !Number.isSafeInteger(d.count) || d.count < 0)
+      throw new Error('Allegro nie oddało listy zgłoszeń zwrotów (customerReturns albo count).');
+    return { customerReturns: d.customerReturns, count: d.count };
+  }
+
+  /** Jedno zgłoszenie zwrotu (ten sam obiekt co na liście) — odczyt przy ekranie. */
+  async function pobierzZwrotKupujacego(id) {
+    wymagaj(tekstNiepusty(id), 'brak identyfikatora zgłoszenia zwrotu.');
+    const d = await get(
+      `/order/customer-returns/${encodeURIComponent(id)}`,
+      LIMIT_ZAPYTANIA_ZWROTU_MS,
+      AKCEPTUJEMY_BETA,
+    );
+    if (!obiekt(d) || d.id == null) throw new Error('Allegro nie oddało zgłoszenia zwrotu.');
+    return d;
+  }
+
+  /** Strona rabatów transakcyjnych (zwrot prowizji): `GET /order/refund-claims`, bez filtra daty. */
+  async function pobierzRabatyTransakcyjne({ offset = 0 } = {}) {
+    wymagaj(Number.isSafeInteger(offset) && offset >= 0, `offset rabatów musi być liczbą od 0 („${offset}").`);
+    const p = new URLSearchParams({ limit: String(LIMIT_STRONY_RABATOW), offset: String(offset) });
+    const d = await get(`/order/refund-claims?${p}`, LIMIT_ZAPYTANIA_ZWROTOW_MS);
+    if (!Array.isArray(d?.refundClaims) || !Number.isSafeInteger(d.count) || d.count < 0)
+      throw new Error('Allegro nie oddało listy rabatów transakcyjnych (refundClaims albo count).');
+    return { refundClaims: d.refundClaims, count: d.count };
+  }
+
+  const kwotaZwrotu = (w) =>
+    obiekt(w) &&
+    typeof w.amount === 'string' &&
+    WZOR_KWOTY_ALLEGRO.test(w.amount) &&
+    Number(w.amount) > 0 &&
+    typeof w.currency === 'string' &&
+    /^[A-Z]{3}$/.test(w.currency);
+
+  function pozycjaZwrotu(li, i) {
+    wymagaj(obiekt(li) && tekstNiepusty(li.id), `pozycja zwrotu ${i + 1} bez identyfikatora linii.`);
+    if (li.type === 'QUANTITY') {
+      wymagaj(
+        Number.isSafeInteger(li.quantity) && li.quantity > 0,
+        `pozycja zwrotu ${i + 1}: liczba sztuk musi być całkowita i dodatnia.`,
+      );
+      return { id: li.id, type: 'QUANTITY', quantity: li.quantity };
+    }
+    wymagaj(li.type === 'AMOUNT', `pozycja zwrotu ${i + 1}: typ musi być QUANTITY albo AMOUNT.`);
+    wymagaj(kwotaZwrotu(li.value), `pozycja zwrotu ${i + 1}: kwota musi mieć postać 0.00 i być dodatnia.`);
+    return { id: li.id, type: 'AMOUNT', value: { amount: li.value.amount, currency: li.value.currency } };
+  }
+
+  /**
+   * Zlecenie zwrotu pieniędzy: `POST /payments/refunds`. ⚠️ PRZENOSI PIENIĄDZE i nie da się go cofnąć.
+   *
+   * Ciało budujemy z BIAŁEJ LISTY pól (płatność, zamówienie, commandId, powód, pozycje, dostawa) —
+   * nic, co wołający dołoży do ładunku (np. komentarz sprzedawcy), nie wychodzi do Allegro.
+   * Jedna próba: brak odpowiedzi nie jest „porażką", tylko wynikiem nieznanym, który rozstrzyga
+   * odczyt albo powtórka z tym samym `commandId` po stronie usługi. Odpowiedź 200 bez `id`
+   * i `status` rzuca błąd BEZ `status` — wołający traktuje go jak wynik nieznany.
+   */
+  async function zlecZwrotPieniedzy(ladunek) {
+    wymagaj(obiekt(ladunek), 'zwrot pieniędzy wymaga ładunku.');
+    const { payment, order, commandId, reason, lineItems = [], delivery } = ladunek;
+    wymagaj(typeof commandId === 'string' && UUID.test(commandId), 'zwrot pieniędzy wymaga commandId (UUID).');
+    wymagaj(obiekt(payment) && tekstNiepusty(payment.id), 'zwrot pieniędzy wymaga identyfikatora płatności.');
+    wymagaj(obiekt(order) && tekstNiepusty(order.id), 'zwrot pieniędzy wymaga identyfikatora zamówienia.');
+    wymagaj(POWODY_ZWROTU_PIENIEDZY.includes(reason), 'powód zwrotu pieniędzy musi być REFUND albo COMPLAINT.');
+    wymagaj(Array.isArray(lineItems), 'pozycje zwrotu pieniędzy muszą być listą.');
+    const pozycje = lineItems.map(pozycjaZwrotu);
+    if (delivery != null)
+      wymagaj(obiekt(delivery) && kwotaZwrotu(delivery.value), 'kwota dostawy zwrotu jest nieprawidłowa.');
+    wymagaj(pozycje.length > 0 || delivery != null, 'zwrot pieniędzy bez pozycji i bez dostawy.');
+    const cialo = {
+      payment: { id: payment.id },
+      order: { id: order.id },
+      commandId,
+      reason,
+      lineItems: pozycje,
+      ...(delivery != null
+        ? { delivery: { value: { amount: delivery.value.amount, currency: delivery.value.currency } } }
+        : {}),
+    };
+    const d = await wyslijJson('/payments/refunds', 'POST', cialo, LIMIT_ZWROTU_PIENIEDZY_MS);
+    if (!obiekt(d) || !tekstNiepusty(d.id) || !tekstNiepusty(d.status))
+      throw new Error('Allegro nie potwierdziło zlecenia zwrotu pieniędzy (brak id albo statusu).');
+    return d;
+  }
+
+  async function listaZwrotowPieniedzy(p) {
+    const d = await get(`/payments/refunds?${p}`, LIMIT_ZAPYTANIA_ZWROTU_MS);
+    if (!Array.isArray(d?.refunds)) throw new Error('Allegro nie oddało listy zwrotów pieniędzy (refunds).');
+    return d;
+  }
+
+  /** Stan jednego zlecenia: `GET /payments/refunds?id=`. Brak na liście = `null`. */
+  async function pobierzZwrotPieniedzy(id) {
+    wymagaj(tekstNiepusty(id), 'brak identyfikatora zwrotu pieniędzy.');
+    const d = await listaZwrotowPieniedzy(new URLSearchParams({ id }));
+    return d.refunds.find((r) => r?.id === id) ?? null;
+  }
+
+  /**
+   * Wszystkie zwroty pieniędzy zamówienia: `GET /payments/refunds?order.id=`. Z tej listy liczy się
+   * sufit kwoty kolejnego zwrotu, więc lista niepełna albo z cudzym zamówieniem (zignorowany
+   * filtr) jest błędem, a nie wynikiem — sufit z połowy danych pozwoliłby zwrócić za dużo.
+   */
+  async function pobierzZwrotyPieniedzyZamowienia(orderId) {
+    wymagaj(tekstNiepusty(orderId), 'brak identyfikatora zamówienia do odczytu zwrotów pieniędzy.');
+    const p = new URLSearchParams({
+      'order.id': orderId,
+      limit: String(LIMIT_STRONY_ZWROTOW_PIENIEDZY),
+      offset: '0',
+    });
+    const d = await listaZwrotowPieniedzy(p);
+    const razem = Number.isSafeInteger(d.totalCount) ? d.totalCount : null;
+    if (razem === null ? d.refunds.length >= LIMIT_STRONY_ZWROTOW_PIENIEDZY : razem > d.refunds.length)
+      throw new Error('Allegro oddało niepełną listę zwrotów pieniędzy zamówienia.');
+    if (d.refunds.some((r) => r?.order?.id !== orderId))
+      throw new Error('Allegro oddało zwroty pieniędzy innego zamówienia.');
+    return d.refunds;
+  }
+
   return {
     // ⚠️ `pobierzOferte` (JEDNA oferta, `/sale/product-offers/{id}`, miniatura pozycji)
     // i `pobierzOferty` (CALA lista, `/sale/offers`, lustro magazynu) roznia sie jedna
@@ -1561,5 +1722,12 @@ export function createAllegroClient({ ustawienia, tokeny, fetchImpl, http = tran
     dopasujKategorie,
     podgladOplat,
     oplatyOferty,
+    // Zwroty kupujących (zapis tylko `zlecZwrotPieniedzy`, nagłówek pliku).
+    pobierzZwrotyKupujacych,
+    pobierzZwrotKupujacego,
+    pobierzRabatyTransakcyjne,
+    zlecZwrotPieniedzy,
+    pobierzZwrotPieniedzy,
+    pobierzZwrotyPieniedzyZamowienia,
   };
 }

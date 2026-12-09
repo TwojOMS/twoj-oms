@@ -225,6 +225,14 @@ describe('biała lista rośnie o cztery metody — świadomie', () => {
         'utworzOferte',
         'wgrajZdjecie',
         'wynikKomendy',
+        // Zwroty kupujących: odczyt zgłoszeń, rabatów i zwrotów pieniędzy; `zlecZwrotPieniedzy`
+        // PRZENOSI PIENIĄDZE — zapis wylicza tests/oms/allegro-client-zapis.test.js.
+        'pobierzZwrotyKupujacych',
+        'pobierzZwrotKupujacego',
+        'pobierzRabatyTransakcyjne',
+        'zlecZwrotPieniedzy',
+        'pobierzZwrotPieniedzy',
+        'pobierzZwrotyPieniedzyZamowienia',
       ].sort(),
     );
   });

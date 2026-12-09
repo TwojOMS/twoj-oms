@@ -148,11 +148,9 @@ it('podgląd ma osobny formularz tylko dla potwierdzonego kuriera, bez mieszania
   expect(response.statusCode).toBe(200);
   expect(response.body).toContain('Allegro Kurier DPD');
   expect(response.body).toContain('Allegro One Kurier');
-  expect(response.body).toContain('Przesyłki odbierze: <strong>DPD</strong>');
+  expect(response.body).toContain('Odbierze: DPD');
   expect(response.body.match(/action="\/przesylki\/podjazdy\/zlec"/g)).toHaveLength(1);
-  expect(response.body).toContain(
-    'OMS jeszcze nie zamawia podjazdu dla tej usługi — zamów go w Allegro, w „Wysyłam z Allegro”.',
-  );
+  expect(response.body).toContain('Zamawianie z OMS wyłączone');
   expect(response.body).not.toContain('wstrzymane do potwierdzenia przewoźnika');
   await app.close();
 });
@@ -213,7 +211,7 @@ it('po zleceniu jednej grupy wraca do podglądu z wynikiem i pozostałym formula
   const ekran = await app.inject({ method: 'GET', url: zlec.headers.location, headers: auth });
   expect(ekran.statusCode).toBe(200);
   expect(ekran.body).toContain('Allegro Kurier DPD');
-  expect(ekran.body).toContain('Podjazd: oczekuje');
+  expect(ekran.body).toContain('Podjazd: Czeka na potwierdzenie');
   expect(ekran.body).toContain('Allegro One Kurier');
   expect(ekran.body.match(/action="\/przesylki\/podjazdy\/zlec"/g)).toHaveLength(1);
   await app.close();
@@ -279,7 +277,10 @@ it('historia pokazuje także stare aktywne i odrzucone podjazdy poza 60 dniami l
   expect(historia.body).not.toContain('>DPD</td>');
   expect(historia.body).toContain('pickup-1');
   expect(historia.body).toContain('command-2');
-  expect(historia.body).toContain('odrzucony');
+  expect(historia.body).toContain('<td>Odrzucony</td>');
+  expect(historia.body).toContain('<td>Potwierdzony</td>');
+  expect(historia.body).toContain('Allegro swietlik_pl');
+  expect(historia.body).not.toContain('allegro_swietlik');
   await app.close();
 });
 
@@ -355,5 +356,269 @@ it.each([
   expect(response.body).toMatch(/AD-1<\/strong> · element odpowiedzi Allegro 1: 2026-09-30 10:00–14:00/);
   expect(response.body).toMatch(/AD-2<\/strong> · element odpowiedzi Allegro 2: brak terminu/);
   expect(response.body).not.toContain('name="termin"');
+  await app.close();
+});
+
+it('lista przesyłek opisuje stan aktywnego podjazdu po polsku', async () => {
+  const db = openOmsDb();
+  const z = db
+    .prepare(
+      `INSERT INTO zamowienia (sklep,zrodlo_id,numer,utworzone_at,kwota_brutto)
+      VALUES ('allegro_swietlik',2,'A2','${UTWORZONA}','0')`,
+    )
+    .run();
+  const p = db
+    .prepare(
+      `INSERT INTO przesylki (zamowienie_id,kurier,status,numer_listu,utworzona_at)
+      VALUES (?,'allegro_wza','nadana','AD-2','${UTWORZONA}')`,
+    )
+    .run(Number(z.lastInsertRowid));
+  db.prepare('INSERT INTO podjazdy_podglady (id,snapshot_json,wygasa_at,utworzony_at) VALUES (?,?,?,?)').run(
+    'preview-1',
+    '{}',
+    UTWORZONA,
+    UTWORZONA,
+  );
+  const info = db
+    .prepare(
+      `INSERT INTO podjazdy
+      (podglad_id,grupa_id,command_id,kanal,przewoznik,adres_json,termin_json,stan,pickup_id,utworzony_at)
+      VALUES ('preview-1','dpd','command-1','allegro_swietlik','DPD','{}',?, 'zarezerwowany',NULL,?)`,
+    )
+    .run(JSON.stringify({ date: '2099-01-02', minTime: '13:00', maxTime: '17:00' }), UTWORZONA);
+  db.prepare(
+    `INSERT INTO podjazdy_przesylki (podjazd_id,przesylka_id,shipment_id,numer_listu,aktywna_rezerwacja)
+    VALUES (?,?,?,?,1)`,
+  ).run(Number(info.lastInsertRowid), Number(p.lastInsertRowid), 'shipment-2', 'AD-2');
+  const app = buildOmsServer({ db, config: { auth: { user: 'adam', pass: 'x' } } });
+  const lista = await app.inject({ method: 'GET', url: '/przesylki?pokaz=wszystkie', headers: auth });
+  expect(lista.body).toContain('Podjazd: Czeka na potwierdzenie');
+  expect(lista.body).not.toContain('Podjazd: zarezerwowany');
+  await app.close();
+});
+
+const NADAWCA_LAMP = {
+  nazwa: 'Pracownia Półcień',
+  ulica: 'Abażurowa 7',
+  kod: '30-001',
+  miasto: 'Kraków',
+  kraj: 'PL',
+  email: 'biuro@polcien.example',
+  phone: '500600700',
+};
+const ADRES_LAMP = {
+  name: 'Pracownia Półcień',
+  street: 'Abażurowa 7',
+  postalCode: '30-001',
+  city: 'Kraków',
+  countryCode: 'PL',
+  email: 'biuro@polcien.example',
+  phone: '500600700',
+};
+
+function bazaLamp() {
+  const db = openOmsDb();
+  const z = db
+    .prepare(
+      `INSERT INTO zamowienia (sklep,zrodlo_id,numer,utworzone_at,kwota_brutto,klient_json,metoda_wysylki,metoda_wysylki_nazwa)
+      VALUES ('allegro_swietlik',11,'LAMPA-11','${UTWORZONA}','0',?,'allegro_kurier_dpd','Allegro Kurier DPD')`,
+    )
+    .run(JSON.stringify({ first_name: 'Iga', last_name: 'Kloszowa', login: 'kinkiet_iga' }));
+  const zid = Number(z.lastInsertRowid);
+  const p = db
+    .prepare(
+      `INSERT INTO przesylki (zamowienie_id,kurier,status,numer_listu,utworzona_at,carrier_allegro)
+      VALUES (?,'allegro_wza','nadana','AD-LAMPA','${UTWORZONA}','DPD')`,
+    )
+    .run(zid);
+  return { db, zid, pid: Number(p.lastInsertRowid) };
+}
+
+const odEncji = (s) =>
+  s
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+
+// Pola, które przeglądarka wysłałaby z formularza wyboru bez dotykania czegokolwiek.
+function polaFormularza(html, akcja) {
+  const formularz = html.match(new RegExp(`<form[^>]*action="${akcja}"[\\s\\S]*?</form>`))?.[0] ?? '';
+  const pola = {};
+  const dodaj = (k, v) => {
+    pola[k] = k in pola ? [].concat(pola[k], v) : v;
+  };
+  for (const tag of formularz.match(/<input\b[^>]*>/g) ?? []) {
+    const nazwa = tag.match(/\bname="([^"]*)"/)?.[1];
+    if (!nazwa || /\bdisabled\b/.test(tag)) continue;
+    dodaj(nazwa, odEncji(tag.match(/\bvalue="([^"]*)"/)?.[1] ?? ''));
+  }
+  for (const [, nazwa, opcje] of formularz.matchAll(/<select\b[^>]*name="([^"]*)"[^>]*>([\s\S]*?)<\/select>/g)) {
+    const wybrana =
+      opcje.match(/<option value="([^"]*)" selected>/)?.[1] ?? opcje.match(/<option value="([^"]*)"/)?.[1];
+    dodaj(nazwa, odEncji(wybrana ?? ''));
+  }
+  return pola;
+}
+
+const serwerLamp = (db, podjazdy, nadawca = NADAWCA_LAMP) =>
+  buildOmsServer({ db, config: { auth: { user: 'adam', pass: 'x' }, nadawca }, podjazdy });
+
+it('ekran wyboru: tabela paczek z linkiem do zamówienia, etykietą konta i adresem jedną linią', async () => {
+  const { db, zid, pid } = bazaLamp();
+  const app = serwerLamp(db, {});
+  const ekran = await app.inject({ method: 'GET', url: `/przesylki/podjazdy?ids=${pid}`, headers: auth });
+  expect(ekran.statusCode).toBe(200);
+  const html = ekran.body;
+  expect(html).toMatch(
+    /<table[\s\S]*<th[^>]*>Zamówienie<\/th>[\s\S]*Kupujący[\s\S]*Usługa[\s\S]*Numer listu[\s\S]*Konto/,
+  );
+  expect(html).toContain(`<a class="link-numer" title="LAMPA-11" href="/zamowienia/${zid}">LAMPA-11</a>`);
+  expect(html).toContain('Iga Kloszowa');
+  expect(html).toMatch(/class="plakietka plakietka--dpd"[^>]*>Allegro Kurier DPD</);
+  expect(html).toContain('AD-LAMPA');
+  expect(html).toContain('Allegro swietlik_pl');
+  expect(html).not.toContain('allegro_swietlik');
+  expect(html).toContain('Pracownia Półcień, Abażurowa 7, 30-001 Kraków · 500600700 · biuro@polcien.example');
+  expect(html).toMatch(/<details class="podjazdy-adres-zmien">\s*<summary[^>]*>Zmień<\/summary>/);
+  expect(html).toMatch(/<label[^>]*>\s*Dzień odbioru\s*<input type="date" name="data"/);
+  expect(html).toMatch(/<select name="countryCode"[^>]*>[\s\S]*<option value="PL" selected>Polska<\/option>/);
+  expect(html).toContain('<option value="DE">Niemcy</option>');
+  expect(html).not.toContain('Sprawdź adres odbioru');
+  await app.close();
+});
+
+it('formularz wyboru bez rozwijania adresu wysyła adres domyślny', async () => {
+  const { db, pid } = bazaLamp();
+  const podjazdy = {
+    przygotuj: vi.fn(async ({ adres, data }) => ({ id: 'p-lamp', data, adres, grupy: [], wygasaAt: UTWORZONA })),
+  };
+  const app = serwerLamp(db, podjazdy);
+  const ekran = await app.inject({ method: 'GET', url: `/przesylki/podjazdy?ids=${pid}`, headers: auth });
+  const pola = polaFormularza(ekran.body, '/przesylki/podjazdy/podglad');
+  expect(pola.ids).toBe(String(pid));
+  const podglad = await app.inject({
+    method: 'POST',
+    url: '/przesylki/podjazdy/podglad',
+    headers: { ...auth, origin: 'http://localhost' },
+    payload: pola,
+  });
+  expect(podglad.statusCode).toBe(200);
+  expect(podjazdy.przygotuj).toHaveBeenCalledWith(expect.objectContaining({ ids: [pid], adres: ADRES_LAMP }));
+  await app.close();
+});
+
+it('niekompletny adres domyślny ma pola odbioru rozwinięte od razu', async () => {
+  const { db, pid } = bazaLamp();
+  const app = serwerLamp(db, {}, { ...NADAWCA_LAMP, email: undefined });
+  const ekran = await app.inject({ method: 'GET', url: `/przesylki/podjazdy?ids=${pid}`, headers: auth });
+  expect(ekran.body).toMatch(/<details class="podjazdy-adres-zmien" open>/);
+  await app.close();
+});
+
+it('powrót „Zmień dzień lub adres” otwiera wybór z tymi samymi paczkami, dniem i adresem', async () => {
+  const { db, pid } = bazaLamp();
+  const app = serwerLamp(db, {});
+  const zmieniony = { ...ADRES_LAMP, street: 'Kloszowa 3', city: 'Tarnów', postalCode: '33-100' };
+  const zapytanie = new URLSearchParams({ ids: String(pid), data: '2099-03-04', ...zmieniony });
+  const ekran = await app.inject({ method: 'GET', url: `/przesylki/podjazdy?${zapytanie}`, headers: auth });
+  expect(ekran.statusCode).toBe(200);
+  const pola = polaFormularza(ekran.body, '/przesylki/podjazdy/podglad');
+  expect(pola).toEqual({ ids: String(pid), data: '2099-03-04', ...zmieniony });
+  expect(ekran.body).toContain('Pracownia Półcień, Kloszowa 3, 33-100 Tarnów');
+  await app.close();
+});
+
+it('podgląd: nagłówek grupy, konto etykietą, termin po polsku, paczki z zamówieniem i bez formularza przy wyłączonym zamawianiu', async () => {
+  const { db, zid, pid } = bazaLamp();
+  const termin = { date: '2099-03-04', minTime: '13:00', maxTime: '17:00' };
+  const podjazdy = {
+    przygotuj: vi.fn(async () => ({
+      id: 'p-lamp',
+      data: '2099-03-04',
+      adres: ADRES_LAMP,
+      wygasaAt: '2099-03-03T14:48:00Z',
+      grupy: [
+        {
+          id: 'one',
+          kanal: 'allegro_swietlik',
+          etykieta: 'Allegro One Box, One Kurier',
+          kurierOdbierajacy: 'ALLEGRO_ONE_KURIER',
+          moznaZlecac: true,
+          przesylki: [{ przesylkaId: pid, numerListu: 'AD-LAMPA' }],
+          terminy: [termin, { date: '2099-03-04' }],
+        },
+        {
+          id: 'dpd',
+          kanal: 'allegro_polcien2',
+          etykieta: 'Allegro Kurier DPD',
+          kurierOdbierajacy: 'DPD',
+          moznaZlecac: false,
+          przesylki: [{ przesylkaId: pid, numerListu: 'AD-LAMPA' }],
+          terminy: [termin],
+        },
+        {
+          id: 'inna',
+          kanal: 'allegro_polcien2',
+          etykieta: 'Allegro Paczkomaty',
+          kurierOdbierajacy: null,
+          moznaZlecac: false,
+          przesylki: [{ przesylkaId: pid, numerListu: 'AD-LAMPA' }],
+          terminy: [termin],
+        },
+      ],
+    })),
+  };
+  const app = serwerLamp(db, podjazdy);
+  const r = await app.inject({
+    method: 'POST',
+    url: '/przesylki/podjazdy/podglad',
+    headers: { ...auth, origin: 'http://localhost' },
+    payload: { ids: String(pid), data: '2099-03-04', ...ADRES_LAMP },
+  });
+  expect(r.statusCode).toBe(200);
+  const html = r.body;
+  expect(html).toContain('<h3>Allegro One Box, One Kurier</h3>');
+  expect(html).toContain('Konto: Allegro swietlik_pl · Paczki: 1 · Odbierze: Allegro One Kurier');
+  expect(html).toContain('Konto: Allegro Półcień Druga · Paczki: 1 · Odbierze: DPD');
+  expect(html).not.toMatch(/allegro_swietlik|allegro_polcien2/);
+  expect(html).toContain('>śr 4.3.2099, 13:00–17:00</option>');
+  expect(html).toContain('>śr 4.3.2099 — godzinę ustali przewoźnik</option>');
+  expect(html).toContain(`AD-LAMPA · <a class="link-numer" title="LAMPA-11" href="/zamowienia/${zid}">LAMPA-11</a>`);
+  expect(html.match(/action="\/przesylki\/podjazdy\/zlec"/g)).toHaveLength(1);
+  expect(html.match(/Zamawianie z OMS wyłączone/g)).toHaveLength(2);
+  expect(html).not.toContain('jeszcze wyłączone');
+  expect(html).not.toContain('Każdą grupę zatwierdzasz osobno');
+  expect(html).toContain('Terminy ważne do 3 marca 2099 15:48');
+  const zmien = html.match(/<a[^>]*href="(\/przesylki\/podjazdy\?[^"]*)"[^>]*>Zmień dzień lub adres<\/a>/)?.[1];
+  expect(zmien).toBeTruthy();
+  const parametry = new URLSearchParams(odEncji(zmien.split('?')[1]));
+  expect(parametry.getAll('ids')).toEqual([String(pid)]);
+  expect(Object.fromEntries(parametry)).toEqual({ ids: String(pid), data: '2099-03-04', ...ADRES_LAMP });
+  await app.close();
+});
+
+it('wynik podjazdu: stan po polsku, identyfikatory w szczegółach technicznych', async () => {
+  const db = openOmsDb();
+  const podjazdy = {
+    sprawdz: vi.fn(async () => ({
+      id: 5,
+      stan: 'nieznany',
+      command_id: 'komenda-lampa',
+      pickup_id: 'odbior-lampa',
+      carrier_pickup_id: 'przewoznik-lampa',
+      pickup_carrier: 'ALLEGRO_ONE_KURIER',
+    })),
+  };
+  const app = serwerLamp(db, podjazdy);
+  const r = await app.inject({ method: 'GET', url: '/przesylki/podjazdy/5', headers: auth });
+  expect(r.statusCode).toBe(200);
+  expect(r.body).toContain('Nieustalony');
+  expect(r.body).not.toMatch(/Stan zlecenia: nieznany/);
+  expect(r.body).toMatch(
+    /<details[^>]*>\s*<summary[^>]*>Szczegóły techniczne<\/summary>[\s\S]*komenda-lampa[\s\S]*odbior-lampa[\s\S]*przewoznik-lampa[\s\S]*<\/details>/,
+  );
+  expect(r.body).not.toContain('Potwierdzenie podjazdu nie jest jeszcze potwierdzeniem');
   await app.close();
 });

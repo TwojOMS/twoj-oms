@@ -85,37 +85,42 @@ const usluga = (db, allegro) => {
   return createPodjazdy({ db, teraz: zegar, allegroDla: () => allegro, uuid: () => `uuid-${++i}` });
 };
 
-describe('Allegro One — kurier odbierający i osobne ustawienie', () => {
+describe('Allegro One — zlecanie bez ustawienia, DPD za swoim wpisem', () => {
   it.each([
     ['One Kurier', ONE_KURIER],
     ['One Box, One Kurier', ONE_BOX],
   ])(
-    '%s z transportem ALLEGRO_ONE_KURIER: zlecanie tylko przy włączonym podjazdy.allegro.one.aktywne',
+    '%s z transportem ALLEGRO_ONE_KURIER: zlecalne bez wpisu, przy wpisie One „0” i przy włączonym DPD',
     async (_n, metoda) => {
       const uslugi = { 'shipment-1': [metoda, ['ALLEGRO_ONE_KURIER']], 'shipment-2': [metoda, ['ALLEGRO_ONE_KURIER']] };
       const { db, ids } = dane(uslugi);
       const s = usluga(db, klient(uslugi));
-      const wylaczone = await s.przygotuj({ ids, data: '2026-09-23', adres });
-      expect(wylaczone.grupy).toHaveLength(1);
-      expect(wylaczone.grupy[0].kurierOdbierajacy).toBe('ALLEGRO_ONE_KURIER');
-      expect(wylaczone.grupy[0].moznaZlecac).toBe(false);
-      // Włączony sam DPD nie odblokowuje One.
+      const bezWpisu = await s.przygotuj({ ids, data: '2026-09-23', adres });
+      expect(bezWpisu.grupy).toHaveLength(1);
+      expect(bezWpisu.grupy[0].kurierOdbierajacy).toBe('ALLEGRO_ONE_KURIER');
+      expect(bezWpisu.grupy[0].moznaZlecac).toBe(true);
+      ustaw(db, 'podjazdy.allegro.one.aktywne', '0');
+      expect((await s.przygotuj({ ids, data: '2026-09-23', adres })).grupy[0].moznaZlecac).toBe(true);
       ustaw(db, 'podjazdy.allegro.dpd.aktywne', '1');
-      expect((await s.przygotuj({ ids, data: '2026-09-23', adres })).grupy[0].moznaZlecac).toBe(false);
-      ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
       expect((await s.przygotuj({ ids, data: '2026-09-23', adres })).grupy[0].moznaZlecac).toBe(true);
     },
   );
 
-  it('DPD nietknięte przy wyłączonym One, a włączony One nie odblokowuje DPD', async () => {
+  it('DPD bez wpisu: podgląd bez zlecania i POST odrzucony; wpis One nie odblokowuje DPD', async () => {
     const uslugi = { 'shipment-1': [DPD_WZA, ['DPD']] };
     const { db, ids } = dane(uslugi);
-    const s = usluga(db, klient(uslugi));
+    const allegro = klient(uslugi);
+    const s = usluga(db, allegro);
+    const bezWpisu = await s.przygotuj({ ids, data: '2026-09-23', adres });
+    expect(bezWpisu.grupy[0].kurierOdbierajacy).toBe('DPD');
+    expect(bezWpisu.grupy[0].moznaZlecac).toBe(false);
+    expect(s.pobierzPodglad({ id: bezWpisu.id }).grupy[0].moznaZlecac).toBe(false);
+    await expect(s.zlec({ podgladId: bezWpisu.id, grupaId: bezWpisu.grupy[0].id, termin })).rejects.toThrow(
+      /wstrzymane/,
+    );
+    expect(allegro.zlecPodjazd).not.toHaveBeenCalled();
     ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
-    const tylkoOne = await s.przygotuj({ ids, data: '2026-09-23', adres });
-    expect(tylkoOne.grupy[0].kurierOdbierajacy).toBe('DPD');
-    expect(tylkoOne.grupy[0].moznaZlecac).toBe(false);
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '0');
+    expect((await s.przygotuj({ ids, data: '2026-09-23', adres })).grupy[0].moznaZlecac).toBe(false);
     ustaw(db, 'podjazdy.allegro.dpd.aktywne', '1');
     expect((await s.przygotuj({ ids, data: '2026-09-23', adres })).grupy[0].moznaZlecac).toBe(true);
   });
@@ -128,7 +133,6 @@ describe('Allegro One — kurier odbierający i osobne ustawienie', () => {
   ])('%s: brak kuriera, bez zlecania', async (_n, metoda, transport) => {
     const uslugi = { 'shipment-1': [metoda, transport] };
     const { db, ids } = dane(uslugi);
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
     ustaw(db, 'podjazdy.allegro.dpd.aktywne', '1');
     const podglad = await usluga(db, klient(uslugi)).przygotuj({ ids, data: '2026-09-23', adres });
     expect(podglad.grupy[0].kurierOdbierajacy).toBeNull();
@@ -142,7 +146,6 @@ describe('Allegro One — kurier odbierający i osobne ustawienie', () => {
       'shipment-3': [ONE_KURIER, ['ALLEGRO_ONE_KURIER']],
     };
     const { db, ids } = dane(uslugi);
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
     const podglad = await usluga(db, klient(uslugi)).przygotuj({ ids, data: '2026-09-23', adres });
     expect(
       podglad.grupy.map((g) => [g.kurierOdbierajacy, g.przesylki.map((p) => p.shipmentId), g.moznaZlecac]),
@@ -152,16 +155,29 @@ describe('Allegro One — kurier odbierający i osobne ustawienie', () => {
     ]);
   });
 
-  it('wyłączenie One po podglądzie wstrzymuje zlecenie (podgląd i POST)', async () => {
+  it('podgląd One zapisany przy wpisie One „0” pozostaje zlecalny (podgląd i POST)', async () => {
     const uslugi = { 'shipment-1': [ONE_KURIER, ['ALLEGRO_ONE_KURIER']] };
     const { db, ids } = dane(uslugi);
     const allegro = klient(uslugi);
     const s = usluga(db, allegro);
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
+    ustaw(db, 'podjazdy.allegro.one.aktywne', '0');
+    const podglad = await s.przygotuj({ ids, data: '2026-09-23', adres });
+    expect(podglad.grupy[0].moznaZlecac).toBe(true);
+    expect(s.pobierzPodglad({ id: podglad.id }).grupy[0].moznaZlecac).toBe(true);
+    await s.zlec({ podgladId: podglad.id, grupaId: podglad.grupy[0].id, termin, kto: 'test' });
+    expect(allegro.zlecPodjazd).toHaveBeenCalledTimes(1);
+  });
+
+  it('wyłączenie DPD po podglądzie wstrzymuje zlecenie (podgląd i POST)', async () => {
+    const uslugi = { 'shipment-1': [DPD_WZA, ['DPD']] };
+    const { db, ids } = dane(uslugi);
+    const allegro = klient(uslugi);
+    const s = usluga(db, allegro);
     ustaw(db, 'podjazdy.allegro.dpd.aktywne', '1');
     const podglad = await s.przygotuj({ ids, data: '2026-09-23', adres });
     expect(podglad.grupy[0].moznaZlecac).toBe(true);
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '0');
+    expect(s.pobierzPodglad({ id: podglad.id }).grupy[0].moznaZlecac).toBe(true);
+    ustaw(db, 'podjazdy.allegro.dpd.aktywne', '0');
     expect(s.pobierzPodglad({ id: podglad.id }).grupy[0].moznaZlecac).toBe(false);
     await expect(s.zlec({ podgladId: podglad.id, grupaId: podglad.grupy[0].id, termin })).rejects.toThrow(/wstrzymane/);
     expect(allegro.zlecPodjazd).not.toHaveBeenCalled();
@@ -190,7 +206,6 @@ describe('puste pickupTimes — zlecenie z samą datą', () => {
     const { db, ids } = dane(uslugi);
     const allegro = klient(uslugi, { terminy: () => [] });
     const s = usluga(db, allegro);
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
     const podglad = await s.przygotuj({ ids, data: '2026-09-23', adres });
     const g = podglad.grupy[0];
     expect(g.terminy).toEqual([{ date: '2026-09-23' }]);
@@ -222,7 +237,6 @@ describe('puste pickupTimes — zlecenie z samą datą', () => {
     const { db, ids } = dane(uslugi);
     const allegro = klient(uslugi, { terminy: () => [] });
     const s = usluga(db, allegro);
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
     const podglad = await s.przygotuj({ ids, data: '2026-09-23', adres });
     await expect(s.zlec({ podgladId: podglad.id, grupaId: podglad.grupy[0].id, termin })).rejects.toThrow(
       /nie pochodzi/,
@@ -234,7 +248,6 @@ describe('puste pickupTimes — zlecenie z samą datą', () => {
     const { db, ids } = dane(uslugi);
     const allegro = klient(uslugi, { terminy: () => [] });
     const s = usluga(db, allegro);
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
     const podglad = await s.przygotuj({ ids, data: '2026-09-23', adres });
     allegro.pobierzPropozycjePodjazdu.mockImplementationOnce(async ({ shipmentIds, address }) => [
       {
@@ -275,8 +288,8 @@ describe('puste pickupTimes — zlecenie z samą datą', () => {
   it('domena: termin samej daty mija o północy; opis terminu bez „undefined”', () => {
     expect(podjazdPoTerminie({ date: '2026-09-23' }, '2026-09-23T21:00:00Z')).toBe(false);
     expect(podjazdPoTerminie({ date: '2026-09-23' }, '2026-09-23T22:30:00Z')).toBe(true);
-    expect(opisTerminu({ date: '2026-09-23' })).toBe('2026-09-23 — godzinę ustali przewoźnik');
-    expect(opisTerminu(termin)).toBe('2026-09-23, 10:00–14:00');
+    expect(opisTerminu({ date: '2026-09-23' })).toBe('śr 23.9.2026 — godzinę ustali przewoźnik');
+    expect(opisTerminu(termin)).toBe('śr 23.9.2026, 10:00–14:00');
     expect(nazwaKuriera('ALLEGRO_ONE_KURIER')).toBe('Allegro One Kurier');
     expect(nazwaKuriera('DPD')).toBe('DPD');
   });
@@ -321,13 +334,11 @@ describe('ekran podglądu dla grupy One', () => {
       payload: { ids: '1', data: '2026-09-23', ...adres },
     });
     expect(r.statusCode).toBe(200);
-    expect(r.body).toContain('Przesyłki odbierze: <strong>Allegro One Kurier</strong>');
-    expect(r.body).toContain(
-      'Przesyłki odbierze <strong>Allegro One Kurier</strong>. Zlecanie podjazdów z OMS jest jeszcze wyłączone.',
-    );
+    expect(r.body.match(/Odbierze: Allegro One Kurier/g)).toHaveLength(2);
+    expect(r.body).toContain('Zamawianie z OMS wyłączone');
     expect(r.body).not.toContain('ALLEGRO_ONE_KURIER');
     expect(r.body).toContain(
-      'value="{&#34;date&#34;:&#34;2026-09-23&#34;}">2026-09-23 — godzinę ustali przewoźnik</option>',
+      'value="{&#34;date&#34;:&#34;2026-09-23&#34;}">śr 23.9.2026 — godzinę ustali przewoźnik</option>',
     );
     expect(r.body).not.toContain('undefined');
     await app.close();
@@ -388,7 +399,6 @@ describe('atrapa Allegro piaskownicy — podjazdy One', () => {
 
   it('pełny obieg z usługą: zlecenie, stan SUCCESS i szczegóły potwierdzają podjazd One', async () => {
     const db = bazaDemo();
-    ustaw(db, 'podjazdy.allegro.one.aktywne', '1');
     const a = atrapa(db);
     const s = createPodjazdy({ db, teraz: zegar, allegroDla: () => a });
     const ids = db
@@ -414,7 +424,7 @@ describe('atrapa Allegro piaskownicy — podjazdy One', () => {
 });
 
 describe('demo — paczki One gotowe do podjazdu', () => {
-  it('dwie paczki WzA One w jednym zamówieniu, ustawienie One włączone, DPD nie; atrapa widzi transport One', async () => {
+  it('dwie paczki WzA One w jednym zamówieniu, DPD bez wpisu zlecania; atrapa widzi transport One', async () => {
     const { utworzBazeDemo } = await import('../../../scripts/demo-dane.mjs');
     const fs = await import('node:fs');
     const os = await import('node:os');
@@ -438,7 +448,6 @@ describe('demo — paczki One gotowe do podjazdu', () => {
       ).toBe(true);
       expect(one[0].metoda_wysylki_nazwa).toBe('Allegro One Box, One Kurier');
       const ustawienie = (k) => db.prepare('SELECT wartosc FROM ustawienia WHERE klucz = ?').get(k)?.wartosc;
-      expect(ustawienie('podjazdy.allegro.one.aktywne')).toBe('1');
       expect(ustawienie('podjazdy.allegro.dpd.aktywne')).toBeUndefined();
       const a = createAtrapaAllegro({ db, kanal: one[0].sklep, env: ENV_DEMO, log: () => {} });
       const zasob = await a.pobierzPrzesylkeWza(one[0].id_przesylki_kuriera);

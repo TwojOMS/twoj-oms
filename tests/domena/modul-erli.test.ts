@@ -32,6 +32,8 @@ it('umiejętności ERLI odpowiadają katalogowi', async () => {
     terminWysylki: true,
     scalanie: false,
     stany: 'produkty',
+    zwroty: 'z_zamowienia',
+    zwrotPieniedzy: false,
     odczytOfert: true,
     wystawOferte: true,
     zmienOferte: true,

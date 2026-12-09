@@ -1,0 +1,18 @@
+{
+  "id": 4711,
+  "number": "4711",
+  "status": "completed",
+  "currency": "PLN",
+  "date_created_gmt": "2026-11-03T09:15:00",
+  "total": "389.00",
+  "shipping_total": "20.00",
+  "payment_method": "przelewy24",
+  "line_items": [
+    { "id": 901, "name": "Lampa stołowa Gliwka", "product_id": 120, "variation_id": 0, "quantity": 1, "total": "249.00", "sku": "LMP-STO-001", "price": 249 },
+    { "id": 902, "name": "Abażur lniany 30 cm", "product_id": 131, "variation_id": 0, "quantity": 2, "total": "120.00", "sku": "ABZ-LEN-030", "price": 60 }
+  ],
+  "refunds": [
+    { "id": 5120, "reason": "Pęknięty klosz w dostawie", "total": "-60.00" },
+    { "id": 5134, "reason": "", "total": "-249.5" }
+  ]
+}

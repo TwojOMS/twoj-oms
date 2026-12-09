@@ -2602,6 +2602,67 @@ async function wypelnijMagazyn(db, { dzis, koniecDnia }) {
   };
 }
 
+// Surowe zamówienia kanałów demo w kształcie odczytu kanału, złożone z tego, co demo już zapisało (bez losowania).
+// Allegro: identyfikator, płatność, linie formularza zakupowego (`id` linii = `zrodlo_id` pozycji) i koszt dostawy
+// — z nich zgłoszenia zwrotu dopasowują pozycje, a zlecenie zwrotu pieniędzy bierze płatność i linie.
+// Woo: dwa ostatnie wysłane, opłacone zamówienia bez zwrotu w OMS dostają po jednym zwrocie pieniędzy wykonanym
+// w sklepie (`refunds`, kwota ujemnym tekstem jak w REST WooCommerce).
+function surowePoZamowieniachDemo(db) {
+  const pozycjeSklepu = db.prepare(
+    "SELECT zrodlo_id, oferta_id, nazwa, ilosc, cena_brutto FROM pozycje WHERE zamowienie_id = ? AND zrodlo = 'sklep' ORDER BY zrodlo_id, id",
+  );
+  const zapisz = db.prepare('UPDATE zamowienia SET surowe_json = ? WHERE id = ?');
+  const pln = (amount) => ({ amount: String(amount), currency: 'PLN' });
+  for (const [nr, kanal] of KANALY.filter((k) => k.typ === 'allegro')
+    .map((k) => k.klucz)
+    .entries()) {
+    const zamowienia = db
+      .prepare(
+        'SELECT id, zrodlo_id, pobranie, oplacone_at, kwota_brutto, koszt_dostawy_brutto FROM zamowienia WHERE sklep = ? ORDER BY id',
+      )
+      .all(kanal);
+    for (const z of zamowienia) {
+      const idPlatnosci = `a11e9000-000${nr}-4000-8000-${String(z.zrodlo_id).padStart(12, '0')}`;
+      const surowe = {
+        demo: true,
+        id: String(z.zrodlo_id),
+        // Pobranie nie ma wpłaty online; nieopłacone zamówienie — jeszcze bez kwoty wpłaconej.
+        payment: z.pobranie
+          ? { id: idPlatnosci, type: 'CASH_ON_DELIVERY' }
+          : {
+              id: idPlatnosci,
+              type: 'ONLINE',
+              ...(z.oplacone_at ? { paidAmount: pln(z.kwota_brutto) } : {}),
+            },
+        lineItems: pozycjeSklepu.all(z.id).map((p) => ({
+          id: String(p.zrodlo_id),
+          offer: { id: p.oferta_id == null ? null : String(p.oferta_id), name: p.nazwa },
+          quantity: Number(p.ilosc),
+          price: pln(p.cena_brutto),
+        })),
+        delivery: { cost: pln(z.koszt_dostawy_brutto ?? '0.00') },
+      };
+      zapisz.run(JSON.stringify(surowe), z.id);
+    }
+  }
+  const woo = KANALY.find((k) => k.typ === 'woo').klucz;
+  const zRefundem = db
+    .prepare(
+      `SELECT z.id, z.zrodlo_id FROM zamowienia z
+        WHERE z.sklep = ? AND z.anulowane = 0 AND z.wyslane_at IS NOT NULL AND z.oplacone_at IS NOT NULL
+          AND z.zwrot_at IS NULL AND NOT EXISTS (SELECT 1 FROM zwroty w WHERE w.zamowienie_id = z.id)
+        ORDER BY z.zrodlo_id DESC LIMIT 2`,
+    )
+    .all(woo);
+  const powody = ['Klosz pęknięty w transporcie', ''];
+  for (const [i, z] of zRefundem.entries()) {
+    const [p] = pozycjeSklepu.all(z.id);
+    if (!p) continue;
+    const refund = { id: 7000 + Number(z.zrodlo_id), reason: powody[i], total: `-${p.cena_brutto}` };
+    zapisz.run(JSON.stringify({ demo: true, refunds: [refund] }), z.id);
+  }
+}
+
 export async function utworzBazeDemo({ baza, ziarno = 72, dzis, teraz, env = ENV_DEMO }) {
   const koniecDnia = terazDemo(dzis, teraz);
   const uruchomiono = Date.now();
@@ -2622,6 +2683,7 @@ export async function utworzBazeDemo({ baza, ziarno = 72, dzis, teraz, env = ENV
     const wynik = wypelnijPodstaweDemo(db, { ziarno, dzis, koniecDnia, env, pelneRozmowy });
     wynik.magazyn = await wypelnijMagazyn(db, { dzis, koniecDnia });
     wynik.rozliczenia = await rozliczeniaPrz160(db, { dzis, koniecDnia, env });
+    surowePoZamowieniachDemo(db);
     if (pelneRozmowy)
       await zasiejRozmowyDemo(db, {
         chwila: chwilaRozmow,

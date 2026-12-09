@@ -140,11 +140,13 @@ describe('wspolne sprawdzenie uprawnienia', () => {
     expect(maDostepDoAdresu(konto(), '/api/zamowienia')).toBe(false);
   });
 
-  it('trzy bezlinkowe zakresy dokumentow zachowuja kontekst Sprzedazy', () => {
-    for (const klucz of ['faktury-zamowienia', 'zwroty-zamowienia', 'pozostale-dokumenty-zamowienia']) {
+  it('dwa bezlinkowe zakresy dokumentow i lista zwrotow zachowuja kontekst Sprzedazy', () => {
+    for (const klucz of ['faktury-zamowienia', 'pozostale-dokumenty-zamowienia']) {
       const ekran = ekrany().find((pozycja) => pozycja.klucz === klucz);
       expect(ekran).toMatchObject({ href: null, nawigacja: { dzial: 'sprzedaz' } });
     }
+    const zwroty = ekrany().find((pozycja) => pozycja.klucz === 'zwroty-zamowienia');
+    expect(zwroty).toMatchObject({ href: '/zwroty', nawigacja: { dzial: 'sprzedaz' } });
   });
 });
 

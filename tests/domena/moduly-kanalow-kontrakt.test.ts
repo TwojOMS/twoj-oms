@@ -43,6 +43,8 @@ it.each([
       terminWysylki: false,
       scalanie: true,
       stany: 'produkty',
+      zwroty: 'z_zamowienia',
+      zwrotPieniedzy: false,
       cenyZOms: true,
       statusZOms: true,
     },
@@ -68,6 +70,8 @@ it.each([
       terminWysylki: true,
       scalanie: false,
       stany: 'oferty',
+      zwroty: 'api',
+      zwrotPieniedzy: true,
       odczytOfert: true,
       wystawOferte: true,
       zmienOferte: true,
@@ -106,6 +110,20 @@ it('ceny z OMS deklarują Woo, Allegro i ERLI, status z OMS tylko Woo i Allegro'
   ]);
   expect(TYPY_KANALOW.filter((typ) => modulKanalu(typ).umiejetnosci.statusZOms === true)).toEqual(['woo', 'allegro']);
   expect('statusZOms' in modulKanalu('erli').umiejetnosci).toBe(false);
+});
+
+it('zwroty: każdy kanał deklaruje źródło zgłoszeń, zwrot pieniędzy tylko kanał ze zgłoszeniami przez API', () => {
+  expect(Object.fromEntries(TYPY_KANALOW.map((typ) => [typ, modulKanalu(typ).umiejetnosci.zwroty]))).toEqual({
+    woo: 'z_zamowienia',
+    allegro: 'api',
+    erli: 'z_zamowienia',
+  });
+  expect(TYPY_KANALOW.filter((typ) => modulKanalu(typ).umiejetnosci.zwrotPieniedzy === true)).toEqual(['allegro']);
+  for (const typ of TYPY_KANALOW) {
+    const u = modulKanalu(typ).umiejetnosci;
+    expect(typeof u.zwrotPieniedzy).toBe('boolean');
+    if (u.zwrotPieniedzy) expect(u.zwroty).toBe('api');
+  }
 });
 
 function zmienWoo(zmiany: Partial<OpisKanalu>) {

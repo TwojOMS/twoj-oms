@@ -236,7 +236,7 @@ describe('grupyWspolnychBrakow', () => {
       {
         klucz: 'parametr:257:201',
         etykieta: 'Kolor kloszu',
-        tekst: wiersze[0].bledy[0].tekst,
+        tekst: 'brak parametru „Kolor kloszu”.',
         pole: wiersze[0].bledy[0].pole,
         kartaIds: [1, 2],
       },
@@ -267,7 +267,7 @@ describe('grupyWspolnychBrakow', () => {
       ['vat', [1, 2, 4]],
       ['kategoria-nie-lisc:5', [2, 4]],
     ]);
-    expect(grupy[1]).toMatchObject({ etykieta: 'Stawka VAT', tekst: 'Stawka VAT „7” nie jest obsługiwana' });
+    expect(grupy[1]).toMatchObject({ etykieta: 'Stawka VAT', tekst: 'brak stawki VAT obsługiwanej przez Allegro.' });
   });
 
   it('odmowa bez pola (np. dla nie-admina) nie tworzy grupy', () => {
@@ -399,7 +399,7 @@ describe('zapiszPoprawkiZPodgladu', () => {
       wiersze,
     );
     expect(Object.keys(wynik.bledy)).toEqual(['poprawka_1__szerokosc_cm']);
-    expect(wynik.bledy['poprawka_1__szerokosc_cm']).toContain('brakuje wysokości');
+    expect(wynik.bledy['poprawka_1__szerokosc_cm']).toBe('Brakuje wysokości.');
     expect(stanBazy()).toBe(przed);
   });
 

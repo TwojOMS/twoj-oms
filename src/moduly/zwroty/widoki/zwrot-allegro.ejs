@@ -1,0 +1,36 @@
+<%# Potwierdzenie zwrotu pieniędzy przez Allegro. Niczego nie zapisuje; „Zwróć” wysyła zlecenie. %>
+<%# Identyfikator zlecenia (`command_id`) powstał przy tym renderze — drugi klik tym samym formularzem %>
+<%# trafia w istniejące zlecenie zamiast tworzyć drugie. Bez JavaScriptu, bez nowych reguł CSS. %>
+
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: `Zwrot pieniędzy — zamówienie ${z.numer}`, akcje: include('_naglowek-akcje-zwrot.ejs')}) %>
+
+<section class="panel">
+  <div class="panel-glowa">
+    <h2>Zwrot pieniędzy przez Allegro</h2>
+  </div>
+  <div class="panel-cialo">
+    <div class="metadane">
+      <div><span>Kwota zwrotu</span><span><strong><%= zlotowki(kwotaZl) %></strong></span></div>
+      <div><span>Pozycje</span><span><%= zlotowki(pozycjeZl) %></span></div>
+      <% if (dostawaZl) { %><div><span>Dostawa</span><span><%= zlotowki(dostawaZl) %></span></div><% } %>
+      <div><span>Konto Allegro</span><span><%= konto %></span></div>
+      <div><span>Zamówienie</span><span><%= z.numer %></span></div>
+      <div><span>Kupujący</span><span><%= kupujacy %></span></div>
+      <div><span>Powód</span><span><%= powod %></span></div>
+    </div>
+
+    <% if (mozeAdres(akcja)) { %>
+    <form method="post" action="<%= akcja %>">
+      <% pola.forEach(function (p) { %>
+        <input type="hidden" name="<%= p[0] %>" value="<%= p[1] %>">
+      <% }); %>
+      <input type="hidden" name="command_id" value="<%= commandId %>">
+      <div class="stopka-akcji">
+        <a class="btn btn--drugi" href="<%= adresKarty %>">Wróć do zamówienia</a>
+        <span class="rozpychacz"></span>
+        <button type="submit" class="btn btn--groza">Zwróć <%= zlotowki(kwotaZl) %></button>
+      </div>
+    </form>
+    <% } %>
+  </div>
+</section>

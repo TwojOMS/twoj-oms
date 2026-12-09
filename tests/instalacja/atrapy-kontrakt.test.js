@@ -19,7 +19,14 @@ import { utworzBazeDemo, ENV_DEMO } from '../../scripts/demo-dane.mjs';
 import { katalogWoo, eanDemo, ofertyAllegro } from '../../scripts/demo-dane-katalog.mjs';
 import { createAtrapaInfaktu } from '../../deploy/proba/atrapy/infakt.mjs';
 import { createDpdClient } from '../../src/oms/kurierzy/dpd.js';
-import { createAtrapaDpd, ODMOWY_DPD, zdarzeniaAtrapyDpd, surowaOdpowiedzDpd } from '../../deploy/proba/atrapy/dpd.mjs';
+import {
+  createAtrapaDpd,
+  ODMOWY_DPD,
+  zdarzeniaAtrapyDpd,
+  surowaOdpowiedzDpd,
+  surowaOdpowiedzTerminowDpd,
+  surowaOdpowiedzZamowieniaDpd,
+} from '../../deploy/proba/atrapy/dpd.mjs';
 import { createInpostClient } from '../../src/oms/kurierzy/inpost.js';
 import {
   createAtrapaInpost,
@@ -31,7 +38,16 @@ import { openOmsDb } from '../../src/oms/db/db.ts';
 import { dowodOdbioru } from '../../src/domena/dowod-odbioru.js';
 import { opisKategorii, trescOfertyAllegro } from '../../src/domena/tresc-oferty-allegro.js';
 import { poprawnyEan } from '../../src/domena/ean.js';
-import { createAtrapaWoo, createAtrapaAllegro, ODMOWY_WOO, ODMOWY_ALLEGRO } from '../../deploy/proba/atrapy/kanaly.mjs';
+import {
+  createAtrapaWoo,
+  createAtrapaAllegro,
+  zbudujAtrapyKanalow,
+  ODMOWY_WOO,
+  ODMOWY_ALLEGRO,
+} from '../../deploy/proba/atrapy/kanaly.mjs';
+import { wczytajTokeny } from '../../src/oms/db/tokeny.js';
+import { uprawnieniaZTokenu } from '../../src/domena/uprawnienia-kanalu.js';
+import { groszeZKwoty } from '../../src/domena/kwota.js';
 import { createMailer } from '../../src/core/poczta/smtp.js';
 import { createGusClient, METODY_GUS } from '../../src/oms/gus/client.js';
 import { createAtrapaGus } from '../../deploy/proba/atrapy/gus.mjs';
@@ -797,6 +813,49 @@ describe('komplet metod', () => {
     expect(() => createAtrapaDpd({ env: {} })).toThrow('OMS_TRYB=proba');
   });
 
+  it('atrapa DPD: terminy odbioru i zamówienie kuriera — to samo, co prawdziwy klient czyta z jej surowej odpowiedzi', async () => {
+    const opcje = {
+      url: 'https://x.invalid',
+      login: 'login-atrapy',
+      haslo: 'haslo-atrapy',
+      fid: '424242',
+      infoUrl: '',
+      channel: '',
+      nadawca: { nazwa: 'Pracownia Półcień', ulica: 'Lampowa 1', kod: '00-950', miasto: 'Warszawa' },
+    };
+    const atrapa = createAtrapaDpd({ env: ENV_DEMO })(opcje);
+    const terminy = await atrapa.terminyOdbioru({ kod: '00-950', kraj: 'PL' });
+    expect(terminy.przedzialy.map((p) => p.range)).toEqual(['10:00-13:00', '13:00-16:00']);
+    const zPrawdziwego = (xml) =>
+      createDpdClient({ ...opcje, fetchImpl: async () => new Response(xml, { status: 200 }) });
+    expect(await zPrawdziwego(surowaOdpowiedzTerminowDpd()).terminyOdbioru({ kod: '00-950', kraj: 'PL' })).toEqual(
+      terminy,
+    );
+
+    const zlecenie = {
+      dzien: '2026-12-10',
+      od: '10:00',
+      do: '13:00',
+      nadawca: {
+        name: 'Pracownia Półcień',
+        street: 'Lampowa 1',
+        postalCode: '00-950',
+        city: 'Warszawa',
+        countryCode: 'PL',
+        phone: '500600700',
+      },
+      paczki: { liczba: 1, wagaLaczna: 2, wagaMax: 2, dlugoscMax: 40, szerokoscMax: 30, wysokoscMax: 20 },
+    };
+    const zamowienie = await atrapa.zamowKuriera(zlecenie);
+    expect(zamowienie).toMatchObject({ stan: 'potwierdzony', status: 'OK' });
+    expect(zamowienie.numer).toMatch(/^\d+$/);
+    expect(await zPrawdziwego(surowaOdpowiedzZamowieniaDpd(zamowienie.numer)).zamowKuriera(zlecenie)).toEqual(
+      zamowienie,
+    );
+    const drugie = await atrapa.zamowKuriera(zlecenie);
+    expect(drugie.numer).not.toBe(zamowienie.numer);
+  });
+
   // Kurier InPost z Ustawień w piaskownicy.
   it('atrapa InPost ma każdą metodę createInpostClient; nadanie odmawia 400, sprawdzenie nie wychodzi do sieci', async () => {
     const opcje = {
@@ -1446,5 +1505,227 @@ describe('atrapa ofert Allegro', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// Zgłoszenia zwrotów, rabaty i zwrot pieniędzy w atrapie Allegro — z zamówień demo kanału, bez losowania.
+describe('atrapa Allegro — zwroty kupujących', () => {
+  const DOBA = 24 * 3600 * 1000;
+  const TERAZ = new Date(`${DZIS}T12:00:00.000Z`);
+  const STATUSY_FIXTURY = [
+    'CREATED',
+    'IN_TRANSIT',
+    'DELIVERED',
+    'FINISHED',
+    'COMMISSION_REFUNDED',
+    'REJECTED',
+    'SOME_NEW_STATUS',
+  ];
+  const odPoczatku = { utworzoneOd: '2000-01-01T00:00:00Z' };
+  const atrapa = (baza = db, kanal = 'allegro', zegar = TERAZ) =>
+    createAtrapaAllegro({ db: baza, kanal, env: ENV_DEMO, log: ciche, teraz: () => zegar });
+  const kopie = [];
+  const kopia = () => {
+    const plik = path.join(katalog, `zwroty-${kopie.length}.sqlite`);
+    db.exec(`VACUUM INTO '${plik}'`);
+    const baza = new DatabaseSync(plik);
+    kopie.push(baza);
+    return baza;
+  };
+  afterAll(() => kopie.forEach((b) => b.close()));
+
+  it('oddaje 7 zgłoszeń o statusach fixtury i ósme archiwalne, zbudowane z zamówień demo kanału', async () => {
+    const { customerReturns, count } = await atrapa().pobierzZwrotyKupujacych(odPoczatku);
+    expect(count).toBe(8);
+    expect(customerReturns.map((z) => z.status).sort()).toEqual([...STATUSY_FIXTURY, 'CREATED'].sort());
+    // Lista od najstarszego createdAt, jak w Allegro; archiwalne (70 dni) jest pierwsze.
+    const daty = customerReturns.map((z) => Date.parse(z.createdAt));
+    expect(daty).toEqual([...daty].sort((a, b) => a - b));
+    expect(customerReturns[0]).toMatchObject({
+      status: 'CREATED',
+      createdAt: new Date(Date.parse(`${DZIS}T00:00:00.000Z`) - 70 * DOBA).toISOString(),
+    });
+    expect(new Set(customerReturns.map((z) => z.orderId)).size).toBe(8);
+    expect(new Set(customerReturns.map((z) => z.id)).size).toBe(8);
+    for (const z of customerReturns) {
+      expect(typeof z.orderId).toBe('string');
+      const zam = db.prepare('SELECT id FROM zamowienia WHERE sklep = ? AND zrodlo_id = ?').get('allegro', z.orderId);
+      expect(zam, z.orderId).toBeTruthy();
+      expect(Date.parse(z.updatedAt)).toBeGreaterThanOrEqual(Date.parse(z.createdAt));
+      expect(Date.parse(z.updatedAt)).toBeLessThanOrEqual(TERAZ.getTime());
+      const pozycje = db
+        .prepare("SELECT oferta_id, ilosc FROM pozycje WHERE zamowienie_id = ? AND zrodlo = 'sklep'")
+        .all(zam.id)
+        .map((p) => ({ ...p }));
+      expect(z.items.length).toBeGreaterThan(0);
+      for (const poz of z.items) {
+        expect(pozycje).toContainEqual({ oferta_id: poz.offerId, ilosc: poz.quantity });
+        expect(poz.price).toEqual({ amount: expect.stringMatching(/^\d+(\.\d+)?$/), currency: 'PLN' });
+        expect(poz.reason.type).toEqual(expect.any(String));
+      }
+    }
+    const wg = (status) => customerReturns.find((z) => z.status === status);
+    expect(wg('SOME_NEW_STATUS').items[0].reason.type).toBe('SOME_NEW_REASON');
+    expect(wg('REJECTED').rejection).toMatchObject({ code: 'NO_RETURN_RIGHT' });
+    expect(wg('DELIVERED').parcels.length).toBeGreaterThan(0);
+    // Ten sam stan bazy — ten sam wynik, także kilka godzin później tego samego dnia: daty zgłoszeń nie
+    // przesuwają się z zegarem, więc kursor pollera nie widzi ich przy każdym przebiegu jako zmienionych.
+    expect(await atrapa().pobierzZwrotyKupujacych(odPoczatku)).toEqual({ customerReturns, count });
+    const pozniej = new Date(TERAZ.getTime() + 6 * 3600 * 1000);
+    expect(await atrapa(db, 'allegro', pozniej).pobierzZwrotyKupujacych(odPoczatku)).toEqual({
+      customerReturns,
+      count,
+    });
+  });
+
+  it('kursor updatedAt.gte zawęża listę; podłoga createdAt nie ukrywa archiwalnego; offset stronicuje', async () => {
+    const a = atrapa();
+    const { customerReturns } = await a.pobierzZwrotyKupujacych(odPoczatku);
+    const prog = customerReturns.map((z) => z.updatedAt).sort()[4];
+    const po = await a.pobierzZwrotyKupujacych({ zmienioneOd: prog });
+    expect(po.customerReturns.map((z) => z.id).sort()).toEqual(
+      customerReturns
+        .filter((z) => z.updatedAt >= prog)
+        .map((z) => z.id)
+        .sort(),
+    );
+    expect(po.count).toBe(po.customerReturns.length);
+    expect(po.count).toBeLessThan(8);
+    // Pierwszy przebieg pollera filtruje po dacie najstarszego zamówienia — archiwalne ma się mimo to pojawić.
+    expect((await a.pobierzZwrotyKupujacych({ utworzoneOd: TERAZ.toISOString() })).count).toBe(8);
+    expect(await a.pobierzZwrotyKupujacych({ ...odPoczatku, offset: 8 })).toEqual({ customerReturns: [], count: 8 });
+    expect(await a.pobierzZwrotKupujacego(customerReturns[3].id)).toEqual(customerReturns[3]);
+    await expect(a.pobierzZwrotKupujacego('nie-ma-takiego')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('rabat transakcyjny GRANTED na każdą linię zgłoszenia z odzyskaną prowizją', async () => {
+    const a = atrapa();
+    const { customerReturns } = await a.pobierzZwrotyKupujacych(odPoczatku);
+    const zwrot = customerReturns.find((z) => z.status === 'COMMISSION_REFUNDED');
+    const { id: idZam } = db
+      .prepare('SELECT id FROM zamowienia WHERE sklep = ? AND zrodlo_id = ?')
+      .get('allegro', zwrot.orderId);
+    const linie = db
+      .prepare("SELECT zrodlo_id FROM pozycje WHERE zamowienie_id = ? AND zrodlo = 'sklep'")
+      .all(idZam)
+      .map((p) => String(p.zrodlo_id));
+    const { refundClaims, count } = await a.pobierzRabatyTransakcyjne();
+    expect(count).toBe(refundClaims.length);
+    expect(refundClaims.map((r) => r.lineItem.offer.id).sort()).toEqual(zwrot.items.map((i) => i.offerId).sort());
+    for (const r of refundClaims) {
+      expect(r).toMatchObject({ status: 'GRANTED', type: 'AUTOMATIC', commission: { currency: 'PLN' } });
+      expect(typeof r.commission.amount).toBe('number');
+      expect(r.commission.amount).toBeGreaterThan(0);
+      expect(linie).toContain(r.lineItem.id);
+    }
+    expect(await a.pobierzRabatyTransakcyjne({ offset: count })).toEqual({ refundClaims: [], count });
+  });
+
+  it('z lineItems w surowym zamówieniu wynik jest ten sam co z pozycji OMS', async () => {
+    const baza = kopia();
+    const zgloszenia = await atrapa(baza).pobierzZwrotyKupujacych(odPoczatku);
+    const rabaty = await atrapa(baza).pobierzRabatyTransakcyjne();
+    for (const z of baza.prepare("SELECT id, zrodlo_id FROM zamowienia WHERE sklep = 'allegro'").all()) {
+      const lineItems = baza
+        .prepare(
+          `SELECT zrodlo_id, oferta_id, ilosc, cena_brutto FROM pozycje
+          WHERE zamowienie_id = ? AND zrodlo = 'sklep' ORDER BY zrodlo_id`,
+        )
+        .all(z.id)
+        .map((p) => ({
+          id: String(p.zrodlo_id),
+          offer: { id: p.oferta_id, name: 'Nazwa oferty w Allegro' },
+          quantity: p.ilosc,
+          price: { amount: p.cena_brutto, currency: 'PLN' },
+        }));
+      baza
+        .prepare('UPDATE zamowienia SET surowe_json = ? WHERE id = ?')
+        .run(JSON.stringify({ demo: true, id: String(z.zrodlo_id), lineItems }), z.id);
+    }
+    expect(await atrapa(baza).pobierzZwrotyKupujacych(odPoczatku)).toEqual(zgloszenia);
+    expect(await atrapa(baza).pobierzRabatyTransakcyjne()).toEqual(rabaty);
+  });
+
+  it('zwrot pieniędzy: NEW, przy odczycie SUCCESS; ten sam commandId to ten sam zwrot; ponad wpłatę 422', async () => {
+    const baza = kopia();
+    const a = atrapa(baza);
+    const zam = baza
+      .prepare(
+        "SELECT * FROM zamowienia WHERE sklep = 'allegro' AND anulowane = 0 AND pobranie = 0 ORDER BY zrodlo_id LIMIT 1",
+      )
+      .get();
+    const [linia] = baza
+      .prepare("SELECT zrodlo_id, cena_brutto FROM pozycje WHERE zamowienie_id = ? AND zrodlo = 'sklep' ORDER BY id")
+      .all(zam.id);
+    const orderId = String(zam.zrodlo_id);
+    // Płatność z surowego zamówienia demo — atrapa odmawia płatności spoza zamówienia.
+    const platnosc = JSON.parse(zam.surowe_json).payment.id;
+    const ladunek = (commandId, lineItems) => ({
+      payment: { id: platnosc },
+      order: { id: orderId },
+      commandId,
+      reason: 'REFUND',
+      lineItems,
+    });
+    const sztuka = [{ id: String(linia.zrodlo_id), type: 'QUANTITY', quantity: 1 }];
+    const kwota = (gr) => [
+      { id: String(linia.zrodlo_id), type: 'AMOUNT', value: { amount: (gr / 100).toFixed(2), currency: 'PLN' } },
+    ];
+    const wiersze = (commandId) =>
+      baza.prepare('SELECT count(*) AS n FROM atrapa_zwroty_pieniedzy WHERE command_id = ?').get(commandId).n;
+    const CMD = ['1', '2', '3', '4'].map((n) => `33333333-cccc-4000-8000-00000000000${n}`);
+
+    const zlecony = await a.zlecZwrotPieniedzy(ladunek(CMD[0], sztuka));
+    expect(zlecony).toMatchObject({
+      status: 'NEW',
+      order: { id: orderId },
+      payment: { id: platnosc },
+      totalValue: { amount: (groszeZKwoty(linia.cena_brutto, 'test') / 100).toFixed(2), currency: 'PLN' },
+    });
+    expect(zlecony.id).toEqual(expect.any(String));
+    expect(await a.pobierzZwrotPieniedzy(zlecony.id)).toMatchObject({ id: zlecony.id, status: 'SUCCESS' });
+    // Powtórka z tym samym commandId nie tworzy drugiego zwrotu.
+    expect((await a.zlecZwrotPieniedzy(ladunek(CMD[0], sztuka))).id).toBe(zlecony.id);
+    expect(wiersze(CMD[0])).toBe(1);
+    expect(await a.pobierzZwrotyPieniedzyZamowienia(orderId)).toEqual([
+      expect.objectContaining({ id: zlecony.id, status: 'SUCCESS', order: { id: orderId } }),
+    ]);
+    expect(await a.pobierzZwrotPieniedzy('nie-ma-takiego')).toBeNull();
+
+    // Suma zwrotów ponad wpłatę: 422 z komunikatem dla człowieka, nic nie zapisane.
+    const reszta = groszeZKwoty(zam.kwota_brutto, 'test') - groszeZKwoty(linia.cena_brutto, 'test');
+    const blad = await a.zlecZwrotPieniedzy(ladunek(CMD[1], kwota(reszta + 1))).catch((e) => e);
+    expect(blad.status).toBe(422);
+    expect(blad.message).toMatch(/^Allegro: HTTP 422 przy \/payments\/refunds: \S/);
+    expect(wiersze(CMD[1])).toBe(0);
+    expect((await a.zlecZwrotPieniedzy(ladunek(CMD[2], kwota(reszta)))).status).toBe('NEW');
+    // Nieznana linia zamówienia — 422; obce zamówienie — 404.
+    await expect(
+      a.zlecZwrotPieniedzy(ladunek(CMD[3], [{ id: 'obca-linia', type: 'QUANTITY', quantity: 1 }])),
+    ).rejects.toMatchObject({ status: 422 });
+    await expect(a.zlecZwrotPieniedzy({ ...ladunek(CMD[3], sztuka), order: { id: 'nie-ma' } })).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      a.zlecZwrotPieniedzy({ ...ladunek(CMD[3], sztuka), payment: { id: 'obca-platnosc' } }),
+    ).rejects.toMatchObject({ status: 422 });
+    expect(wiersze(CMD[3])).toBe(0);
+  });
+
+  it('główne konto ma zakresy payments, Outlet nie ma ich ani zgłoszeń', async () => {
+    const baza = openOmsDb(':memory:');
+    try {
+      zbudujAtrapyKanalow({ db: baza, config: {}, log: ciche, env: ENV_DEMO });
+      const zakresy = (k) => uprawnieniaZTokenu(wczytajTokeny(baza, k).access_token);
+      expect(zakresy('allegro')).toEqual(
+        expect.arrayContaining(['allegro:api:payments:read', 'allegro:api:payments:write']),
+      );
+      expect(zakresy('allegro-outlet').filter((z) => z.includes(':payments:'))).toEqual([]);
+    } finally {
+      baza.close();
+    }
+    const outlet = atrapa(db, 'allegro-outlet');
+    expect(await outlet.pobierzZwrotyKupujacych(odPoczatku)).toEqual({ customerReturns: [], count: 0 });
+    expect(await outlet.pobierzRabatyTransakcyjne()).toEqual({ refundClaims: [], count: 0 });
   });
 });

@@ -281,7 +281,9 @@ describe('podgląd Allegro — cennik i powód', () => {
       'Cennik: Pracownia Półcień — paczkomat C — cennik OMS „Do 64×41×38 cm, 25 kg” (do 64×41×38 cm, 25 kg)',
     );
     expect(napisCennika(r.body, c)).toContain('Cennik: Pracownia Półcień — kurier gabaryt — cennik OMS „Domyślny”');
-    expect(wierszPodgladu(r.body, d)).toContain(ODMOWA_WYMIAROW);
+    // Administrator ma przy odmowie pole wymiarów i wagi, więc w wierszu sam powód.
+    expect(wierszPodgladu(r.body, d)).toContain('Odmowa: brak wymiarów i wagi.');
+    expect(wierszPodgladu(r.body, d)).not.toContain(ODMOWA_WYMIAROW);
     expect(wierszPodgladu(r.body, d)).not.toContain('Cennik:');
     for (const id of [a, b, c]) expect(wierszPodgladu(r.body, id)).not.toContain('Odmowa:');
     const w = await zatwierdz(r, [a, b, c, d]);
@@ -404,7 +406,7 @@ describe('podgląd ERLI — cennik tego konta przy karcie', () => {
     expect(r.statusCode).toBe(200);
     const wiersz = wierszPodgladu(r.body, a);
     expect(wiersz).toContain(`<label for="cennik-${a}">Cennik dostaw</label>`);
-    expect(wiersz.split('</select>')[1]).toContain(ZDANIE);
+    expect(wiersz).not.toContain(ZDANIE);
     const pole = poleCennika(r.body, a);
     expect(pole).toContain(`<select id="cennik-${a}" name="cennik_${a}"`);
     expect(pole).toContain(
@@ -550,9 +552,9 @@ describe('podgląd ERLI — cennik tego konta przy karcie', () => {
     expect(r.statusCode).toBe(200);
     expect(cennikOmsKarty(db, a)).toBeNull();
     expect(wyborKonta(a, KONTO)).toBe('cen-gabaryt');
-    expect(r.body).toContain('Zapisano poprawki — sprawdź podgląd i wystaw');
+    expect(r.body).toContain('Zapisano poprawki.');
     expect(poleCennika(r.body, a)).toContain('<option value="cen-gabaryt" selected>');
-    expect(r.body).toContain(ZDANIE);
+    expect(r.body).not.toContain(ZDANIE);
     expect(r.body).toContain('Wystaw oferty (');
   });
 });

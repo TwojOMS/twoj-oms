@@ -24,29 +24,39 @@ function zapiszProdukt(magazyn, produkt) {
   }
 }
 
+/** Dodatnie id karty z atrybutu albo null. */
+function idZAtrybutu(el) {
+  const id = Number(el?.getAttribute('data-opa-karta'));
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 /**
- * @param {Element} root `[data-opis-edytor]` z przyciskiem `[data-opa-otworz]` i oknem `[data-opa-okno]`.
+ * @param {Element} root `[data-opis-edytor]` z przyciskiem `[data-opa-otworz]` i oknem `[data-opa-okno]` albo
+ *   `[data-podglad-ofert]` (ekran wystawiania): przycisk przy każdej karcie (`data-opa-karta`), jedno okno
+ *   z kontem wystawiania (`data-opa-konto-oferty`) — opis bierze trasa z karty, nie z edytora.
  * @param {{ pobierz?: typeof fetch, magazyn?: () => Storage | undefined }} [opcje]
  */
 export function podlaczPodglad(root, { pobierz = globalThis.fetch, magazyn = () => globalThis.localStorage } = {}) {
-  const przycisk = root.querySelector('[data-opa-otworz]');
+  const przyciski = [...root.querySelectorAll('[data-opa-otworz]')];
   const okno = root.querySelector('[data-opa-okno]');
   const ramka = okno?.querySelector('[data-opa-ramka]');
-  if (!przycisk || !okno || !ramka) return;
+  if (!przyciski.length || !okno || !ramka) return;
+  // Przycisk, który otworzył okno — dostaje fokus po zamknięciu.
+  let przycisk = przyciski[0];
   // Krótki stan w `role="status"`: czytnik słyszy „Ładuję podgląd…” i wynik, a nie całą treść ramki.
   const stan = okno.querySelector('[data-opa-stan]');
   const ustawStan = (tekst) => {
     if (stan) stan.textContent = tekst;
   };
-  const rodzaj = okno.getAttribute('data-opa-rodzaj') === 'szablon' ? 'szablon' : 'karta';
+  const rodzajOkna = okno.getAttribute('data-opa-rodzaj');
+  const rodzaj = rodzajOkna === 'szablon' || rodzajOkna === 'oferta' ? rodzajOkna : 'karta';
   const adres = okno.getAttribute('data-opa-adres') ?? '/magazyn/oferty/podglad-opisu';
   const produkt = rodzaj === 'szablon' ? okno.querySelector('[data-wybor-karty]') : null;
   const pole = produkt?.querySelector('[role="combobox"]');
   const poleId = produkt?.querySelector('input[type="hidden"]');
 
-  const idKarty = Number(okno.getAttribute('data-opa-karta'));
-  let kartaId = rodzaj === 'karta' && Number.isSafeInteger(idKarty) && idKarty > 0 ? idKarty : null;
-  let konto = null;
+  let kartaId = rodzaj === 'karta' ? idZAtrybutu(okno) : null;
+  let konto = rodzaj === 'oferta' ? okno.getAttribute('data-opa-konto-oferty') || null : null;
   let kontroler = null;
 
   function komunikat(tekst) {
@@ -58,8 +68,9 @@ export function podlaczPodglad(root, { pobierz = globalThis.fetch, magazyn = () 
   }
 
   async function zapytaj({ fokusNaKonto = false } = {}) {
-    const sekcje = typeof root.sekcjeOpisu === 'function' ? root.sekcjeOpisu() : null;
-    if (!Array.isArray(sekcje)) {
+    // Oferta: opis z karty (ten sam, który pójdzie na Allegro), więc bez sekcji edytora.
+    const sekcje = rodzaj === 'oferta' ? undefined : typeof root.sekcjeOpisu === 'function' ? root.sekcjeOpisu() : null;
+    if (rodzaj !== 'oferta' && !Array.isArray(sekcje)) {
       komunikat('Edytor opisu nie jest gotowy — odśwież stronę.');
       return;
     }
@@ -99,7 +110,11 @@ export function podlaczPodglad(root, { pobierz = globalThis.fetch, magazyn = () 
     }
   }
 
-  przycisk.addEventListener('click', () => {
+  for (const b of przyciski) b.addEventListener('click', () => otworz(b));
+
+  function otworz(b) {
+    przycisk = b;
+    if (rodzaj === 'oferta') kartaId = idZAtrybutu(b);
     if (produkt && kartaId === null) {
       const zapamietany = czytajProdukt(magazyn);
       if (zapamietany) {
@@ -110,7 +125,7 @@ export function podlaczPodglad(root, { pobierz = globalThis.fetch, magazyn = () 
     }
     if (!okno.open) okno.showModal();
     zapytaj();
-  });
+  }
 
   okno.querySelector('[data-opa-zamknij]')?.addEventListener('click', () => okno.close());
 
@@ -159,5 +174,5 @@ export function podlaczPodglad(root, { pobierz = globalThis.fetch, magazyn = () 
 }
 
 if (typeof document !== 'undefined') {
-  for (const root of document.querySelectorAll('[data-opis-edytor]')) podlaczPodglad(root);
+  for (const root of document.querySelectorAll('[data-opis-edytor], [data-podglad-ofert]')) podlaczPodglad(root);
 }

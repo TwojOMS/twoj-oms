@@ -19,7 +19,7 @@ import slowniki from '../../fixtures/allegro/e3-dok-slowniki.json' with { type: 
 const KONTO = 'allegro_polcien';
 const T0 = '2026-11-14T08:00:00.000Z';
 const OFERTY = ['allegro:api:sale:offers:write', 'allegro:api:sale:settings:read'];
-const KOMUNIKAT = 'Zapisano poprawki — sprawdź podgląd i wystaw';
+const KOMUNIKAT = 'Zapisano poprawki.';
 const CENNIKI_KONTA = [
   { id: 'cennik-1', nazwa: 'Pracownia Półcień — standard' },
   { id: 'cen-gabaryt', nazwa: 'Pracownia Półcień — kurier gabaryt' },

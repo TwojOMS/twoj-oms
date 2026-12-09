@@ -387,7 +387,7 @@ describe('podgląd opisu jak na Allegro', () => {
     expect(zMagazynem.body).toContain(`href="/magazyn/${id}#zdjecia-karty"`);
   });
 
-  it('wskazówka bez adresu („ustawia administrator…”) zostaje dla konta innego niż admin', async () => {
+  it('konto inne niż admin dostaje odmowę bez dopisku i bez odnośnika do ustawień', async () => {
     const id = karta();
     db.prepare('UPDATE karty_produktow SET informacja_bezpieczenstwa = NULL WHERE id = ?').run(id);
     const cialo = { rodzaj: 'szablon', kartaId: id, konto: KONTO, sekcje: [{ elementy: [tekst('<p>Klosz.</p>')] }] };
@@ -398,7 +398,8 @@ describe('podgląd opisu jak na Allegro', () => {
       const r = await podglad(cialo, await zalogowany(login, ekrany));
       expect(r.statusCode).toBe(200);
       expect(r.body).toContain('Wpisz informację o bezpieczeństwie');
-      expect(r.body).toContain('(tekst domyślny konta ustawia administrator: Ustawienia');
+      expect(r.body).not.toContain('ustawia administrator');
+      expect(r.body).not.toContain('href="/ustawienia/integracje/allegro/');
     }
     const admin = await podglad(cialo);
     expect(admin.body).not.toContain('ustawia administrator');

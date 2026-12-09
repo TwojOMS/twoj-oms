@@ -53,6 +53,7 @@ import { cenyZakupuNa, historiaCenZakupu } from '../../src/oms/db/ceny-zakupu.js
 import { etapPrzesylki, kategoriaPrzesylki, bezRuchu } from '../../src/domena/etap-przesylki.js';
 import { przewoznikWiersza } from '../../src/domena/przewoznik-przesylki.js';
 import { pobierzZamowienie } from '../../src/oms/db/zamowienia.js';
+import { licznikiKolejek } from '../../src/moduly/zwroty/services/lista-zwrotow.js';
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 
 const DZIS = '2026-10-14';
@@ -97,6 +98,8 @@ const ZNACZNIKI = {
   '/kampania': ['Google · GA4', 'Meta · insights'],
   '/koszty': ['Huta Szkła Brzeziny (demo)', 'Spółdzielnia Warsztatowa Cegielnia (demo)'],
   '/finanse': ['Czynsz pracowni', 'Szkło i klosze'],
+  // Wiersze zgłoszeń po przebiegu pollera zwrotów (test przed testem zakładek); domyślna kolejka „Do decyzji”.
+  '/zwroty': ['Allegro Półcień', 'Doręczony'],
   '/ustawienia': ['Ustawienia'],
 };
 const PUSTE = [
@@ -616,6 +619,47 @@ describe('generator danych demo na świeżej bazie', () => {
           )
           .get().n,
       ).toBe(0);
+    } finally {
+      db.close();
+    }
+  });
+
+  // Zgłoszenia zwrotu przychodzą z atrapy Allegro i z refundów zapisanych w zamówieniach Woo — dopiero po przebiegu
+  // pollera. Ten test stoi przed testem zakładek: znacznik „/zwroty” pochodzi ze zgłoszeń.
+  it('jeden przebieg pollera zwrotów: 8 zgłoszeń Allegro, 2 refundy Woo i niepuste kolejki zwrotów', async () => {
+    const wynikPollera = await live.aplikacja.usluga('zwroty', 'pollerZwrotow').przebieg();
+    expect(wynikPollera.bledy).toEqual([]);
+    const db = new DatabaseSync(env.OMS_DB_PATH, { readOnly: true });
+    try {
+      const poKanale = Object.fromEntries(
+        db
+          .prepare('SELECT kanal, COUNT(*) n FROM zwroty_kanalu GROUP BY kanal')
+          .all()
+          .map((w) => [w.kanal, w.n]),
+      );
+      const woo = KANALY_DEMO.find((k) => k.typ === 'woo').klucz;
+      expect(poKanale).toEqual({ allegro: 8, [woo]: 2 });
+      expect(db.prepare('SELECT COUNT(*) n FROM zwroty_kanalu WHERE zamowienie_id IS NULL').get().n).toBe(0);
+      // Surowe zamówienia Allegro w kształcie formularza zakupowego: linie = pozycje ze sklepu, płatność z kwotą.
+      const allegro = db
+        .prepare(
+          `SELECT z.zrodlo_id, z.pobranie, z.oplacone_at, z.kwota_brutto, z.surowe_json,
+                  (SELECT group_concat(p.zrodlo_id) FROM (SELECT zrodlo_id FROM pozycje
+                    WHERE zamowienie_id = z.id AND zrodlo = 'sklep' ORDER BY zrodlo_id, id) p) AS linie
+             FROM zamowienia z WHERE z.sklep IN ('allegro', 'allegro-outlet')`,
+        )
+        .all();
+      expect(allegro.length).toBeGreaterThan(0);
+      for (const z of allegro) {
+        const s = JSON.parse(z.surowe_json);
+        expect.soft(s.id, z.zrodlo_id).toBe(String(z.zrodlo_id));
+        expect.soft(s.lineItems.map((li) => li.id).join(','), z.zrodlo_id).toBe(z.linie ?? '');
+        expect.soft(s.payment.type, z.zrodlo_id).toBe(z.pobranie ? 'CASH_ON_DELIVERY' : 'ONLINE');
+        if (!z.pobranie && z.oplacone_at) expect.soft(s.payment.paidAmount.amount, z.zrodlo_id).toBe(z.kwota_brutto);
+      }
+      const kolejki = licznikiKolejek(db, { teraz: new Date() });
+      for (const k of ['do-decyzji', 'w-drodze', 'do-rozliczenia', 'zamkniete', 'archiwalne'])
+        expect.soft(kolejki[k], k).toBeGreaterThan(0);
     } finally {
       db.close();
     }

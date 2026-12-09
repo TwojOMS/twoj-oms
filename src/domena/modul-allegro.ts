@@ -18,6 +18,8 @@ export const MODUL_ALLEGRO = {
     terminWysylki: true,
     scalanie: false,
     stany: 'oferty',
+    zwroty: 'api',
+    zwrotPieniedzy: true,
     odczytOfert: true,
     wystawOferte: true,
     zmienOferte: true,

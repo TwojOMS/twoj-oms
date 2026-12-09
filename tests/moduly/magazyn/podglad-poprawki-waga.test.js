@@ -15,8 +15,10 @@ import slowniki from '../../fixtures/allegro/e3-dok-slowniki.json' with { type: 
 const KONTO = 'allegro_polcien';
 const T0 = '2026-11-14T08:00:00.000Z';
 const OFERTY = ['allegro:api:sale:offers:write', 'allegro:api:sale:settings:read'];
-const KOMUNIKAT = 'Zapisano poprawki — sprawdź podgląd i wystaw';
-const ODMOWA = 'Brak wymiarów/wagi';
+const KOMUNIKAT = 'Zapisano poprawki.';
+// Odmowa z polem poprawki: sam powód z pól odmowy, bez tekstu domeny i jego instrukcji.
+const ODMOWA = 'Odmowa: brak wymiarów i wagi.';
+const TEKST_DOMENY = 'Brak wymiarów/wagi';
 const EAN = '5901234123457';
 const SZABLONY = { id: '259', name: 'Szablony', parent: { id: '5' }, leaf: true, options: {} };
 const jwt = (scope) => ['e30', Buffer.from(JSON.stringify({ scope })).toString('base64url'), 'podpis'].join('.');
@@ -310,5 +312,56 @@ describe('odmowa „Brak wymiarów/wagi” na podglądzie Allegro', () => {
     expect(waga).toMatch(/aria-invalid="true"/);
     expect(z.body).toContain('to nie jest waga w kilogramach');
     expect(atrybut(kontrolka(z.body, pole(a, 'wysokosc_cm')), 'value')).toBe('150');
+  });
+
+  it('zapis tej samej wagi, którą karta już ma: bez komunikatu, ekran jak po zwykłym wejściu', async () => {
+    const a = lampaBezWymiarow(1, { waga_g: 2000 });
+    const r = await podglad([a]);
+    expect(r.body).toContain(ODMOWA);
+    expect(r.body).not.toContain(TEKST_DOMENY);
+    const z = await wyslij('/magazyn/oferty/podglad', zPolami(r.body, { [pole(a, 'waga_kg')]: '2' }));
+    expect(z.statusCode).toBe(200);
+    expect(z.body).not.toContain('Zapisano poprawki');
+    expect(z.body).not.toContain('pas-potwierdzenie');
+    expect(kartaZBazy(a).waga_g).toBe(2000);
+  });
+
+  it('formularz bez wpisów: bez komunikatu', async () => {
+    const a = lampaBezWymiarow(1);
+    const r = await podglad([a]);
+    const z = await wyslij('/magazyn/oferty/podglad', formularz(r.body));
+    expect(z.statusCode).toBe(200);
+    expect(z.body).not.toContain('Zapisano poprawki');
+  });
+
+  it('błąd wagi i wymiaru na podglądzie bez dopisku o kasowaniu pustym polem', async () => {
+    const a = lampaBezWymiarow(1);
+    const r = await podglad([a]);
+    const waga = await wyslij('/magazyn/oferty/podglad', zPolami(r.body, { [pole(a, 'waga_kg')]: 'abc' }));
+    expect(waga.statusCode).toBe(400);
+    expect(waga.body).toContain('to nie jest waga w kilogramach. Wpisz samą liczbę (np. 1,25).');
+    const wymiar = await wyslij('/magazyn/oferty/podglad', zPolami(r.body, { [pole(a, 'glebokosc_cm')]: 'x' }));
+    expect(wymiar.statusCode).toBe(400);
+    expect(wymiar.body).toContain('to nie jest wymiar w centymetrach. Wpisz samą liczbę (np. 70 albo 10,5).');
+    for (const html of [waga.body, wymiar.body]) {
+      expect(html).not.toContain('zostaw pole puste');
+      expect(html).not.toContain('żeby skasować');
+    }
+  });
+
+  it('jedna liczba wymiaru na podglądzie: „Brakuje wysokości.” / „Brakuje szerokości.”', async () => {
+    const a = lampaBezWymiarow(1);
+    const r = await podglad([a]);
+    const sama = (klucz) => wyslij('/magazyn/oferty/podglad', zPolami(r.body, { [pole(a, klucz)]: '30' }));
+    const bezWysokosci = await sama('szerokosc_cm');
+    expect(bezWysokosci.statusCode).toBe(400);
+    expect(bezWysokosci.body).toMatch(/<p class="blad-pola[^"]*"[^>]*>Brakuje wysokości\.<\/p>/);
+    const bezSzerokosci = await sama('wysokosc_cm');
+    expect(bezSzerokosci.body).toMatch(/<p class="blad-pola[^"]*"[^>]*>Brakuje szerokości\.<\/p>/);
+    for (const html of [bezWysokosci.body, bezSzerokosci.body]) {
+      expect(html).not.toContain('Do paczki i do sklepu');
+      expect(html).not.toContain('obie liczby');
+    }
+    expect(kartaZBazy(a).szerokosc_mm).toBeNull();
   });
 });

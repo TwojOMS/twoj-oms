@@ -34,6 +34,7 @@ export function sprawdzFormularzDpd(body = {}, zapisane = null) {
   const typEtykiety = tekst(body.typEtykiety);
   const haslo = String(body.haslo ?? '');
   const kanal = tekst(body.kanal);
+  const centrumKosztowe = tekst(body.centrumKosztowe);
 
   if (!nazwa) bledy.push('Podaj nazwę — dowolną, np. „DPD”.');
   else if (nazwa.length > 60) bledy.push('Nazwa może mieć najwyżej 60 znaków.');
@@ -48,16 +49,20 @@ export function sprawdzFormularzDpd(body = {}, zapisane = null) {
   if (!haslo.trim() && !stareHaslo) bledy.push('Podaj hasło od DPD.');
   else if (haslo.length > 200) bledy.push('Hasło może mieć najwyżej 200 znaków.');
   if (kanal.length > 64) bledy.push('Kanał śledzenia może mieć najwyżej 64 znaki.');
+  if (centrumKosztowe.length > 64) bledy.push('Centrum kosztowe może mieć najwyżej 64 znaki.');
 
   return {
-    ustawienia: { nazwa, login, fid, typEtykiety },
+    ustawienia: { nazwa, login, fid, typEtykiety, centrumKosztowe },
     sekrety: { haslo: haslo.trim() ? haslo : stareHaslo, kanal: kanal || String(zapisane?.sekrety?.kanal ?? '') },
     bledy,
   };
 }
 
-/** Opcje createDpdClient z zapisu formularza i wspólnego adresu nadawcy. Śledzenie tylko z kanałem DPD Info. */
-export function opcjeKlientaDpd(zapis, nadawca) {
+/**
+ * Opcje createDpdClient z zapisu formularza i wspólnego adresu nadawcy. Śledzenie tylko z kanałem DPD Info.
+ * Centrum kosztowe płatnika: niepuste DPD_CENTRUM_KOSZTOWE z pliku wygrywa z polem formularza.
+ */
+export function opcjeKlientaDpd(zapis, nadawca, centrumKosztoweZPliku = '') {
   const kanal = tekst(zapis.sekrety.kanal);
   return {
     url: ADRESY_DPD.url,
@@ -67,6 +72,7 @@ export function opcjeKlientaDpd(zapis, nadawca) {
     infoUrl: kanal ? ADRESY_DPD.infoUrl : '',
     channel: kanal,
     formatEtykiety: zapis.ustawienia.typEtykiety,
+    centrumKosztowe: tekst(centrumKosztoweZPliku) || tekst(zapis.ustawienia.centrumKosztowe),
     nadawca,
   };
 }

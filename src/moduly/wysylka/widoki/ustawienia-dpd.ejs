@@ -77,6 +77,9 @@
     <div><input id="dpd-kanal" name="kanal" value="" maxlength="64" autocomplete="off"<% if (stan?.zapisaneSekrety?.kanal) { %> placeholder="zapisany — zostaw puste, żeby nie zmieniać"<% } %>>
       <p class="ust-pomoc">Opcjonalny, osobny dostęp od DPD do statusów paczek. Bez niego OMS nadaje paczki, ale nie pokazuje ich statusów z DPD.</p></div>
 
+    <label for="dpd-centrum">Centrum kosztowe (opcjonalne)</label>
+    <div><input id="dpd-centrum" name="centrumKosztowe" value="<%= pola.centrumKosztowe ?? '' %>" maxlength="64" autocomplete="off"></div>
+
     <p class="ust-pelna ust-pomoc">Wagi i wymiary paczek ustawiasz raz dla wszystkich kurierów: <a href="/ustawienia/zamowienia-i-wysylka">Zamówienia i wysyłka → szablony paczek</a>. Pola oznaczone <span class="ust-wymagane">*</span> są wymagane.</p>
     <div class="ust-pelna ust-akcje">
       <button class="btn btn--glowny" type="submit">Zapisz</button>

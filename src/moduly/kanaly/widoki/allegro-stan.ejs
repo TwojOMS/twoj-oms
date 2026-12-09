@@ -11,6 +11,8 @@
   const odczyt = wiersz ? wiersz.czasOdczytu : ostatniOdczyt;
   // Zgoda na oferty — opcjonalna, na żądanie.
   const oferty = locals.oferty ?? null;
+  // Zgoda na zwroty pieniędzy — opcjonalna, na żądanie, jak oferty.
+  const zwroty = locals.zwrotyPieniedzy ?? null;
 %>
 <section class="ust-sekcja">
   <h2>Połączenie</h2>
@@ -28,6 +30,7 @@
     <dt>Ostatni udany test połączenia</dt><dd><%= diagnostyka?.ostatni_sukces_at ? kiedy(diagnostyka.ostatni_sukces_at) : 'Jeszcze nie wykonano' %></dd>
     <dt>Ostatnia próba testu</dt><dd><%= diagnostyka?.ostatnia_proba_at ? kiedy(diagnostyka.ostatnia_proba_at) : 'Jeszcze nie wykonano' %><% if (diagnostyka?.blad) { %> — nieudana<% } %></dd>
     <% if (oferty && dziala) { %><dt>Oferty</dt><dd><%= oferty.zgoda === true ? 'Zgoda jest' : oferty.zgoda === false ? 'Brak zgody — konto pobiera zamówienia jak dotąd' : 'Nie wiadomo' %></dd><% } %>
+    <% if (zwroty && dziala) { %><dt>Zwroty pieniędzy</dt><dd><%= zwroty.zgoda === true ? 'Zgoda jest' : zwroty.zgoda === false ? 'Brak zgody' : 'Nie wiadomo' %></dd><% } %>
   </dl>
   <% if (stan?.ostatni_blad) { %><p>Pobieranie zgłosiło błąd. Sprawdź diagnostykę połączenia.</p><% } %>
   <% if (!locals.tylkoPolaczenie) { %><p class="allegro-kolejne">Sprzedajesz też na innym koncie Allegro? <a href="<%= root %>/nowe">Podłącz kolejne konto Allegro</a> — dostanie własną nazwę i własne zamówienia.</p><% } %>
@@ -63,6 +66,22 @@
       <% } %></li>
     <% } %>
   </ol>
+  <% } %>
+</section>
+<% } %>
+<% if (!locals.tylkoPolaczenie && dziala && zwroty && zwroty.zgoda === false) { %>
+<section class="ust-sekcja"><h2>Zwroty pieniędzy</h2>
+  <% if (zwroty.sciezka === 'dcr') { %>
+  <p>Zwroty pieniędzy niedostępne w tej instalacji. To konto połączono logowaniem w przeglądarce, a ta droga nie daje zgody na zwroty pieniędzy.</p>
+  <% } else { %>
+  <% if (zwroty.aplikacja === false) { %><p class="uwaga">Aplikacja nie ma uprawnień do zwrotów pieniędzy.</p><% } %>
+  <form method="post" action="<%= adres %>/zwroty-pieniedzy-aplikacja"><p><button class="btn btn--maly" type="submit">Sprawdź uprawnienia do zwrotów pieniędzy</button></p></form>
+  <% if (zwroty.aplikacja === true) { %>
+  <div id="zwroty-pieniedzy-polacz"><% if (locals.zwrotyPieniedzyZapisano) { %><p class="pas-potwierdzenie" role="status">Zapisano.</p><% } %>
+    <% if (!zwroty.chce) { %><form method="post" action="<%= adres %>/zwroty-pieniedzy-chce"><p><button class="btn btn--maly btn--glowny" type="submit">Chcę zwracać pieniądze przez Allegro</button></p></form>
+    <% } else if (zwroty.wolnoWiazac) { %><form method="post" action="/ustawienia/kanaly/<%= encodeURIComponent(k.klucz) %>/wiazanie"><p><button class="btn btn--maly btn--glowny" type="submit">Połącz ponownie z Allegro</button></p></form>
+    <% } %></div>
+  <% } %>
   <% } %>
 </section>
 <% } %>

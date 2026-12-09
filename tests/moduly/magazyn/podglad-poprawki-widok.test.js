@@ -274,7 +274,8 @@ describe('podgląd Allegro — pola poprawek (administrator)', () => {
     expect(blok).toBeLessThan(html.indexOf('href="/magazyn/12"'));
     expect(html.match(/name="wspolne__parametr:77:201"/g)).toHaveLength(1);
     expect(html).toMatch(/<select id="[^"]+" name="wspolne__parametr:77:201"/);
-    expect(html).toContain('Wpisze wartość na każdą z tych kart (2); pole w wierszu karty wygrywa');
+    expect(html).not.toContain('Wpisze wartość na każdą z tych kart');
+    expect(html).not.toContain('pole w wierszu karty wygrywa');
     const czesc = html.slice(blok, html.indexOf('href="/magazyn/12"'));
     expect(czesc).toContain('Abażur lniany');
     expect(czesc).toContain('Lampa stołowa');
@@ -319,10 +320,8 @@ describe('podgląd Allegro — pola poprawek (administrator)', () => {
   });
 
   it('komunikat po zapisie jako status na górze', async () => {
-    const html = await renderuj(dane({ poprawki: { komunikat: 'Zapisano poprawki — sprawdź podgląd i wystaw' } }));
-    const status = html.indexOf(
-      '<p class="pas-potwierdzenie" role="status">Zapisano poprawki — sprawdź podgląd i wystaw</p>',
-    );
+    const html = await renderuj(dane({ poprawki: { komunikat: 'Zapisano poprawki.' } }));
+    const status = html.indexOf('<p class="pas-potwierdzenie" role="status">Zapisano poprawki.</p>');
     expect(status).toBeGreaterThan(-1);
     expect(status).toBeLessThan(html.indexOf('<form '));
   });

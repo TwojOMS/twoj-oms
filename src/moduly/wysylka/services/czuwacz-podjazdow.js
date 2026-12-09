@@ -1,8 +1,10 @@
 import { odswiezStatusKuriera, probaPrzesylkiWymagana } from './status-kuriera.js';
+import { PRZEWOZNIK_DPD_UMOWA } from './podjazdy-dpd.js';
 
 // Krótki przebieg co 10 min. Paczki po 14 dniach pozostają w selekcji, ale ich
 // wspólny dławik pozwala na odczyt najwyżej raz na dobę. Sufit chroni API przy
 // większym historycznym ogonie; najdawniej sprawdzane idą pierwsze.
+// Zlecenia DPD z umowy własnej pomijamy: DPD nie ma odczytu zamówienia kuriera, „nieznany” wyjaśnia człowiek.
 export function createCzuwaczPodjazdow({ db, podjazdy, kurierzy = {}, teraz = () => new Date() }) {
   let trwa = false;
   async function przebieg() {
@@ -13,11 +15,11 @@ export function createCzuwaczPodjazdow({ db, podjazdy, kurierzy = {}, teraz = ()
       const zlecenia = db
         .prepare(
           `SELECT id FROM podjazdy
-        WHERE stan IN ('zarezerwowany','oczekuje','nieznany')
+        WHERE stan IN ('zarezerwowany','oczekuje','nieznany') AND przewoznik <> ?
           AND (nastepne_sprawdzenie_at IS NULL OR nastepne_sprawdzenie_at <= ?)
         ORDER BY COALESCE(ostatnia_proba_at, utworzony_at), id LIMIT 50`,
         )
-        .all(chwila.toISOString());
+        .all(PRZEWOZNIK_DPD_UMOWA, chwila.toISOString());
       let bledy = 0;
       for (const z of zlecenia) {
         try {

@@ -34,6 +34,8 @@ Allegro. Panel pokazuje te same kroki, które są tutaj:
    (zamówienia, oferty — odczyt, przesyłki, wiadomości, dyskusje i reklamacje oraz profil konta — login i numer
    konta). Dwa ostatnie na liście — „oferty — wystawianie i zmiana” i „ustawienia sprzedaży — odczyt” — są
    oznaczone „opcjonalne”: zaznacz je tylko, jeśli chcesz wystawiać oferty z OMS (rozdział „Wystawianie ofert”).
+   Kolejne dwa opcjonalne — „płatności — odczyt zwrotów pieniędzy” i „płatności — zwrot pieniędzy kupującemu” — zaznacz
+   tylko wtedy, gdy chcesz zlecać zwroty pieniędzy z OMS (rozdział „Zwroty pieniędzy”).
 7. Skopiuj Client ID i Client Secret z karty aplikacji i wklej w panelu, w kroku 0. Przycisk „Zapisz i sprawdź”.
 
 OMS sprawdza obie wartości w Allegro. Po zapisaniu sekret nie wraca już na ekran — panel pokazuje tylko końcówkę
@@ -109,6 +111,25 @@ Potem potrzebna jest nowa zgoda w Allegro. Dla konta z pliku i konta połączone
 - **Konto połączone przez DCR** — oferty niedostępne w tej instalacji; pobieranie zamówień działa bez zmian.
 
 Z obu przycisków może korzystać tylko administrator.
+
+### Zwroty pieniędzy (opcjonalne)
+
+Zgoda na zwroty pieniędzy jest opcjonalna i obejmuje dwa dodatkowe uprawnienia Allegro: `payments:read`
+(„płatności — odczyt zwrotów pieniędzy”) i `payments:write` („płatności — zwrot pieniędzy kupującemu”). Konto bez niej
+pobiera zamówienia i zgłoszenia zwrotów jak dotąd; OMS nie uznaje go za niekompletne i nie prosi o ponowne połączenie.
+Brakuje wtedy tylko przycisku „Zapisz i zwróć pieniądze przez Allegro” (opis: `docs/zwroty.md`). Na stronie konta
+wiersz „Zwroty pieniędzy” pokazuje „Zgoda jest” albo „Brak zgody”. Przy braku zgody sekcja prowadzi tak samo jak przy
+ofertach:
+
+1. „Sprawdź uprawnienia do zwrotów pieniędzy” — OMS pyta Allegro, czy aplikacja z kroku 0 ma oba uprawnienia.
+   Zapisuje tylko wynik dla aplikacji. Jeśli ich nie ma — zaznacz je w „Zarządzanie aplikacjami” → edycja, zapisz
+   i sprawdź ponownie.
+2. „Chcę zwracać pieniądze przez Allegro” — potwierdzenie dla tego jednego konta.
+3. „Połącz ponownie z Allegro” — nowa zgoda, tym razem także na zwroty pieniędzy. Zasady są te same co przy ofertach
+   (rozdział wyżej): konto z pliku konfiguracji i konto z panelu łączy się ponownie, konto z DCR nie ma tej opcji.
+   Z przycisków może korzystać tylko administrator.
+
+Ponowna zgoda na zwroty pieniędzy i ofert odbywa się jednym przepływem — jeśli konto chce obu, zgoda obejmie oba zestawy.
 
 ### Drugie i kolejne konto
 

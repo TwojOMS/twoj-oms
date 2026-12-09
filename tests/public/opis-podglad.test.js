@@ -583,3 +583,59 @@ describe('opis-edytor.js: stan edytora dla podglądu (sekcjeOpisu)', () => {
     expect(root.sekcjeOpisu()).toEqual([{ elementy: [{ typ: 'tekst', html: '<p>Niezapisany klosz lniany</p>' }] }]);
   });
 });
+
+// ——— Okno na ekranie wystawiania ofert — wiele przycisków, opis z karty, konto z okna ——————————————————
+
+function stronaOfert({ pobierz } = {}) {
+  const dok = { activeElement: null };
+  dok.createElement = () => new El(dok);
+  const root = new El(dok);
+  const przyciski = [41, 42].map((id) => new El(dok, { 'data-opa-otworz': '', 'data-opa-karta': String(id) }));
+  const okno = new El(dok, {
+    'data-opa-okno': '',
+    'data-opa-rodzaj': 'oferta',
+    'data-opa-konto-oferty': 'konto-b',
+    'data-opa-adres': '/magazyn/oferty/podglad-opisu',
+  });
+  const ramka = new El(dok, { 'data-opa-ramka': '', 'data-opa-widok': 'komputer' });
+  const zamknij = new El(dok, { 'data-opa-zamknij': '' });
+  okno.mapa = { '[data-opa-ramka]': ramka, '[data-opa-zamknij]': zamknij, '[data-opa-przelacz]': [] };
+  root.mapa = { '[data-opa-otworz]': przyciski, '[data-opa-okno]': okno };
+  const zapytania = [];
+  podlaczPodglad(root, {
+    pobierz:
+      pobierz ??
+      (async (adres, opcje) => {
+        zapytania.push({ adres, cialo: JSON.parse(opcje.body) });
+        return { ok: true, status: 200, text: async () => '<div class="opa" data-podglad-opisu></div>' };
+      }),
+    magazyn: () => undefined,
+  });
+  return { dok, przyciski, okno, ramka, zamknij, zapytania };
+}
+
+describe('okno podglądu na ekranie wystawiania (skrypt, rodzaj „oferta”)', () => {
+  it('każdy przycisk pyta o swoją kartę, na koncie z okna, bez sekcji edytora', async () => {
+    const s = stronaOfert();
+    s.przyciski[1].zdarzenie('click');
+    await poczekaj();
+    expect(s.okno.open).toBe(true);
+    expect(s.zapytania).toEqual([
+      { adres: '/magazyn/oferty/podglad-opisu', cialo: { rodzaj: 'oferta', kartaId: 42, konto: 'konto-b' } },
+    ]);
+    expect(s.ramka.innerHTML).toContain('data-podglad-opisu');
+    s.okno.close();
+    s.przyciski[0].zdarzenie('click');
+    await poczekaj();
+    expect(s.zapytania[1].cialo).toEqual({ rodzaj: 'oferta', kartaId: 41, konto: 'konto-b' });
+  });
+
+  it('zamknięcie oddaje fokus temu przyciskowi, który otworzył okno', async () => {
+    const s = stronaOfert();
+    s.przyciski[1].zdarzenie('click');
+    await poczekaj();
+    s.zamknij.zdarzenie('click');
+    expect(s.okno.open).toBe(false);
+    expect(s.dok.activeElement).toBe(s.przyciski[1]);
+  });
+});

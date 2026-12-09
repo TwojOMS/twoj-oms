@@ -33,6 +33,11 @@ describe('paczka wydania: dokumenty kurierów', () => {
     expect(fs.existsSync(new URL('../../docs/allegro-podlaczenie.md', import.meta.url))).toBe(true);
   });
 
+  it('docs/zwroty.md jest w paczce i istnieje w repo', () => {
+    expect(plikiPaczki(['docs/zwroty.md', 'docs/zwroty.txt'])).toEqual(['docs/zwroty.md']);
+    expect(fs.existsSync(new URL('../../docs/zwroty.md', import.meta.url))).toBe(true);
+  });
+
   it('docs/kanal-allegro-oferty.md jest w paczce i istnieje w repo', () => {
     expect(plikiPaczki(['docs/kanal-allegro-oferty.md', 'docs/kanal-allegro-oferty.txt'])).toEqual([
       'docs/kanal-allegro-oferty.md',

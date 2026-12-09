@@ -233,7 +233,7 @@ describe('brak cennika dostaw w podglądzie Allegro', () => {
     const r = await post('/magazyn/oferty/podglad', { konto: KONTO, zaznaczone: [karta(1)] }, headers);
     expect(r.statusCode).toBe(200);
     expect(r.body).toContain(
-      'Brak cennika dostaw dla konta Lumenka: powiąż cennik z kontem w Magazyn → Cenniki albo wybierz cennik na karcie. Poproś administratora.',
+      'Brak cennika dostaw dla konta Lumenka: powiąż cennik z kontem w Magazyn → Cenniki albo wybierz cennik na karcie.',
     );
     expect(r.body).not.toContain('href="/magazyn/cenniki"');
     expect(r.body).not.toContain('#cenniki-karty');
@@ -764,7 +764,7 @@ describe('odmowa o informacji o bezpieczeństwie mówi, gdzie ją uzupełnić', 
     expect(r.body).toContain('<p class="pasek-blokada">Odmowa: Karta ma już ofertę na tym koncie.</p>');
   });
 
-  it('gość demo (bez Ustawień): odnośnik do karty, zamiast odnośnika do Ustawień zdanie, kto ustawia tekst konta', async () => {
+  it('gość demo (bez Ustawień): odnośnik do karty, bez odnośnika do Ustawień i bez dopisku', async () => {
     await app.close();
     app = serwer({ demo: { login: 'gosc' } });
     await app.ready();
@@ -779,7 +779,7 @@ describe('odmowa o informacji o bezpieczeństwie mówi, gdzie ją uzupełnić', 
     const r = await post('/magazyn/oferty/podglad', { konto: KONTO, zaznaczone: [id] }, headers);
     expect(r.statusCode).toBe(200);
     expect(linia(r.body, 'Wpisz informację')).toBe(
-      `<p class="pasek-blokada">Odmowa: Wpisz informację o bezpieczeństwie na karcie albo tekst domyślny konta Świetlik. ${NA_KARCIE(id)} · (tekst domyślny konta ustawia administrator: Ustawienia → Integracje → Allegro → konto Świetlik → krok Oferty)</p>`,
+      `<p class="pasek-blokada">Odmowa: Wpisz informację o bezpieczeństwie na karcie albo tekst domyślny konta Świetlik. ${NA_KARCIE(id)}</p>`,
     );
     expect(r.body).not.toContain('/ustawienia/integracje/allegro/');
   });

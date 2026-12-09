@@ -41,6 +41,18 @@ describe('karta produktu — głębokość i waga', () => {
     expect(wiersz(id)).toMatchObject({ nazwa: 'Kinkiet', waga_g: 700 });
   });
 
+  it('błędy wagi i wymiaru na karcie mają pełny komunikat z dopiskiem o kasowaniu', async () => {
+    const id = utworzKarte(db, { nazwa: 'Kinkiet', waga_g: 700 });
+    const waga = await post(`/magazyn/${id}`, { nazwa: 'Kinkiet', waga_kg: 'abc' });
+    expect(waga.statusCode).toBe(400);
+    expect(waga.body).toContain('(np. 1,25) albo zostaw pole puste, żeby skasować wagę.');
+    const wymiar = await post(`/magazyn/${id}`, { nazwa: 'Kinkiet', szerokosc_cm: '30' });
+    expect(wymiar.statusCode).toBe(400);
+    expect(wymiar.body).toContain('Wymiar musi mieć obie liczby albo żadnej — brakuje wysokości. Do paczki');
+    expect(wymiar.body).toContain('Podaj oba wymiary albo zostaw oba pola puste.');
+    expect(wymiar.body).not.toContain('Brakuje wysokości.');
+  });
+
   it('formularz edycji okna Parametry pokazuje oba pola z wartościami w cm i kg', async () => {
     const id = utworzKarte(db, { nazwa: 'Kinkiet', glebokosc_mm: 125, waga_g: 1800 });
     const html = (await get(`/magazyn/${id}?edytuj=parametry`)).body;

@@ -56,6 +56,8 @@ type KonfiguracjaWysylki = {
 };
 
 type Odmowa = (...a: unknown[]) => Promise<never>;
+/** Kurierzy, których adapter umie podać terminy odbioru i zamówić podjazd kuriera (opis nie ma jeszcze tej umiejętności). */
+const ZAMOWIENIE_KURIERA: ReadonlySet<OpisKuriera> = new Set([MODULY_KURIEROW.dpd]);
 /**
  * Piaskownica bez atrapy kuriera (opis.piaskownica.atrapa) — czytelna odmowa zamiast żądania do
  * kuriera: dane wpisane w piaskownicy nie mogą wyjść do DPD ani InPostu. Metody DOKŁADNIE jak u adaptera — wynikają
@@ -73,6 +75,7 @@ export const odmowaWProbie = (opis: OpisKuriera) => (_opcjeKlienta?: unknown) =>
     ...(opis.pobieranieEtykiety ? { pobierzEtykiete: odmowa } : {}),
     ...(u.sledzenie === 'wlasne' ? { statusPrzesylki: odmowa } : {}),
     ...(opis.umowa === 'wlasna' ? { sprawdzPolaczenie: odmowa } : {}),
+    ...(ZAMOWIENIE_KURIERA.has(opis) ? { terminyOdbioru: odmowa, zamowKuriera: odmowa } : {}),
   };
 };
 
@@ -188,6 +191,7 @@ export function createModulWysylka({
             wczytaj: wczytajDpd,
             nadawca: adresFirmy.adres,
             fabryka: fabryki.createDpd ?? (k.proba ? odmowaWProbie(MODULY_KURIEROW.dpd) : createDpdClient),
+            centrumKosztowe: k.kurierzy.centrumKosztoweDpd,
           });
       if (dpdUstawien && wczytajDpd()) kurierzy.dpd = dpdUstawien;
       // InPost z Ustawień — ta sama zasada: tylko gdy plik nie ma INPOST_TOKEN (.env wygrywa), nadawca =
@@ -293,7 +297,14 @@ export function createModulWysylka({
         ponowNotatke: (...a: Parameters<ReturnType<typeof createNadanie>['ponowNotatke']>) =>
           nadanieBiezace().ponowNotatke(...a),
       };
-      const podjazdy = createPodjazdy({ db, allegroDla: (kanal: string) => klienciAllegro[kanal] ?? null, teraz });
+      // Serwis podjazdów obsługuje konta Allegro i kuriera DPD z umowy własnej — działa z jednym z nich albo z obydwoma.
+      // Oba źródła czytane przy żądaniu: konto Allegro i DPD z Ustawień mogą dojść bez ponownego uruchomienia.
+      const podjazdy = createPodjazdy({
+        db,
+        allegroDla: (kanal: string) => klienciAllegro[kanal] ?? null,
+        dpdDla: () => kurierzy.dpd ?? null,
+        teraz,
+      });
       const przesylkiAllegro = createPrzesylkiAllegro({ db, klienci: klienciAllegro });
       const czuwaczPrzesylek = createCzuwaczPrzesylek({ db, kurierzy, infakt, teraz, klienci, klienciKanalow });
       const czuwaczPodjazdow = podjazdy ? createCzuwaczPodjazdow({ db, podjazdy, kurierzy, teraz }) : null;
@@ -339,6 +350,7 @@ export function createModulWysylka({
             db,
             podjazdy: ctx.usluga<any>('wysylka', 'podjazdy'),
             adresDomyslny: k.adresPodjazdu,
+            definicje: () => config.definicje ?? [],
           });
           const opcje = {
             db,

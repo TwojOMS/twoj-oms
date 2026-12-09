@@ -42,6 +42,13 @@ export const WYMAGANE_UPRAWNIENIA = [
 export const UPRAWNIENIA_OFERT = Object.freeze(['allegro:api:sale:offers:write', 'allegro:api:sale:settings:read']);
 
 /**
+ * Zakresy do zwrotu pieniędzy kupującemu przez Allegro (zlecenie i odczyt wyniku). OPCJONALNE,
+ * z tych samych powodów co `UPRAWNIENIA_OFERT`: konto bez nich działa jak dziś, a zgodę
+ * dostaje na żądanie. Osobny zestaw — zgoda na oferty nie daje zgody na pieniądze i odwrotnie.
+ */
+export const UPRAWNIENIA_ZWROTOW_PIENIEDZY = Object.freeze(['allegro:api:payments:read', 'allegro:api:payments:write']);
+
+/**
  * Zakresy z tokenu. NIGDY nie rzuca: wola to ekran stanu kanalu i pasek spraw, a wyjatek
  * tutaj wywalilby liste zamowien z powodu tokenu o nieznanym ksztalcie.
  */
@@ -81,4 +88,18 @@ export function maZgodeNaOferty(accessToken) {
  */
 export function brakZgodyNaOferty(accessToken) {
   return uprawnieniaZTokenu(accessToken).length > 0 && !maZgodeNaOferty(accessToken);
+}
+
+/** Czy token niesie OBA zakresy zwrotów pieniędzy. Nieczytelny token = brak zgody (nigdy nie rzuca). */
+export function maZgodeNaZwrotyPieniedzy(accessToken) {
+  const zbior = new Set(uprawnieniaZTokenu(accessToken));
+  return UPRAWNIENIA_ZWROTOW_PIENIEDZY.every((u) => zbior.has(u));
+}
+
+/**
+ * Czy WIADOMO, że token nie ma zgody na zwroty pieniędzy. Nieczytelny token to „nie wiem" —
+ * ta flaga otwiera wiązanie, tak jak `brakZgodyNaOferty`.
+ */
+export function brakZgodyNaZwrotyPieniedzy(accessToken) {
+  return uprawnieniaZTokenu(accessToken).length > 0 && !maZgodeNaZwrotyPieniedzy(accessToken);
 }

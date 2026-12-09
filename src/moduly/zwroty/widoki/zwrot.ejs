@@ -58,6 +58,8 @@
     <%# jedno cialo (przygotujKrok2 + parsujZwrot). %>
     <form method="post" action="/zamowienia/<%= z.id %>/zwrot/podglad">
       <input type="hidden" name="powrot" value="<%= powrot %>">
+      <%# Zgłoszenie zwrotu z kanału („Rozlicz”) jedzie przez oba kroki do zapisu. %>
+      <% if (zgloszenie) { %><input type="hidden" name="zgloszenie" value="<%= zgloszenie.id %>"><% } %>
       <%# `.tab-pozycje tab-stala` — DOKLADNIE ta sama para klas, co tabela pozycji na %>
       <%# karcie (zamowienie.ejs): `tab-stala` daje staly uklad kolumn wg <colgroup>, %>
       <%# a `tab-pozycje` styluje inputy w komorkach. %>
@@ -171,14 +173,31 @@
         <span>
           <%= w.data %> — <%= w.kwota %> zł<% if (w.kwota_dostawy) { %> + dostawa <%= w.kwota_dostawy %> zł<% } %>
           <% if (w.powod) { %><small>(<%= w.powod %>)</small><% } %>
+          <%# Zlecenia zwrotu pieniędzy przez kanał — statusy po polsku z domeny (opisStatusuZwrotuPieniedzy). %>
+          <% const pa = locals.pieniadzeAllegro?.[w.id]; %>
+          <% if (pa) { pa.lista.forEach(function (zp) { %>
+            <br><small>Zwrot pieniędzy przez Allegro: <%= zlotowki(zp.kwotaZl) %> · <%= zp.opis %></small>
+          <% }); } %>
         </span>
         <span>
+          <% if (pa?.sprawdz && mozeAdres(`/zamowienia/${z.id}/zwroty/${w.id}/allegro/${pa.sprawdz}/sprawdz`)) { %>
+            <form method="post" class="w-linii" action="/zamowienia/<%= z.id %>/zwroty/<%= w.id %>/allegro/<%= pa.sprawdz %>/sprawdz">
+              <input type="hidden" name="powrot" value="<%= powrot %>">
+              <button type="submit" class="btn btn--maly">Sprawdź</button>
+            </form>
+          <% } %>
+          <% if (pa?.ponownie && mozeAdres(`/zamowienia/${z.id}/zwroty/${w.id}/allegro/ponownie`)) { %>
+            <form method="post" class="w-linii" action="/zamowienia/<%= z.id %>/zwroty/<%= w.id %>/allegro/ponownie">
+              <input type="hidden" name="powrot" value="<%= powrot %>">
+              <button type="submit" class="btn btn--maly">Zleć ponownie</button>
+            </form>
+          <% } %>
           <% if (w.pieniadze_oddane_at) { %>
             <%# Odznaka bez modyfikatora — dokladnie ta sama, co „potwierdzone recznie" przy %>
             <%# statusie platnosci na karcie (zamowienie.ejs). `.pastylka` nie %>
             <%# istnieje w arkuszu tego panelu. %>
             <span class="znacznik">Pieniądze oddane</span>
-          <% } else if (mozeAdres(`/zamowienia/${z.id}/zwroty/${w.id}/pieniadze`)) { %>
+          <% } else if (!pa?.wToku && mozeAdres(`/zamowienia/${z.id}/zwroty/${w.id}/pieniadze`)) { %>
             <form method="post" class="w-linii" action="/zamowienia/<%= z.id %>/zwroty/<%= w.id %>/pieniadze">
               <input type="hidden" name="powrot" value="<%= powrot %>">
               <button type="submit" class="btn btn--maly">Pieniądze oddane</button>
@@ -282,7 +301,9 @@
           <%# (powodOdmowyUsunieciaZwrotu), tu tylko chowamy przycisk, który i tak dostałby odmowę. %>
           <%# `korekta_numer` osobno od `korekta_zlecona_at`: numer wpisany ręcznie istnieje BEZ %>
           <%# rezerwacji, a skasowanie takiego zwrotu zostawiałoby korektę bez podstawy. %>
-          <% if (!w.pieniadze_oddane_at && !w.korekta_zlecona_at && !w.korekta_numer
+          <%# Zlecenie zwrotu pieniędzy inne niż zamknięte bez pieniędzy albo przyjęty towar — usunięcia odmawia baza (db/zwroty.js). %>
+          <% if (!w.pieniadze_oddane_at && !w.korekta_zlecona_at && !w.korekta_numer && !pa?.zPieniedzmi
+            && !locals.przyjetoTowar?.[w.id]
             && mozeAdres(`/zamowienia/${z.id}/zwroty/${w.id}/usun`)) { %>
             <form method="post" class="w-linii" action="/zamowienia/<%= z.id %>/zwroty/<%= w.id %>/usun">
               <input type="hidden" name="powrot" value="<%= powrot %>">
@@ -291,6 +312,58 @@
           <% } %>
         </span>
       </div>
+      <%# Przyjęcie zwróconego towaru na stan (tylko przy włączonych stanach magazynowych). Wiersze liczy usługa %>
+      <%# (services/przyjecie.js): `numer` to numer kolejny przyjęcia pozycji z chwili renderu — ponowne wysłanie %>
+      <%# tego samego formularza ma ten sam numer i baza odrzuca drugi zapis. %>
+      <% const pt = locals.przyjecia?.[w.id]; %>
+      <% if (pt && mozeAdres(`/zamowienia/${z.id}/zwroty/${w.id}/przyjecie`)) { %>
+        <form method="post" action="/zamowienia/<%= z.id %>/zwroty/<%= w.id %>/przyjecie">
+          <input type="hidden" name="powrot" value="<%= powrot %>">
+          <table class="tab-pozycje tab-stala">
+            <colgroup><col style="width:40%"><col style="width:12%"><col style="width:12%"><col style="width:16%"><col style="width:20%"></colgroup>
+            <thead>
+              <tr>
+                <th>Pozycja</th>
+                <th class="liczba">Zwrócono</th>
+                <th class="liczba">Przyjęto</th>
+                <th>Przyjmij (szt.)</th>
+                <th>Ocena</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% pt.pozycje.forEach(function (p) { %>
+                <tr>
+                  <td><%= p.nazwa %></td>
+                  <td class="liczba"><%= p.zwrocono %></td>
+                  <td class="liczba"><%= p.przyjeto %></td>
+                  <% if (p.blad) { %>
+                    <td colspan="2"><span class="pasek-blokada"><%= p.blad %></span></td>
+                  <% } else if (p.zostalo > 0) { %>
+                    <td>
+                      <input type="hidden" name="klucz" value="<%= p.klucz %>">
+                      <input type="hidden" name="numer" value="<%= p.numer %>">
+                      <input type="number" name="ilosc" min="0" max="<%= p.zostalo %>" step="1" value="0">
+                    </td>
+                    <td>
+                      <select name="ocena">
+                        <option value="do_sprzedazy" selected>Do sprzedaży</option>
+                        <option value="uszkodzone">Uszkodzone</option>
+                      </select>
+                    </td>
+                  <% } else { %>
+                    <td colspan="2"></td>
+                  <% } %>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+          <% if (pt.mozna) { %>
+            <div class="stopka-akcji">
+              <button type="submit" class="btn btn--maly">Przyjmij towar</button>
+            </div>
+          <% } %>
+        </form>
+      <% } %>
     <% }); %>
   </div>
 </section>

@@ -35,9 +35,9 @@
 .prz065-przesylki .prz065-ukryta-glowa { display: none; }
 .prz065-przesylki .panel-cialo { padding-top: 17px; }
 
-.prz065-tabele:not(.prz065-faktury) > .panel { background: transparent; border: 0; }
+.prz065-tabele:not(.prz065-faktury, .prz065-podjazdy) > .panel { background: transparent; border: 0; }
 @media (min-width: 761px) {
-  .prz065-tabele:not(.prz065-faktury) > .panel > .panel-cialo { padding: 0; }
+  .prz065-tabele:not(.prz065-faktury, .prz065-podjazdy) > .panel > .panel-cialo { padding: 0; }
 }
 
 .prz065-przesylki .filtry { background: transparent; border: 0; margin: 0; padding: 0; }
@@ -105,6 +105,9 @@
 .prz065-tabela .znacznik--blad { color: var(--blad-tekst, #a53e32); }
 .prz065-tabela .znacznik--cichy { color: var(--prz-muted); }
 .prz065-tabela .wiersz-razem td { background: var(--prz-surface-muted); font-weight: 700; }
+/* Lista zwrotów: pozycje nie zwężają się do jednego słowa, daty w jednej linii. */
+.zwroty-tabela .zwroty-pozycje { min-width: 16rem; }
+.zwroty-tabela .zwroty-data { white-space: nowrap; }
 .prz065-tabele .belka-masowa { border-color: var(--prz-border); margin: 16px 0 0; }
 
 .prz065-naleznosci { border-left: 3px solid var(--uwaga-kreska, #c69a42); }
@@ -281,3 +284,45 @@
 
 /* Plakietka przewoźnika w kolumnie „Kurier” (Przesyłki): pełna nazwa usługi Allegro ma się zawijać, nie ucinać. */
 .prz067-kurier { white-space: normal; }
+
+/* Podjazdy: tabela paczek, adres odbioru jedną linią z polami pod „Zmień”, nagłówki grup podglądu. */
+.prz065-podjazdy .podjazdy-wybor { display: grid; gap: 18px; justify-items: start; }
+.prz065-podjazdy .podjazdy-wybor > .prz065-przewijak { justify-self: stretch; margin: 0; }
+.prz065-podjazdy .podjazdy-dzien,
+.prz065-podjazdy .podjazdy-zlec label { display: grid; gap: 6px; font-weight: 600; }
+.prz065-podjazdy .podjazdy-adres { display: grid; gap: 6px; justify-self: stretch; }
+.prz065-podjazdy .podjazdy-etykieta { font-weight: 600; }
+.prz065-podjazdy .podjazdy-adres-linia { margin: 0; }
+.prz065-podjazdy .podjazdy-adres-zmien > summary { display: inline-block; list-style: none; padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
+.prz065-podjazdy .podjazdy-adres-zmien > summary::-webkit-details-marker { display: none; }
+.prz065-podjazdy .podjazdy-pola { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; max-width: 46rem; }
+@media (max-width: 760px) {
+  .prz065-podjazdy .podjazdy-pola { grid-template-columns: minmax(0, 1fr); }
+}
+.prz065-podjazdy .podjazdy-podsumowanie { margin-bottom: 16px; }
+.prz065-podjazdy .podjazdy-podsumowanie .drobne,
+.prz065-podjazdy .podjazdy-grupa .panel-glowa .drobne { color: var(--prz-muted); margin: 4px 0 0; }
+.prz065-podjazdy .podjazdy-grupa .panel-glowa h3 { font-size: 1.1rem; margin: 0; }
+.prz065-podjazdy .podjazdy-grupa .panel-cialo { padding-top: 14px; }
+.prz065-podjazdy .podjazdy-paczki { margin: 0 0 12px; padding-left: 1.2rem; }
+.prz065-podjazdy .podjazdy-zlec { align-items: end; display: flex; flex-wrap: wrap; gap: 12px; }
+/* DPD z umowy: godziny, siatka parametrów paczek i przycisk jeden pod drugim. */
+.prz065-podjazdy .podjazdy-zlec--dpd {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.prz065-podjazdy .podjazdy-zlec--dpd .podjazdy-pola {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-self: stretch;
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .prz065-podjazdy .podjazdy-zlec--dpd .podjazdy-pola {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.prz065-podjazdy .podjazdy-szczegoly { color: var(--prz-muted); margin: 12px 0; }
+.prz065-podjazdy .podjazdy-szczegoly dl { display: grid; gap: 4px 14px; grid-template-columns: max-content 1fr; margin: 8px 0 0; }
+.prz065-podjazdy .podjazdy-szczegoly dd { margin: 0; overflow-wrap: anywhere; }

@@ -78,6 +78,8 @@ describe('korekta faktury WDT', () => {
     const ctx = {
       db,
       usluga: (modul, usluga) => {
+        // Klienci kanałów zasilają poller zgłoszeń zwrotu, nie korektę.
+        if (modul === 'kanaly') return {};
         expect(modul).toBe('faktury');
         return usluga === 'infakt' ? infakt : { nipBdoFirmy };
       },

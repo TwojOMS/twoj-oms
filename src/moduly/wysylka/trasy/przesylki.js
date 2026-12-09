@@ -13,8 +13,9 @@ import { przesylkaUkryta } from '../../../domena/przesylka-stan.js';
 import { nazwaDostawy } from '../../../domena/wysylka.js';
 import { przewoznikWiersza, linkSledzeniaPaczki } from '../../../domena/przewoznik-przesylki.js';
 import { dzienWarszawa } from '../../../domena/format-daty.js';
-import { podjazdPoTerminie } from '../../../domena/podjazdy.js';
+import { podjazdPoTerminie, opisStanu } from '../../../domena/podjazdy.js';
 import { ktoKlikal } from '../../zamowienia/lista.js';
+import { KURIER_DPD } from '../services/podjazdy-dpd.js';
 import { stronaOdmowy } from '../../../core/web/odmowa.js';
 import {
   etapPrzesylki,
@@ -28,6 +29,16 @@ const OKNO_LISTY_DNI = 60;
 const WZORZEC_DATY = /^\d{4}-\d{2}-\d{2}$/;
 
 const POKAZ = ['utworzone', 'w_drodze', 'bez_ruchu', 'doreczone', 'ukryte', 'wszystkie'];
+
+/**
+ * Czy przesyłkę można zaznaczyć do zamówienia podjazdu: nadana, nieprzejęta, bez aktywnego podjazdu, nieukryta,
+ * a przy tym paczka Allegro WzA z etykietą albo paczka DPD z umowy własnej z numerem listu.
+ */
+export function mozePodjazd(p, { ukryta, aktywnyPodjazd }) {
+  if (ukryta || p.status !== 'nadana' || p.przejeta_at || aktywnyPodjazd) return false;
+  if (p.kurier === KURIER_DPD) return !!p.numer_listu;
+  return p.kurier === 'allegro_wza' && !!p.id_przesylki_kuriera && !!(p.etykieta_sciezka || p.etykieta_zpl_sciezka);
+}
 
 function tekst(surowy) {
   if (typeof surowy !== 'string') return null;
@@ -244,15 +255,9 @@ export function registerPrzesylkiRoutes(app, { db, kurierzy = {} }) {
           bezRuchu: stoi && !ukryta,
           ukryta,
           aktywnyPodjazd,
+          stanPodjazdu: aktywnyPodjazd ? opisStanu(aktywnyPodjazd.stan) : null,
           podjazdPoTerminie: poTerminie,
-          mozePodjazd:
-            !ukryta &&
-            p.kurier === 'allegro_wza' &&
-            p.status === 'nadana' &&
-            !p.przejeta_at &&
-            !aktywnyPodjazd &&
-            !!p.id_przesylki_kuriera &&
-            !!(p.etykieta_sciezka || p.etykieta_zpl_sciezka),
+          mozePodjazd: mozePodjazd(p, { ukryta, aktywnyPodjazd }),
         };
       });
 

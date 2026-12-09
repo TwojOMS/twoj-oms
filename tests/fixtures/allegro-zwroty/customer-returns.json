@@ -1,0 +1,320 @@
+{
+  "_opis": "Kształt odpowiedzi GET /order/customer-returns (typ beta). Wartości zmyślone (katalog lamp). parcels[] bywa puste, refund.bankAccount pojawia się przy części zwrotów, items[].price.amount to tekst ceny jednostkowej. Lista idzie od najstarszego createdAt.",
+  "customerReturns": [
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000001",
+      "isFulfillment": false,
+      "createdAt": "2026-11-02T09:12:04.120Z",
+      "updatedAt": "2026-11-02T09:12:04.120Z",
+      "referenceNumber": "A1B2/2026",
+      "orderId": "11111111-aaaa-4000-8000-000000000001",
+      "buyer": {
+        "email": "kupujacy1@example.invalid",
+        "login": "kupujacy_demo_1"
+      },
+      "items": [
+        {
+          "offerId": "9000000001",
+          "quantity": 1,
+          "name": "Lampa wisząca Półcień len 40 cm",
+          "price": {
+            "amount": "189",
+            "currency": "PLN"
+          },
+          "url": "https://allegro.pl/oferta/lampa-wiszaca-9000000001",
+          "reason": {
+            "type": "DONT_LIKE_IT",
+            "userComment": "Inny odcień niż na zdjęciu"
+          },
+          "serialNumbers": []
+        }
+      ],
+      "refund": null,
+      "rejection": null,
+      "parcels": [],
+      "marketplaceId": "allegro-pl",
+      "status": "CREATED"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000002",
+      "isFulfillment": false,
+      "createdAt": "2026-11-10T18:40:11.000Z",
+      "updatedAt": "2026-11-11T07:02:55.300Z",
+      "referenceNumber": "C3D4/2026",
+      "orderId": "11111111-aaaa-4000-8000-000000000002",
+      "buyer": {
+        "email": "kupujacy2@example.invalid",
+        "login": "kupujacy_demo_2"
+      },
+      "items": [
+        {
+          "offerId": "9000000002",
+          "quantity": 2,
+          "name": "Kinkiet ścienny mosiądz",
+          "price": {
+            "amount": "79.9",
+            "currency": "PLN"
+          },
+          "url": "https://allegro.pl/oferta/kinkiet-9000000002",
+          "reason": {
+            "type": "MISTAKE",
+            "userComment": ""
+          },
+          "serialNumbers": []
+        }
+      ],
+      "refund": null,
+      "rejection": null,
+      "parcels": [
+        {
+          "createdAt": "2026-11-11T07:02:50.000Z",
+          "waybill": "620000000000000001",
+          "transportingWaybill": null,
+          "carrierId": "INPOST",
+          "transportingCarrierId": null,
+          "sender": {
+            "phoneNumber": "500000000"
+          }
+        }
+      ],
+      "marketplaceId": "allegro-pl",
+      "status": "IN_TRANSIT"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000003",
+      "isFulfillment": false,
+      "createdAt": "2026-11-15T10:00:00.000Z",
+      "updatedAt": "2026-11-19T13:31:00.000Z",
+      "referenceNumber": "E5F6/2026",
+      "orderId": "11111111-aaaa-4000-8000-000000000003",
+      "buyer": {
+        "email": "kupujacy3@example.invalid",
+        "login": "kupujacy_demo_3"
+      },
+      "items": [
+        {
+          "offerId": "9000000003",
+          "quantity": 1,
+          "name": "Abażur stożek 30 cm biały",
+          "price": {
+            "amount": "64.50",
+            "currency": "PLN"
+          },
+          "url": "https://allegro.pl/oferta/abazur-9000000003",
+          "reason": {
+            "type": "NONE",
+            "userComment": ""
+          },
+          "serialNumbers": []
+        },
+        {
+          "offerId": "9000000004",
+          "quantity": 1,
+          "name": "Żarówka LED E27 filament",
+          "price": {
+            "amount": "19",
+            "currency": "PLN"
+          },
+          "url": "https://allegro.pl/oferta/zarowka-9000000004",
+          "reason": {
+            "type": "NONE",
+            "userComment": ""
+          },
+          "serialNumbers": []
+        }
+      ],
+      "refund": {
+        "bankAccount": {
+          "owner": "Jan Przykładowy",
+          "accountNumber": "00000000000000000000000000",
+          "swift": null,
+          "address": {
+            "street": "Testowa 1",
+            "city": "Przykładowo",
+            "postCode": "00-000",
+            "countryCode": "PL"
+          },
+          "iban": "PL00000000000000000000000000"
+        }
+      },
+      "rejection": null,
+      "parcels": [
+        {
+          "createdAt": "2026-11-15T10:01:00.000Z",
+          "waybill": "AD0000000000000001",
+          "transportingWaybill": "1050000000001",
+          "carrierId": "ALLEGRO",
+          "transportingCarrierId": "DPD",
+          "sender": {
+            "phoneNumber": "500000001"
+          }
+        }
+      ],
+      "marketplaceId": "allegro-pl",
+      "status": "DELIVERED"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000004",
+      "isFulfillment": false,
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-24T22:05:00.000Z",
+      "referenceNumber": "G7H8/2026",
+      "orderId": "11111111-aaaa-4000-8000-000000000004",
+      "buyer": {
+        "email": "kupujacy4@example.invalid",
+        "login": "kupujacy_demo_4"
+      },
+      "items": [
+        {
+          "offerId": "9000000001",
+          "quantity": 1,
+          "name": "Lampa wisząca Półcień len 40 cm",
+          "price": {
+            "amount": "189",
+            "currency": "PLN"
+          },
+          "url": "https://allegro.pl/oferta/lampa-wiszaca-9000000001",
+          "reason": {
+            "type": "TRANSPORT",
+            "userComment": "Pęknięty klosz"
+          },
+          "serialNumbers": []
+        }
+      ],
+      "refund": null,
+      "rejection": null,
+      "parcels": [
+        {
+          "createdAt": "2026-11-18T08:05:00.000Z",
+          "waybill": "00000000000000000002",
+          "transportingWaybill": null,
+          "carrierId": "POCZTA_POLSKA",
+          "transportingCarrierId": null,
+          "sender": {
+            "phoneNumber": "500000002"
+          }
+        }
+      ],
+      "marketplaceId": "allegro-pl",
+      "status": "FINISHED"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000005",
+      "isFulfillment": false,
+      "createdAt": "2026-11-19T21:53:08.478Z",
+      "updatedAt": "2026-11-26T11:52:39.877Z",
+      "referenceNumber": "J9K0/2026",
+      "orderId": "11111111-aaaa-4000-8000-000000000005",
+      "buyer": {
+        "email": "kupujacy5@example.invalid",
+        "login": "kupujacy_demo_5"
+      },
+      "items": [
+        {
+          "offerId": "9000000005",
+          "quantity": 3,
+          "name": "Oprawka E27 ceramiczna",
+          "price": {
+            "amount": "18.9",
+            "currency": "PLN"
+          },
+          "url": "https://allegro.pl/oferta/oprawka-9000000005",
+          "reason": {
+            "type": "DONT_LIKE_IT",
+            "userComment": ""
+          },
+          "serialNumbers": []
+        }
+      ],
+      "refund": null,
+      "rejection": null,
+      "parcels": [
+        {
+          "createdAt": "2026-11-19T21:53:24.848Z",
+          "waybill": "AD0000000000000003",
+          "transportingWaybill": "1050000000003",
+          "carrierId": "ALLEGRO",
+          "transportingCarrierId": "DPD",
+          "sender": {
+            "phoneNumber": "500000003"
+          }
+        }
+      ],
+      "marketplaceId": "allegro-pl",
+      "status": "COMMISSION_REFUNDED"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000006",
+      "isFulfillment": false,
+      "createdAt": "2026-11-20T12:00:00.000Z",
+      "updatedAt": "2026-11-28T09:00:00.000Z",
+      "referenceNumber": "L1M2/2026",
+      "orderId": "11111111-aaaa-4000-8000-000000000006",
+      "buyer": {
+        "email": "kupujacy6@example.invalid",
+        "login": "kupujacy_demo_6"
+      },
+      "items": [
+        {
+          "offerId": "9000000006",
+          "quantity": 1,
+          "name": "Lampa stołowa na zamówienie — grawer",
+          "price": {
+            "amount": "249",
+            "currency": "PLN"
+          },
+          "url": "https://allegro.pl/oferta/lampa-stolowa-9000000006",
+          "reason": {
+            "type": "DONT_LIKE_IT",
+            "userComment": ""
+          },
+          "serialNumbers": []
+        }
+      ],
+      "refund": null,
+      "rejection": {
+        "code": "NO_RETURN_RIGHT",
+        "reason": null,
+        "createdAt": "2026-11-28T09:00:00.000Z"
+      },
+      "parcels": [],
+      "marketplaceId": "allegro-pl",
+      "status": "REJECTED"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000007",
+      "isFulfillment": false,
+      "createdAt": "2026-11-21T12:00:00.000Z",
+      "updatedAt": "2026-11-21T12:00:00.000Z",
+      "referenceNumber": "N3P4/2026",
+      "orderId": "11111111-aaaa-4000-8000-000000000007",
+      "buyer": {
+        "email": "kupujacy7@example.invalid",
+        "login": "kupujacy_demo_7"
+      },
+      "items": [
+        {
+          "offerId": "9000000002",
+          "quantity": 1,
+          "name": "Kinkiet ścienny mosiądz",
+          "price": {
+            "amount": "79.9",
+            "currency": "PLN"
+          },
+          "url": "https://allegro.pl/oferta/kinkiet-9000000002",
+          "reason": {
+            "type": "SOME_NEW_REASON",
+            "userComment": ""
+          },
+          "serialNumbers": []
+        }
+      ],
+      "refund": null,
+      "rejection": null,
+      "parcels": [],
+      "marketplaceId": "allegro-pl",
+      "status": "SOME_NEW_STATUS"
+    }
+  ],
+  "count": 7
+}

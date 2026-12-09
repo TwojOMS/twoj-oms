@@ -42,6 +42,7 @@ import {
   nazwaPolaWiersza,
   nazwaPolaWspolnego,
   polePoprawki,
+  powodOdmowyZPolem,
   zapiszPoprawkiZPodgladu,
 } from './poprawki-podgladu-allegro.js';
 import { idProduktuErli } from './services/petla-ofert.js';
@@ -62,7 +63,7 @@ const LIMIT_KART_PODGLADU = 200;
 /** Najwięcej opisów kategorii pobieranych z Allegro na jeden podgląd (tylko odczyt). */
 const LIMIT_OPISOW_KATEGORII = 20;
 const TYLKO_ADMIN_POPRAWKI = 'Tylko administrator może zmieniać dane Allegro karty.';
-const ZAPISANO_POPRAWKI = 'Zapisano poprawki — sprawdź podgląd i wystaw';
+const ZAPISANO_POPRAWKI = 'Zapisano poprawki.';
 const DAWNA_ODMOWA_CENNIKA_ERLI = 'Ustaw cennik dostaw w konfiguratorze konta ERLI.';
 
 /**
@@ -96,8 +97,7 @@ const KODY_KONFIGURATORA = new Set(['ustawienia', 'narzut', 'czas-wysylki', 'ilo
 
 /**
  * Odnośniki przy odmowie podglądu Allegro: adres z domeny (kategorie, marki), sekcja karty (zdjęcia, opis, GPSR)
- * albo konfigurator konta. Ustawienia konta widzi tylko admin — gość demo i inni dostają zdanie, kto to ustawia,
- * zamiast odnośnika, który i tak by ich odbił.
+ * albo konfigurator konta. Ustawienia konta widzi tylko admin — gość demo i inni nie dostają odnośnika do nich.
  * @param {{kod: string, tekst: string, adres?: string}} blad
  * @param {number} kartaId
  * @param {{klucz: string, nazwa?: string}} konto
@@ -112,32 +112,19 @@ export function odnosnikiBledu(blad, kartaId, konto, admin) {
     if (blad.adres) wynik.push({ adres: blad.adres, napis: NAPISY_ADRESOW[blad.adres] ?? 'Otwórz' });
     const kotwica = KOTWICE_KARTY[blad.kod];
     if (kotwica) wynik.push({ adres: `/magazyn/${kartaId}#${kotwica}`, napis: 'Uzupełnij na karcie' });
-    if (KODY_KONFIGURATORA.has(blad.kod))
-      wynik.push(
-        admin
-          ? {
-              adres: `/ustawienia/integracje/allegro/${encodeURIComponent(konto.klucz)}/oferty`,
-              napis: `Konfigurator konta ${nazwaKonta} — krok Oferty`,
-            }
-          : {
-              napis: `(ustawia administrator: Ustawienia → Integracje → Allegro → konto ${nazwaKonta} → krok Oferty)`,
-            },
-      );
+    if (admin && KODY_KONFIGURATORA.has(blad.kod))
+      wynik.push({
+        adres: `/ustawienia/integracje/allegro/${encodeURIComponent(konto.klucz)}/oferty`,
+        napis: `Konfigurator konta ${nazwaKonta} — krok Oferty`,
+      });
     return wynik;
   }
   const odnosniki = [{ adres: `/magazyn/${kartaId}#gpsr-informacja-tytul`, napis: 'Uzupełnij na karcie' }];
-  if (!NAPRAWI_TEKST_KONTA.test(blad.tekst)) return odnosniki;
-  const nazwa = konto.nazwa || konto.klucz;
-  odnosniki.push(
-    admin
-      ? {
-          adres: `/ustawienia/integracje/allegro/${encodeURIComponent(konto.klucz)}/oferty#allegro-oferty-bezpieczenstwo`,
-          napis: `Ustaw tekst domyślny konta ${nazwa}`,
-        }
-      : {
-          napis: `(tekst domyślny konta ustawia administrator: Ustawienia → Integracje → Allegro → konto ${nazwa} → krok Oferty)`,
-        },
-  );
+  if (admin && NAPRAWI_TEKST_KONTA.test(blad.tekst))
+    odnosniki.push({
+      adres: `/ustawienia/integracje/allegro/${encodeURIComponent(konto.klucz)}/oferty#allegro-oferty-bezpieczenstwo`,
+      napis: `Ustaw tekst domyślny konta ${nazwaKonta}`,
+    });
   return odnosniki;
 }
 
@@ -690,7 +677,14 @@ export function registerOfertyMagazynu(
             const pole = kontekst ? poleZNazwami(id, polePoprawki(b, kontekst)) : null;
             const powtorzone = pole != null && klucze.has(pole.pole);
             if (pole) klucze.add(pole.pole);
-            return { ...b, odnosniki: odnosnikiBledu(b, id, konto, admin), pole: powtorzone ? null : pole };
+            const polePrzy = powtorzone ? null : pole;
+            return {
+              ...b,
+              odnosniki: odnosnikiBledu(b, id, konto, admin),
+              pole: polePrzy,
+              // Przy polu poprawki ekran pokazuje sam powód; bez pola — tekst domeny.
+              tekstPola: polePrzy ? powodOdmowyZPolem(b, polePrzy) : null,
+            };
           });
           const dostawa = opisDostawy(
             ustawienia,
@@ -988,7 +982,8 @@ export function registerOfertyMagazynu(
             ids,
             dane: nowe,
             token: tokenPodgladu(req, wybrane, konto, ids),
-            poprawki: { komunikat: ZAPISANO_POPRAWKI },
+            // Komunikat tylko, gdy któraś karta faktycznie się zmieniła (te same wartości = brak zapisu).
+            poprawki: { komunikat: wynik.zmienione.length ? ZAPISANO_POPRAWKI : null },
           });
         }
       }

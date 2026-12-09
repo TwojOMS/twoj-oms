@@ -11,7 +11,7 @@
 //   • OFERTY E3 (PRZ-160.E3.15) — wystawianie ofert: prawdziwy klient Allegro na surowym serwerze ./allegro-oferty.mjs;
 //   • ODMOWA — operacje, których demo nie ma czym udawać (pollery zamówień, wysyłka załączników):
 //     czytelny błąd 4xx zamiast „not a function”; 4xx, bo usługi zwalniają wtedy rezerwacje jak po odmowie API.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as odczekaj } from 'node:timers/promises';
@@ -20,7 +20,14 @@ import PDFDocument from 'pdfkit';
 import { METODY_WZA } from '../../../src/domena/allegro-wysylka.js';
 import { stanyKanalowZKolizjami } from '../../../src/domena/kanal-stan.js';
 import { bladOperatora } from '../../../src/domena/bledy.js';
-import { LIMIT_STRONY_SPRAW, LIMIT_STRONY_WATKOW } from '../../../src/oms/allegro/client.js';
+import {
+  LIMIT_STRONY_RABATOW,
+  LIMIT_STRONY_SPRAW,
+  LIMIT_STRONY_WATKOW,
+  LIMIT_STRONY_ZWROTOW,
+} from '../../../src/oms/allegro/client.js';
+import { groszeZKwoty } from '../../../src/domena/kwota.js';
+import { zl } from '../../../src/domena/kwoty.js';
 import { ID_METADANYCH_CZATU } from '../../../src/moduly/wiadomosci/services/dyskusje.js';
 import { katalogZalacznikow } from '../../../src/moduly/wiadomosci/services/pobieranie-zalacznikow.js';
 import { KANALY, USTAWIENIA_WOO_DEMO } from '../../../scripts/demo-dane-firma.mjs';
@@ -60,7 +67,39 @@ const SCHEMAT = `
   CREATE TABLE IF NOT EXISTS atrapa_allegro_przesylki (kanal TEXT NOT NULL, command_id TEXT NOT NULL,
     shipment_id TEXT NOT NULL UNIQUE, dane_json TEXT NOT NULL, PRIMARY KEY (kanal, command_id));
   CREATE TABLE IF NOT EXISTS atrapa_allegro_podjazdy (kanal TEXT NOT NULL, command_id TEXT NOT NULL,
-    pickup_id TEXT NOT NULL UNIQUE, dane_json TEXT NOT NULL, PRIMARY KEY (kanal, command_id));`;
+    pickup_id TEXT NOT NULL UNIQUE, dane_json TEXT NOT NULL, PRIMARY KEY (kanal, command_id));
+  CREATE TABLE IF NOT EXISTS atrapa_zwroty_pieniedzy (kanal TEXT NOT NULL, command_id TEXT NOT NULL,
+    id TEXT NOT NULL UNIQUE, order_id TEXT NOT NULL, payment_id TEXT NOT NULL, kwota_gr INTEGER NOT NULL,
+    status TEXT NOT NULL, dane_json TEXT NOT NULL, PRIMARY KEY (kanal, command_id));`;
+
+// Zgłoszenia zwrotów atrapy: statusy i powody w kolejności fixtury kształtu `GET /order/customer-returns`.
+// `dni` — ile dni po zgłoszeniu Allegro ostatnio je zmieniło (nie dalej niż „teraz").
+const ZGLOSZENIA_ATRAPY = [
+  { status: 'CREATED', powod: 'DONT_LIKE_IT', komentarz: 'Inny odcień niż na zdjęciu', dni: 0 },
+  { status: 'IN_TRANSIT', powod: 'MISTAKE', komentarz: '', dni: 1 },
+  { status: 'DELIVERED', powod: 'NONE', komentarz: '', dni: 4 },
+  { status: 'FINISHED', powod: 'TRANSPORT', komentarz: 'Pęknięty klosz', dni: 6 },
+  { status: 'COMMISSION_REFUNDED', powod: 'DONT_LIKE_IT', komentarz: '', dni: 7 },
+  { status: 'REJECTED', powod: 'DONT_LIKE_IT', komentarz: '', dni: 8 },
+  { status: 'SOME_NEW_STATUS', powod: 'SOME_NEW_REASON', komentarz: '', dni: 0 },
+];
+// Ósme zgłoszenie — tyle dni przed „teraz", żeby trafiło do kolejki zgłoszeń archiwalnych.
+const ZGLOSZENIE_ARCHIWALNE = { status: 'CREATED', powod: 'DONT_LIKE_IT', komentarz: '', dni: 0, wstecz: 70 };
+const STATUSY_BEZ_PACZKI = ['CREATED', 'REJECTED', 'SOME_NEW_STATUS'];
+// Zgłoszenia i zwrot pieniędzy ma tylko główne konto demo; Outlet pokazuje konto bez zakresów płatności.
+const KONTO_ZE_ZWROTAMI = 'allegro';
+const ZAKRESY_PLATNOSCI = ['allegro:api:payments:read', 'allegro:api:payments:write'];
+const DOBA_MS = 24 * 3600 * 1000;
+// Zgłoszenie powstaje z zamówienia wysłanego co najmniej tyle dni temu: wszystkie jego daty (do 9 dni po wysyłce)
+// wypadają przed „teraz", więc kolejne odczyty ich nie przesuwają.
+const DNI_OD_WYSYLKI = 10;
+// Identyfikator w kształcie UUID z tekstu — ten sam tekst, ten sam identyfikator przy każdym odczycie.
+const uuidZ = (tekst) => {
+  const h = createHash('sha256').update(tekst).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+};
+// Data z API bez strefy jest w UTC (tak dopisuje ją klient) — `Date.parse` wziąłby czas lokalny.
+const chwilaUtc = (tekst) => Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(tekst) ? tekst : `${tekst}Z`);
 
 export const ODMOWY_WOO = ['pobierzZamowienia', 'pobierzZamowieniaZakresu'];
 // PRZ-160.E3.15: metody wystawiania ofert (E3.03) nie są już odmowami — obsługuje je ./allegro-oferty.mjs.
@@ -384,6 +423,154 @@ export function createAtrapaAllegro({
   const nieMa = (co, id) => {
     throw bladOperatora(`Piaskownica: Allegro ${kanal} nie ma ${co} ${id}.`, { status: 404 });
   };
+
+  // ─── Zwroty kupujących ───
+  const surowe = (z) => {
+    try {
+      return JSON.parse(z.surowe_json ?? 'null') ?? {};
+    } catch {
+      return {};
+    }
+  };
+  // Linie zamówienia z `lineItems` surowego zamówienia, a gdy ich nie ma (zapis bez linii) — z pozycji OMS. Identyfikator linii
+  // to w obu drogach numer pozycji w zamówieniu, a nazwa pochodzi z pozycji OMS — obie drogi dają ten sam wynik.
+  const linieZamowienia = (z) => {
+    const pozycje = db
+      .prepare("SELECT * FROM pozycje WHERE zamowienie_id = ? AND zrodlo = 'sklep' ORDER BY zrodlo_id, id")
+      .all(z.id);
+    const s = surowe(z);
+    const linie = Array.isArray(s.lineItems)
+      ? s.lineItems.map((li) => ({
+          id: String(li?.id ?? ''),
+          offerId: String(li?.offer?.id ?? ''),
+          quantity: Number(li?.quantity),
+          cena: li?.price?.amount,
+          nazwa: li?.offer?.name,
+        }))
+      : pozycje.map((p) => ({
+          id: String(p.zrodlo_id ?? ''),
+          offerId: String(p.oferta_id ?? ''),
+          quantity: Number(p.ilosc),
+          cena: p.cena_brutto,
+          nazwa: p.nazwa,
+        }));
+    return linie
+      .map((l) => ({
+        ...l,
+        nazwa: pozycje.find((p) => String(p.zrodlo_id) === l.id)?.nazwa ?? l.nazwa ?? '',
+        cenaGr: groszeZKwoty(l.cena, `cena linii ${l.id} zamówienia ${z.zrodlo_id}`),
+      }))
+      .filter((l) => l.id && l.offerId && Number.isSafeInteger(l.quantity) && l.quantity > 0 && l.cenaGr != null);
+  };
+  const loginKupujacego = (z) => {
+    try {
+      return JSON.parse(z.klient_json ?? 'null')?.login ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const zgloszenie = ({ z, linie, i, wzor, utworzone, zmienione }) => {
+    const klucz = `${kanal}:${z.zrodlo_id}`;
+    const wybrane = i % 2 === 0 ? linie : linie.slice(0, 1);
+    const createdAt = new Date(utworzone).toISOString();
+    const updatedAt = new Date(zmienione).toISOString();
+    const numer = String(z.zrodlo_id).padStart(13, '0');
+    const zwrot = {
+      id: uuidZ(`zgłoszenie:${klucz}`),
+      isFulfillment: false,
+      createdAt,
+      updatedAt,
+      referenceNumber: `${uuidZ(klucz).slice(0, 4).toUpperCase()}/${createdAt.slice(0, 4)}`,
+      orderId: String(z.zrodlo_id),
+      buyer: {
+        email: `kupujacy-${z.zrodlo_id}@example.invalid`,
+        login: loginKupujacego(z) ?? `kupujacy_demo_${z.zrodlo_id}`,
+      },
+      items: wybrane.map((l) => ({
+        offerId: l.offerId,
+        quantity: l.quantity,
+        name: l.nazwa,
+        // Allegro oddaje cenę jednostkową tekstem bez stałej liczby miejsc po przecinku („189", „79.9").
+        price: { amount: String(Number(zl(l.cenaGr))), currency: 'PLN' },
+        url: `https://allegro.pl/oferta/${l.offerId}`,
+        reason: { type: wzor.powod, userComment: wzor.komentarz },
+        serialNumbers: [],
+      })),
+      // Konto bankowe do zwrotu — w atrapie przy zamówieniach za pobraniem (nie ma wpłaty online do zwrócenia).
+      refund: z.pobranie
+        ? {
+            bankAccount: {
+              owner: 'Jan Przykładowy',
+              accountNumber: '00000000000000000000000000',
+              swift: null,
+              address: { street: 'Testowa 1', city: 'Przykładowo', postCode: '00-000', countryCode: 'PL' },
+              iban: 'PL00000000000000000000000000',
+            },
+          }
+        : null,
+      rejection: wzor.status === 'REJECTED' ? { code: 'NO_RETURN_RIGHT', reason: null, createdAt: updatedAt } : null,
+      parcels: STATUSY_BEZ_PACZKI.includes(wzor.status)
+        ? []
+        : [
+            {
+              createdAt: new Date(Math.min(zmienione, utworzone + 60 * 1000)).toISOString(),
+              waybill: `AD${numer.padStart(16, '0')}`,
+              transportingWaybill: `105${numer}`,
+              carrierId: 'ALLEGRO',
+              transportingCarrierId: 'DPD',
+              sender: { phoneNumber: '500000000' },
+            },
+          ],
+      marketplaceId: 'allegro-pl',
+      status: wzor.status,
+    };
+    return { zwrot, z, linie: wybrane };
+  };
+  // 7 zgłoszeń z ostatnich zamówień wysłanych co najmniej DNI_OD_WYSYLKI temu i ósme, archiwalne, z najstarszego.
+  // Daty zakotwiczone w wysyłce i w początku doby: kolejny odczyt nie „zmienia" zgłoszeń, kursor pollera ich nie powtarza.
+  const zgloszeniaZwrotow = () => {
+    if (kanal !== KONTO_ZE_ZWROTAMI) return [];
+    const t = teraz().getTime();
+    const kandydaci = db
+      .prepare(
+        'SELECT * FROM zamowienia WHERE sklep = ? AND anulowane = 0 AND wyslane_at IS NOT NULL ORDER BY zrodlo_id DESC',
+      )
+      .all(kanal)
+      .map((z) => ({ z, linie: linieZamowienia(z) }))
+      .filter((k) => k.linie.length > 0 && Date.parse(k.z.wyslane_at) <= t - DNI_OD_WYSYLKI * DOBA_MS);
+    const wpisy = kandydaci.slice(0, ZGLOSZENIA_ATRAPY.length).map((k, i) => {
+      const wzor = ZGLOSZENIA_ATRAPY[i];
+      const utworzone = Date.parse(k.z.wyslane_at) + DOBA_MS;
+      return { ...k, i, wzor, utworzone, zmienione: utworzone + wzor.dni * DOBA_MS };
+    });
+    if (kandydaci.length > ZGLOSZENIA_ATRAPY.length) {
+      const chwila = (Math.floor(t / DOBA_MS) - ZGLOSZENIE_ARCHIWALNE.wstecz) * DOBA_MS;
+      wpisy.push({
+        ...kandydaci.at(-1),
+        i: wpisy.length,
+        wzor: ZGLOSZENIE_ARCHIWALNE,
+        utworzone: chwila,
+        zmienione: chwila,
+      });
+    }
+    return wpisy
+      .map(zgloszenie)
+      .sort((a, b) => a.zwrot.createdAt.localeCompare(b.zwrot.createdAt) || a.zwrot.id.localeCompare(b.zwrot.id));
+  };
+  const zwrotPieniedzy = (w) => JSON.parse(w.dane_json);
+  // Allegro przelewa po przyjęciu zlecenia: zwrot widziany jako NEW przy następnym odczycie jest już SUCCESS.
+  const odczytajZwrotPieniedzy = (w) => {
+    if (w.status !== 'NEW') return zwrotPieniedzy(w);
+    const dane = { ...zwrotPieniedzy(w), status: 'SUCCESS' };
+    db.prepare("UPDATE atrapa_zwroty_pieniedzy SET status = 'SUCCESS', dane_json = ? WHERE kanal = ? AND id = ?").run(
+      JSON.stringify(dane),
+      kanal,
+      w.id,
+    );
+    return dane;
+  };
+  const odmowaZwrotu = (status, tekst) =>
+    bladOperatora(`Allegro: HTTP ${status} przy /payments/refunds: ${tekst}`, { status });
   return {
     ...Object.fromEntries(ODMOWY_ALLEGRO.map((m) => [m, odmowa(`Allegro ${kanal}`, m)])),
     ...createOfertyAllegro({ serwer: serwerOfert }),
@@ -817,6 +1004,110 @@ export function createAtrapaAllegro({
       ślad(`wiadomość w sprawie ${id} (${tresc.length} znaków)`);
       return odpowiedz;
     },
+    // Filtr `createdAt.gte` atrapa pomija: pierwszy przebieg pollera filtruje po najstarszym zamówieniu kanału,
+    // a demo ma pokazać także zgłoszenie archiwalne, starsze niż wszystkie zamówienia.
+    async pobierzZwrotyKupujacych({ zmienioneOd, offset = 0 } = {}) {
+      const od = zmienioneOd ? chwilaUtc(zmienioneOd) : null;
+      const pasujace = zgloszeniaZwrotow()
+        .map((w) => w.zwrot)
+        .filter((z) => od === null || Date.parse(z.updatedAt) >= od);
+      return { customerReturns: pasujace.slice(offset, offset + LIMIT_STRONY_ZWROTOW), count: pasujace.length };
+    },
+    async pobierzZwrotKupujacego(id) {
+      return zgloszeniaZwrotow().find((w) => w.zwrot.id === id)?.zwrot ?? nieMa('zgłoszenia zwrotu', id);
+    },
+    // Rabat transakcyjny (zwrot prowizji) na każdą linię zgłoszenia o statusie COMMISSION_REFUNDED.
+    async pobierzRabatyTransakcyjne({ offset = 0 } = {}) {
+      const wnioski = zgloszeniaZwrotow()
+        .filter((w) => w.zwrot.status === 'COMMISSION_REFUNDED')
+        .flatMap(({ zwrot, z, linie }) =>
+          linie.map((l) => ({
+            id: uuidZ(`rabat:${kanal}:${z.zrodlo_id}:${l.id}`),
+            status: 'GRANTED',
+            quantity: l.quantity,
+            // Prowizja liczbą, nie tekstem — jak w Allegro.
+            commission: { amount: Math.round((l.cenaGr * l.quantity) / 10) / 100, currency: 'PLN' },
+            buyer: { id: `7${z.zrodlo_id}` },
+            createdAt: zwrot.updatedAt,
+            lineItem: { id: l.id, quantity: l.quantity, boughtAt: z.utworzone_at, offer: { id: l.offerId } },
+            type: 'AUTOMATIC',
+          })),
+        );
+      return { refundClaims: wnioski.slice(offset, offset + LIMIT_STRONY_RABATOW), count: wnioski.length };
+    },
+    // Ten sam `commandId` to to samo zlecenie: oddaje zapisany zwrot, nie tworzy drugiego.
+    async zlecZwrotPieniedzy({ payment, order, commandId, reason, lineItems = [], delivery } = {}) {
+      const byl = db
+        .prepare('SELECT * FROM atrapa_zwroty_pieniedzy WHERE kanal = ? AND command_id = ?')
+        .get(kanal, String(commandId));
+      if (byl) return zwrotPieniedzy(byl);
+      const z = zamowienie(order?.id);
+      if (!z) throw odmowaZwrotu(404, `Nie znaleziono zamówienia ${order?.id}.`);
+      const s = surowe(z);
+      if (s.payment?.id && s.payment.id !== payment?.id) throw odmowaZwrotu(422, 'Płatność nie należy do zamówienia.');
+      const wplataGr =
+        s.payment?.paidAmount?.amount != null
+          ? groszeZKwoty(s.payment.paidAmount.amount, 'wpłata za zamówienie')
+          : z.pobranie
+            ? null
+            : groszeZKwoty(z.kwota_brutto, 'kwota zamówienia');
+      if (wplataGr == null) throw odmowaZwrotu(422, 'Zamówienie nie ma wpłaty online, którą można zwrócić.');
+      const linie = new Map(linieZamowienia(z).map((l) => [l.id, l]));
+      let kwotaGr = 0;
+      for (const li of lineItems) {
+        const l = linie.get(String(li?.id));
+        if (!l) throw odmowaZwrotu(422, `Pozycja ${li?.id} nie należy do zamówienia.`);
+        if (li.type === 'QUANTITY') {
+          if (li.quantity > l.quantity) throw odmowaZwrotu(422, 'Nie można zwrócić więcej sztuk niż zakupiono.');
+          kwotaGr += l.cenaGr * li.quantity;
+        } else kwotaGr += groszeZKwoty(li.value?.amount, 'kwota pozycji zwrotu') ?? 0;
+      }
+      if (delivery?.value?.amount != null) kwotaGr += groszeZKwoty(delivery.value.amount, 'kwota dostawy zwrotu');
+      const wczesniejGr = db
+        .prepare(
+          `SELECT coalesce(sum(kwota_gr), 0) AS gr FROM atrapa_zwroty_pieniedzy
+          WHERE kanal = ? AND order_id = ? AND status <> 'CANCELED'`,
+        )
+        .get(kanal, String(z.zrodlo_id)).gr;
+      if (wczesniejGr + kwotaGr > wplataGr)
+        throw odmowaZwrotu(422, 'Kwota zwrotu przekracza kwotę wpłaconą za zamówienie.');
+      const zwrot = {
+        id: uuidZ(`zwrot pieniędzy:${kanal}:${commandId}`),
+        payment: { id: payment.id },
+        order: { id: String(z.zrodlo_id) },
+        reason,
+        status: 'NEW',
+        createdAt: teraz().toISOString(),
+        totalValue: { amount: zl(kwotaGr), currency: 'PLN' },
+        lineItems,
+        ...(delivery ? { delivery } : {}),
+      };
+      db.prepare(
+        `INSERT INTO atrapa_zwroty_pieniedzy (kanal, command_id, id, order_id, payment_id, kwota_gr, status, dane_json)
+        VALUES (?,?,?,?,?,?,?,?)`,
+      ).run(
+        kanal,
+        String(commandId),
+        zwrot.id,
+        zwrot.order.id,
+        String(payment.id),
+        kwotaGr,
+        'NEW',
+        JSON.stringify(zwrot),
+      );
+      ślad(`zlecono zwrot ${zl(kwotaGr)} zł do zamówienia ${zwrot.order.id}`);
+      return zwrot;
+    },
+    async pobierzZwrotPieniedzy(id) {
+      const w = db.prepare('SELECT * FROM atrapa_zwroty_pieniedzy WHERE kanal = ? AND id = ?').get(kanal, String(id));
+      return w ? odczytajZwrotPieniedzy(w) : null;
+    },
+    async pobierzZwrotyPieniedzyZamowienia(orderId) {
+      return db
+        .prepare('SELECT * FROM atrapa_zwroty_pieniedzy WHERE kanal = ? AND order_id = ? ORDER BY rowid')
+        .all(kanal, String(orderId))
+        .map(odczytajZwrotPieniedzy);
+    },
     atrapa: true,
   };
 }
@@ -833,7 +1124,11 @@ export function zbudujAtrapyKanalow({ db, config, log, env = process.env }) {
   // Nie nadpisujemy istniejącego tokenu: zmiana zakresów w bazie jest widoczna od razu w obu ekranach.
   for (const kanal of konta)
     if (!wczytajTokeny(db, kanal)) {
-      const scope = [...WYMAGANE_UPRAWNIENIA, ...(kanal === 'allegro-outlet' ? [] : UPRAWNIENIA_OFERT)];
+      const scope = [
+        ...WYMAGANE_UPRAWNIENIA,
+        ...(kanal === 'allegro-outlet' ? [] : UPRAWNIENIA_OFERT),
+        ...(kanal === KONTO_ZE_ZWROTAMI ? ZAKRESY_PLATNOSCI : []),
+      ];
       const payload = Buffer.from(JSON.stringify({ user_name: kanal, scope })).toString('base64url');
       zapiszTokeny(db, kanal, {
         accessToken: `atrapa.${payload}.atrapa`,

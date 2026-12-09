@@ -7,6 +7,8 @@
 //     nie ma w bazie (albo nie jest nadana), atrapa nie zna — `null`, jak dotąd. Opisy to zdania DPD z odpowiedzi API zdarzeń,
 //     z fikstury tests/oms/fixtures/dpd/info-events-ok.xml i z białej listy odbioru
 //     (domena/przejecie-przesylki.js); „Powiadomienie mail” jak w odpowiedzi DPD — klient pomija je przy wyborze najnowszego.
+//   • terminyOdbioru — dwa przedziały: 10:00-13:00 i 13:00-16:00;
+//   • zamowKuriera — zlecenie potwierdzone (numer + status OK), kolejne numery w obrębie procesu; nic nie idzie do DPD.
 // Kontrakt z prawdziwym createDpdClient: tests/instalacja/atrapy-kontrakt.test.js (także: prawdziwy klient czyta surową
 // odpowiedź SOAP z `surowaOdpowiedzDpd` i oddaje to samo, co atrapa).
 import { wymagajTrybuProby } from './tryb.mjs';
@@ -55,6 +57,31 @@ export function surowaOdpowiedzDpd(zdarzenia, numer = '') {
   );
 }
 
+const ENVELOPE_START =
+  "<?xml version='1.0' encoding='UTF-8'?><S:Envelope xmlns:S=\"http://schemas.xmlsoap.org/soap/envelope/\"><S:Body>";
+const ENVELOPE_KONIEC = '</S:Body></S:Envelope>';
+const PRZEDZIALY_DPD = Object.freeze(['10:00-13:00', '13:00-16:00']);
+
+/** Surowa odpowiedź getCourierOrderAvailabilityV1 atrapy (kształt ze schematu XSD) — do testu kontraktu. */
+export function surowaOdpowiedzTerminowDpd() {
+  const ranges = PRZEDZIALY_DPD.map((r) => `<ranges><offset>0</offset><range>${r}</range></ranges>`).join('');
+  return (
+    ENVELOPE_START +
+    '<ns2:getCourierOrderAvailabilityV1Response xmlns:ns2="http://dpdservices.dpd.com.pl/"><return>' +
+    `${ranges}<status>OK</status></return></ns2:getCourierOrderAvailabilityV1Response>${ENVELOPE_KONIEC}`
+  );
+}
+
+/** Surowa odpowiedź packagesPickupCallV4 atrapy (kształt ze schematu XSD) — do testu kontraktu. */
+export function surowaOdpowiedzZamowieniaDpd(numer) {
+  return (
+    ENVELOPE_START +
+    '<ns2:packagesPickupCallV4Response xmlns:ns2="http://dpdservices.dpd.com.pl/"><return><checkSum>0</checkSum>' +
+    `<orderNumber>${esc(numer)}</orderNumber><statusInfo><status>OK</status></statusInfo></return>` +
+    `</ns2:packagesPickupCallV4Response>${ENVELOPE_KONIEC}`
+  );
+}
+
 export function createAtrapaDpd({
   env = process.env,
   log = () => {},
@@ -62,6 +89,7 @@ export function createAtrapaDpd({
   teraz = () => new Date(),
 } = {}) {
   wymagajTrybuProby(env, 'atrapa DPD');
+  let kolejneZlecenie = 0;
   return (opcje) => ({
     async sprawdzPolaczenie() {
       log('atrapa DPD: sprawdzenie połączenia (piaskownica — nic nie poszło do DPD)');
@@ -89,6 +117,33 @@ export function createAtrapaDpd({
       let najnowsze = kandydaci[0];
       for (const z of kandydaci) if (z.at > najnowsze.at) najnowsze = z;
       return { ...najnowsze, historia: lista };
+    },
+    // Ten sam wynik, który createDpdClient odczytuje z odpowiedzi surowaOdpowiedzTerminowDpd().
+    async terminyOdbioru() {
+      log('atrapa DPD: terminy odbioru (piaskownica — nic nie poszło do DPD)');
+      return {
+        status: 'OK',
+        przedzialy: PRZEDZIALY_DPD.map((range) => {
+          const [od, doGodz] = range.split('-');
+          return { od, do: doGodz, range, offset: '0' };
+        }),
+        nieparsowalne: [],
+        surowa: surowaOdpowiedzTerminowDpd(),
+      };
+    },
+    // Ten sam wynik, który createDpdClient odczytuje z odpowiedzi surowaOdpowiedzZamowieniaDpd(numer).
+    async zamowKuriera() {
+      kolejneZlecenie += 1;
+      const numer = String(900000000 + kolejneZlecenie);
+      log(`atrapa DPD: zamówienie kuriera ${numer} (piaskownica — nic nie poszło do DPD)`);
+      return {
+        stan: 'potwierdzony',
+        numer,
+        status: 'OK',
+        opis: null,
+        bledy: [],
+        surowa: surowaOdpowiedzZamowieniaDpd(numer),
+      };
     },
     atrapa: true,
   });

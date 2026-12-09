@@ -18,7 +18,12 @@ import { HOSTY_ALLEGRO } from '../../../oms/allegro/dcr.ts';
 import { createAllegroClient } from '../../../oms/allegro/client.js';
 import { createTokeny } from '../../../oms/allegro/tokeny.js';
 import { wczytajTokeny } from '../../../oms/db/tokeny.js';
-import { maZgodeNaOferty, brakZgodyNaOferty } from '../../../domena/uprawnienia-kanalu.js';
+import {
+  maZgodeNaOferty,
+  brakZgodyNaOferty,
+  maZgodeNaZwrotyPieniedzy,
+  brakZgodyNaZwrotyPieniedzy,
+} from '../../../domena/uprawnienia-kanalu.js';
 import { createWooClient } from '../../../oms/woo/client.js';
 import { createWooAdapter, createAllegroAdapter } from '../../../integracje/fabryki.ts';
 import { createPoller } from './poller.js';
@@ -276,6 +281,14 @@ export function zbudujUslugiKanalow(
   };
   const chceKey = (klucz: string) => 'allegro_oferty_chce:' + klucz;
   const chceOfert = (klucz: string) => wczytajKonfiguracjeIntegracji(db, chceKey(klucz))?.ustawienia?.chce === true;
+  // Zwroty pieniędzy — zestaw równoległy: własny znacznik „chcę” konta, ta sama aplikacja co oferty.
+  const chceZwrotowKey = (klucz: string) => 'allegro_zwroty_chce:' + klucz;
+  const chceZwrotowPieniedzy = (klucz: string) =>
+    wczytajKonfiguracjeIntegracji(db, chceZwrotowKey(klucz))?.ustawienia?.chce === true;
+  const aplikacjaMaZwroty = (k: PolaczenieKanalu) => {
+    const a = aplikacjaOfert(k);
+    return Boolean(a && aplikacjaAllegro.aplikacjaMaZwrotyPieniedzy(k.srodowisko, a.clientId) === true);
+  };
   // ⚠️ Flagi tylko dla kont env: tam `wolnoWiazac` otwiera ponowny Device Flow na zdrowym koncie.
   // Konto z panelu wiąże się ponownie wyłącznie dla zgody na oferty — `ponownaZgodaPanelu` niżej.
   const flagiOfert = (klucz: string) => {
@@ -287,11 +300,21 @@ export function zbudujUslugiKanalow(
       chceOfert: chceOfert(klucz),
     };
   };
+  // Jak `flagiOfert`: tylko konta env. Brak zgody liczony z tokenu w bazie (same flagi, nigdy token).
+  const flagiZwrotowPieniedzy = (klucz: string) => {
+    const k = repozytoriumKanalow.pobierz(klucz);
+    if (!k || k.zrodlo !== 'env') return {};
+    return {
+      brakZwrotowPieniedzy: brakZgodyNaZwrotyPieniedzy(wczytajTokeny(db, klucz)?.access_token),
+      aplikacjaMaZwrotyPieniedzy: aplikacjaMaZwroty(k),
+      chceZwrotowPieniedzy: chceZwrotowPieniedzy(klucz),
+    };
+  };
   const stanyKanalow = () =>
     stanyKanalowZKolizjami(
       Object.entries(tokenyKanalow)
         .filter(([k]) => repozytoriumKanalow.pobierz(k)?.autoryzacja !== 'odlaczone')
-        .map(([k, t]) => ({ ...t.stanDlaEkranu(), ...flagiOfert(k) })),
+        .map(([k, t]) => ({ ...t.stanDlaEkranu(), ...flagiOfert(k), ...flagiZwrotowPieniedzy(k) })),
     );
   const importySklepow = Object.fromEntries(
     Object.entries(klienciSklepow)
@@ -315,6 +338,8 @@ export function zbudujUslugiKanalow(
     userAgent,
     teraz: ctx.teraz,
     zakresyOfert: (s, clientId) => aplikacjaAllegro.aplikacjaMaOferty(s, clientId) === true,
+    zakresyZwrotowPieniedzy: (s, clientId, klucz) =>
+      aplikacjaAllegro.aplikacjaMaZwrotyPieniedzy(s, clientId) === true && chceZwrotowPieniedzy(klucz),
     ponownieDlaPanelu: (klucz) => ponownaZgodaPanelu(klucz),
     legacyDlaKanalu: (klucz) => {
       const k = repozytoriumKanalow.pobierz(klucz),
@@ -382,12 +407,15 @@ export function zbudujUslugiKanalow(
     )
       return false;
     const a = aplikacjaOfert(k);
-    return Boolean(
+    const token = wczytajTokeny(db, klucz)?.access_token;
+    const oferty = Boolean(
       a &&
       chceOfert(klucz) &&
-      brakZgodyNaOferty(wczytajTokeny(db, klucz)?.access_token) &&
+      brakZgodyNaOferty(token) &&
       aplikacjaAllegro.aplikacjaMaOferty(k.srodowisko, a.clientId) === true,
     );
+    // Albo zgoda na zwroty pieniędzy — te same warunki na własnych znacznikach.
+    return oferty || (chceZwrotowPieniedzy(klucz) && brakZgodyNaZwrotyPieniedzy(token) && aplikacjaMaZwroty(k));
   }
   const ofertyAllegro = {
     stan(klucz: string) {
@@ -441,6 +469,60 @@ export function zbudujUslugiKanalow(
       return { ok: true, dane: { chce: true } };
     },
   };
+  // Zgoda na zwroty pieniędzy na żądanie — lustro `ofertyAllegro` na własnych znacznikach.
+  const NIEDOSTEPNE_ZWROTY =
+    'Zwroty pieniędzy niedostępne w tej instalacji. Konto połączone przez logowanie w przeglądarce nie może poprosić o zgodę na zwroty pieniędzy.';
+  const zwrotyPieniedzyAllegro = {
+    stan(klucz: string) {
+      const k = repozytoriumKanalow.pobierz(klucz);
+      if (!k) return null;
+      const sciezka = sciezkaOfert(k),
+        a = aplikacjaOfert(k);
+      const token = wczytajTokeny(db, klucz)?.access_token;
+      const zgoda = maZgodeNaZwrotyPieniedzy(token) ? true : brakZgodyNaZwrotyPieniedzy(token) ? false : null;
+      const wolnoWiazac =
+        sciezka === 'env'
+          ? stanyKanalow().find((s: any) => s.kanal === klucz)?.wolnoWiazac === true
+          : ponownaZgodaPanelu(klucz);
+      return {
+        sciezka,
+        zgoda,
+        aplikacja:
+          config.kanaly[klucz]?.atrapa === true
+            ? true
+            : a && sciezka !== 'dcr'
+              ? aplikacjaAllegro.aplikacjaMaZwrotyPieniedzy(k.srodowisko, a.clientId)
+              : null,
+        chce: chceZwrotowPieniedzy(klucz),
+        wolnoWiazac,
+        koncowka: a ? a.clientId.slice(-4) : null,
+      };
+    },
+    async sprawdzAplikacje(klucz: string, aktor: Aktor): Promise<Wynik<{ zwrotyPieniedzy: boolean }>> {
+      const k = repozytoriumKanalow.pobierz(klucz);
+      if (!k || k.typ !== MODUL_ALLEGRO.typ) return bladAllegro('walidacja', 'Nie ma takiego konta Allegro.');
+      if (sciezkaOfert(k) === 'dcr') return bladAllegro('konflikt', NIEDOSTEPNE_ZWROTY);
+      const a = aplikacjaOfert(k);
+      if (!a) return bladAllegro('brak_dostepu', 'Aplikacja Allegro tego konta nie jest skonfigurowana.');
+      return aplikacjaAllegro.sprawdzZwrotyPieniedzy(k.srodowisko, a, aktor);
+    },
+    chce(klucz: string, aktor: Aktor): Wynik<{ chce: true }> {
+      const k = repozytoriumKanalow.pobierz(klucz);
+      if (!k || k.typ !== MODUL_ALLEGRO.typ) return bladAllegro('walidacja', 'Nie ma takiego konta Allegro.');
+      if (sciezkaOfert(k) === 'dcr') return bladAllegro('konflikt', NIEDOSTEPNE_ZWROTY);
+      if (maZgodeNaZwrotyPieniedzy(wczytajTokeny(db, klucz)?.access_token))
+        return bladAllegro('konflikt', 'Konto ma już zgodę na zwroty pieniędzy.');
+      if (!aplikacjaMaZwroty(k))
+        return bladAllegro('walidacja', 'Aplikacja nie ma sprawdzonych uprawnień do zwrotów pieniędzy.');
+      zapiszKonfiguracjeIntegracji(
+        db,
+        chceZwrotowKey(klucz),
+        { ustawienia: { chce: true }, sekrety: {} },
+        { konto: aktor as any, teraz: ctx.teraz() },
+      );
+      return { ok: true, dane: { chce: true } };
+    },
+  };
   return {
     config,
     db,
@@ -458,6 +540,7 @@ export function zbudujUslugiKanalow(
     zarzadzanieAllegro,
     przegladZapisowAllegro,
     ofertyAllegro,
+    zwrotyPieniedzyAllegro,
     poAktywacji,
     limitCzasuMs,
     callbackAllegro: opcje?.redirectUri ?? '',

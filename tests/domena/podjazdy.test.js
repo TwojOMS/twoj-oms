@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ocenKandydata, wspolneTerminy, podjazdPoTerminie, diagnozaTerminow } from '../../src/domena/podjazdy.js';
+import {
+  ocenKandydata,
+  wspolneTerminy,
+  podjazdPoTerminie,
+  diagnozaTerminow,
+  opisStanu,
+  opisTerminu,
+} from '../../src/domena/podjazdy.js';
 
 const paczka = {
   id: 7,
@@ -133,5 +140,24 @@ describe('diagnoza braku wspólnego terminu', () => {
       diagnozaTerminow([{ ...grupa, proposals: [...grupa.proposals, grupa.proposals[0]] }], ['a', 'b'], adres)
         .przyczyna,
     ).toBe('niezgodny-zestaw');
+  });
+});
+
+describe('opis stanu i terminu podjazdu', () => {
+  it('stan po polsku, nieznany kod bez zmian', () => {
+    expect(opisStanu('zarezerwowany')).toBe('Czeka na potwierdzenie');
+    expect(opisStanu('oczekuje')).toBe('Czeka na potwierdzenie');
+    expect(opisStanu('potwierdzony')).toBe('Potwierdzony');
+    expect(opisStanu('nieznany')).toBe('Nieustalony');
+    expect(opisStanu('odrzucony')).toBe('Odrzucony');
+    expect(opisStanu('cos-innego')).toBe('cos-innego');
+  });
+
+  it('termin z dniem tygodnia, datą bez zer i półpauzą', () => {
+    expect(opisTerminu({ date: '2026-12-08', minTime: '13:00', maxTime: '17:00' })).toBe('wt 8.12.2026, 13:00–17:00');
+    expect(opisTerminu({ date: '2026-12-08' })).toBe('wt 8.12.2026 — godzinę ustali przewoźnik');
+    expect(opisTerminu({ date: '2026-09-23' })).toBe('śr 23.9.2026 — godzinę ustali przewoźnik');
+    expect(opisTerminu({ date: '2027-01-03', minTime: '08:00', maxTime: '12:00' })).toBe('ndz 3.1.2027, 08:00–12:00');
+    expect(opisTerminu({})).toBe('');
   });
 });

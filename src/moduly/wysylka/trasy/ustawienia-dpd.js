@@ -21,7 +21,7 @@ const KOMUNIKATY = {
   zapisano: 'Zapisano dane kuriera DPD.',
   odlaczono: 'Kurier DPD został odłączony. Dane logowania usunięte z OMS-u.',
 };
-const PUSTY = { nazwa: 'DPD', login: '', fid: '', typEtykiety: 'LBL_PRINTER' };
+const PUSTY = { nazwa: 'DPD', login: '', fid: '', typEtykiety: 'LBL_PRINTER', centrumKosztowe: '' };
 
 export function registerUstawieniaDpdRoutes(app, { db, kurierDpd }) {
   function widok(req, reply, { wpisane = null, bledy = [], test = null } = {}) {

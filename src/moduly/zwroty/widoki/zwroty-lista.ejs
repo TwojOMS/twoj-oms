@@ -1,0 +1,66 @@
+<%# Lista zwrotów: kolejki jako odnośniki (nawigacja stron, nie zakładki ARIA), tabela wierszy, stronicowanie.
+    Widok niczego nie liczy: kolejki, liczniki, terminy i adresy przychodzą z trasy (trasy/lista.js). %>
+<link rel="stylesheet" href="<%= zasob('tabele-prz065.css') %>">
+<section class="prz065-tabele zwroty-lista">
+
+  <%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: 'Zwroty'}) %>
+
+  <div class="panel prz065-powierzchnia">
+    <div class="panel-cialo">
+      <nav class="prz065-zakladki" aria-label="Kolejki zwrotów">
+        <% kolejki.forEach((k) => { %>
+          <a class="chip<%- k.aktywna ? ' chip--aktywny' : '' %>" href="<%= k.href %>"<%- k.aktywna ? ' aria-current="page"' : '' %>><%= k.etykieta %> (<%= k.liczba %>)</a>
+        <% }); %>
+      </nav>
+
+      <div class="przewijak-tabeli prz065-przewijak" tabindex="0" role="region" aria-labelledby="zwroty-tabela-podpis">
+        <table class="tab-pozycje prz065-tabela zwroty-tabela">
+          <caption id="zwroty-tabela-podpis" class="poza-okiem"><%= etykietaKolejki %></caption>
+          <thead>
+            <tr>
+              <th scope="col">Zamówienie</th>
+              <th scope="col">Zgłoszono</th>
+              <th scope="col">Pozycje</th>
+              <th scope="col">Powód</th>
+              <th scope="col">Status</th>
+              <th scope="col">Doręczono</th>
+              <th scope="col">Termin decyzji</th>
+              <th scope="col">Automatyczny zwrot</th>
+              <th scope="col">Przesyłka</th>
+              <th scope="col">Prowizja zwrócona</th>
+              <th scope="col"><span class="poza-okiem">Akcja</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% wiersze.forEach((w) => { %>
+              <tr class="zwroty-wiersz">
+                <td>
+                  <% if (w.karta) { %><a class="link-numer" href="<%= w.karta %>"><%= w.numer %></a><% } else { %><%= w.numer %><% } %>
+                  <% if (w.kanalEtykieta) { %><br><span class="drobne"><%= w.kanalEtykieta %></span><% } %>
+                </td>
+                <td class="zwroty-data"><%= w.data ? fmtDataCzasKrotko(w.data) : '' %></td>
+                <td class="zwroty-pozycje"><% w.pozycje.forEach((p, i) => { %><%- i ? '<br>' : '' %><%= p.nazwa %> × <%= p.ilosc %><% }); %></td>
+                <td><%= w.powod ?? '' %></td>
+                <td><%= w.status %><% if (w.statusPieniedzy) { %><br><span class="drobne">Zwrot pieniędzy: <%= w.statusPieniedzy %></span><% } %></td>
+                <td class="zwroty-data"><%= w.doreczono ? fmtDataCzasKrotko(w.doreczono) : '' %></td>
+                <td class="zwroty-data"><% if (w.termin) { %><%= fmtDzien(w.termin) %> · <%= w.terminOpis %><% } %></td>
+                <td class="zwroty-data"><%= w.zwrotAutomatyczny ? fmtDzien(w.zwrotAutomatyczny) : '' %></td>
+                <td><%= w.przesylka %></td>
+                <td class="liczba"><%= w.prowizjaZwrocona %></td>
+                <td><% if (w.akcja) { %><a class="btn btn--drugi" href="<%= w.akcja.href %>"><%= w.akcja.etykieta %></a><% } %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+
+      <% if (stronicowanie) { %>
+        <p class="wynik-szukania stronicowanie">
+          <% if (stronicowanie.poprzednia) { %><a href="<%= stronicowanie.poprzednia %>" rel="prev">← Poprzednia</a> · <% } %>
+          Strona <%= stronicowanie.strona %> z <%= stronicowanie.stron %> (<%= stronicowanie.lacznie %> pozycji)
+          <% if (stronicowanie.nastepna) { %> · <a href="<%= stronicowanie.nastepna %>" rel="next">Następna →</a><% } %>
+        </p>
+      <% } %>
+    </div>
+  </div>
+</section>

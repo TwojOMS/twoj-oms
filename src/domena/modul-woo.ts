@@ -18,6 +18,8 @@ export const MODUL_WOO = {
     terminWysylki: false,
     scalanie: true,
     stany: 'produkty',
+    zwroty: 'z_zamowienia',
+    zwrotPieniedzy: false,
     cenyZOms: true,
     statusZOms: true,
   },

@@ -30,6 +30,7 @@ type Sesja = {
   blad?: string;
   komunikat?: string;
   ofertyZapisano?: boolean;
+  zwrotyPieniedzyZapisano?: boolean;
 };
 type Konto = { id?: number; login: string; admin: boolean };
 const tekst = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -181,6 +182,8 @@ export function registerTrasyAllegro(
     delete s.komunikat;
     const ofertyZapisano = s.ofertyZapisano === true;
     delete s.ofertyZapisano;
+    const zwrotyPieniedzyZapisano = s.zwrotyPieniedzyZapisano === true;
+    delete s.zwrotyPieniedzyZapisano;
     const dzis = new Intl.DateTimeFormat('sv-SE', {
       timeZone: 'Europe/Warsaw',
       year: 'numeric',
@@ -271,11 +274,22 @@ export function registerTrasyAllegro(
             }
           })()
         : null,
+      // Stan zgody na zwroty pieniędzy — te same zasady co `oferty`.
+      zwrotyPieniedzy: k
+        ? (() => {
+            try {
+              return o.zwrotyPieniedzyAllegro.stan(k.klucz);
+            } catch {
+              return null;
+            }
+          })()
+        : null,
       blad,
       brakUprawnien: Boolean(blad?.startsWith('Brakuje uprawnień Allegro:')),
       dcrDostepne: o.aplikacjaAllegro.stanAplikacji('produkcja').dcrGotowe,
       komunikat,
       ofertyZapisano,
+      zwrotyPieniedzyZapisano,
       device: null,
       przeglad: null,
       oczekujacaProba: null,
@@ -828,6 +842,23 @@ export function registerTrasyAllegro(
     // baner na górze strony byłby po przewinięciu poza ekranem.
     sesja(req, reply).ofertyZapisano = true;
     return reply.code(303).redirect(urlKanalu(klucz(req)) + '#oferty-polacz');
+  });
+  // Zgoda na zwroty pieniędzy — te same dwa kroki co dla ofert, własne znaczniki.
+  trasa('POST', root + '/:kanal/zwroty-pieniedzy-aplikacja', async (req, reply) => {
+    const w = await o.zwrotyPieniedzyAllegro.sprawdzAplikacje(klucz(req), aktor(req));
+    return w.ok
+      ? widok(req, reply, klucz(req), {
+          komunikat: w.dane.zwrotyPieniedzy
+            ? 'Aplikacja ma uprawnienia do zwrotów pieniędzy.'
+            : 'Aplikacja nie ma uprawnień do zwrotów pieniędzy.',
+        })
+      : blad(req, reply, w, klucz(req));
+  });
+  trasa('POST', root + '/:kanal/zwroty-pieniedzy-chce', (req, reply) => {
+    const w = o.zwrotyPieniedzyAllegro.chce(klucz(req), aktor(req));
+    if (!w.ok) return blad(req, reply, w, klucz(req));
+    sesja(req, reply).zwrotyPieniedzyZapisano = true;
+    return reply.code(303).redirect(urlKanalu(klucz(req)) + '#zwroty-pieniedzy-polacz');
   });
   trasa('POST', root + '/:kanal/przeglad', (req, reply) => {
     const s = sesja(req, reply),

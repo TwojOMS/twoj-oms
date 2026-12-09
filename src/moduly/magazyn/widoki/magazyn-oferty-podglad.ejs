@@ -3,11 +3,15 @@
 <%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: naAllegro ? 'Oferty Allegro' : 'Oferty ERLI', podtytul: aktywacja ? 'Aktywacja szkiców' : 'Podgląd przed zatwierdzeniem'}) %>
 <section class="panel">
   <div class="panel-glowa"><h2><%= typeof etykieta !== 'undefined' ? etykieta : konto %></h2></div>
-  <div class="panel-cialo">
+  <div class="panel-cialo" data-podglad-ofert>
     <%# Poprawki odmów Allegro (tylko Allegro; ERLI i stare wywołania nie podają `poprawki`). Pola i cennik w wierszu
         rysujemy wyłącznie, gdy wolno je zapisać — reszta widzi tekst odmowy i prośbę do administratora. %>
     <% const pop = naAllegro && typeof poprawki !== 'undefined' && poprawki ? poprawki : null; %>
     <% const zPoprawkami = !!(pop && pop.mozeZapisac); %>
+    <%# Karta bez odmów ma „Podgląd na Allegro” — okno pyta trasę podglądu o treść tej karty na tym koncie
+        (opis-podglad.js, rodzaj „oferta”); tylko odczyt, okno stoi poza formularzem zatwierdzenia. %>
+    <%# Trasa zeruje `zadanie` karty z jakąkolwiek odmową (domeny albo ekranu), więc samo `zadanie` = karta bez odmów. %>
+    <% const zPodgladem = naAllegro && !aktywacja && !braki.length && wiersze.some(w => w.zadanie); %>
     <% if (pop && pop.komunikat) { %><p class="pas-potwierdzenie" role="status"><%= pop.komunikat %></p><% } %>
     <% if (aktywacja) { %>
       <p role="status">Do aktywacji: <%= aktywacja.oznaczono %>. Pominięto (bez szkicu na tym koncie): <%= aktywacja.pominieto %>.</p>
@@ -20,7 +24,7 @@
       <p class="pasek-blokada"><% wskazowkaCennika.forEach(({ tekst, cel }) => {
         const adres = mozeCenniki && adresy[cel];
         if (adres) { %><a href="<%= adres %>"><%= tekst %></a><% } else { %><%= tekst %><% }
-      }); %><% if (!mozeCenniki) { %> Poproś administratora.<% } %></p>
+      }); %></p>
     <% } %>
     <% const brakiUstawien = braki.filter(b => b !== 'cennik dostaw'); %>
     <%# Braki konta ERLI: administrator uzupełnia je tu (tylko brakujące pola), inni widzą pasek z prośbą. %>
@@ -49,10 +53,9 @@
         <div class="przyciski"><button class="btn btn--glowny" type="submit">Zapisz i odśwież podgląd</button> <a href="<%= konfigurator %>">Konfigurator — Oferty</a></div>
       </form>
     <% } else if (brakiUstawien.length) { %>
-      <p class="pasek-blokada">Uzupełnij ustawienia: <%= brakiUstawien.join(', ') %>. <a href="<%= konfigurator %>">Konfigurator — Oferty</a><% if (uz && !uz.mozeZapisac) { %> Poproś administratora o uzupełnienie.<% } %></p>
+      <p class="pasek-blokada">Uzupełnij ustawienia: <%= brakiUstawien.join(', ') %>. <a href="<%= konfigurator %>">Konfigurator — Oferty</a></p>
     <% } else if (!braki.length) { %>
       <% if (typeof zrodloIlosci !== 'undefined' && zrodloIlosci) { %><p>Ilość w ofertach: <%= zrodloIlosci %></p><% } %>
-      <% if (naAllegro) { %><p>Prowizja to wycena Allegro dla kategorii i ceny — informacja, nie warunek zatwierdzenia.</p><% } %>
       <%# Pola cenników ERLI są w formularzu zatwierdzenia: „Wystaw oferty” i „Zapisz cenniki…” wysyłają te same wybory. %>
       <% const bledyCen = typeof bledyCennikow !== 'undefined' ? bledyCennikow : {}; %>
       <% const wpisaneCen = typeof wpisaneCenniki !== 'undefined' ? wpisaneCenniki : {}; %>
@@ -73,8 +76,7 @@
                 <p class="pasek-blokada" id="<%= idGrupy %>-odmowa">Odmowa: <%= g.tekst %></p>
                 <p class="podpowiedz">Karty:</p>
                 <ul class="grupa-brakow__karty"><% (g.karty ?? []).forEach(k => { %><li><%= k.nazwa %></li><% }); %></ul>
-                <%- include('_podglad-poprawki-allegro.ejs', { pole: g.pole, nazwa: g.nazwa ?? g.pole.nazwa, opisy: [idGrupy + '-odmowa', idGrupy + '-pomoc'], nazwaKarty: g.karty?.[0]?.nazwa ?? '', poprawki: pop }) %>
-                <p class="podpowiedz" id="<%= idGrupy %>-pomoc">Wpisze wartość na każdą z tych kart (<%= (g.karty ?? g.kartaIds ?? []).length %>); pole w wierszu karty wygrywa.</p>
+                <%- include('_podglad-poprawki-allegro.ejs', { pole: g.pole, nazwa: g.nazwa ?? g.pole.nazwa, opisy: [idGrupy + '-odmowa'], nazwaKarty: g.karty?.[0]?.nazwa ?? '', poprawki: pop }) %>
               </div>
             <% }); %>
           </div>
@@ -84,7 +86,7 @@
         <section class="panel">
           <div class="panel-glowa"><h3><a href="/magazyn/<%= w.id %>"><%= w.nazwa %></a></h3></div>
           <div class="panel-cialo">
-            <% w.bledy.forEach((b, bi) => { const zPolem = zPoprawkami && b.pole; const idOdmowy = `odmowa-${w.id}-${bi}`; %><p class="pasek-blokada"<% if (zPolem) { %> id="<%= idOdmowy %>"<% } %>>Odmowa: <%= b.tekst %><% b.odnosniki.forEach((o, i) => { %><%= i ? ' · ' : ' ' %><% if (o.adres) { %><a href="<%= o.adres %>"><%= o.napis %></a><% } else { %><%= o.napis %><% } %><% }); %><% if (pop && !pop.mozeZapisac && poprawialna(b)) { %> Poproś administratora o uzupełnienie.<% } %></p>
+            <% w.bledy.forEach((b, bi) => { const zPolem = zPoprawkami && b.pole; const idOdmowy = `odmowa-${w.id}-${bi}`; %><p class="pasek-blokada"<% if (zPolem) { %> id="<%= idOdmowy %>"<% } %>>Odmowa: <%= zPolem && b.tekstPola ? b.tekstPola : b.tekst %><% b.odnosniki.forEach((o, i) => { %><%= i ? ' · ' : ' ' %><% if (o.adres) { %><a href="<%= o.adres %>"><%= o.napis %></a><% } else { %><%= o.napis %><% } %><% }); %><% if (pop && !pop.mozeZapisac && poprawialna(b)) { %> Poproś administratora o uzupełnienie.<% } %></p>
               <% if (zPolem) { %><%- include('_podglad-poprawki-allegro.ejs', { pole: b.pole, nazwa: b.pole.nazwa, opisy: [idOdmowy], nazwaKarty: w.nazwa, poprawki: pop }) %><% } %>
             <% }); %>
             <% w.ostrzezenia.forEach(b => { %><p class="pasek-uwaga"><%= b %></p><% }); %>
@@ -95,9 +97,9 @@
                  const idPola = 'cennik-' + w.id;
                  const wpis = naAllegro ? pop?.wpisane?.['cennik_' + w.id] : wpisaneCen[w.id];
                  const wybor = blad ? cw.wybor : (wpis ?? cw.wybor);
-                 const opisy = [blad ? 'blad-' + idPola : null, idPola + '-konto', w.dostawa ? idPola + '-pomoc' : null].filter(Boolean).join(' '); %>
+                 const opisy = [blad ? 'blad-' + idPola : null, w.dostawa ? idPola + '-pomoc' : null].filter(Boolean).join(' '); %>
               <label for="<%= idPola %>">Cennik dostaw</label>
-              <select id="<%= idPola %>" name="cennik_<%= w.id %>" class="oferta-cennik"<% if (blad) { %> aria-invalid="true"<% } %> aria-describedby="<%= opisy %>">
+              <select id="<%= idPola %>" name="cennik_<%= w.id %>" class="oferta-cennik"<% if (blad) { %> aria-invalid="true"<% } %><% if (opisy) { %> aria-describedby="<%= opisy %>"<% } %>>
                 <option value=""<%= wybor === '' ? ' selected' : '' %>>— z cennika OMS / według rozmiaru (teraz: <%= cw.zKonta %>) —</option>
                 <% cw.opcje.forEach(o => { %><option value="<%= o.wartosc %>"<%= o.wartosc === wybor ? ' selected' : '' %>><%= o.nazwa %></option><% }); %>
                 <% if (wybor && !cw.opcje.some(o => o.wartosc === wybor)) { %>
@@ -105,7 +107,6 @@
                 <% } %>
               </select>
               <% if (blad) { %><p class="blad-pola pasek-blokada" id="blad-<%= idPola %>"><%= blad %></p><% } %>
-              <p class="podpowiedz" id="<%= idPola %>-konto">Cennik wybrany przy karcie dotyczy tylko tego konta.</p>
               <% if (w.dostawa) { %><p class="podpowiedz" id="<%= idPola %>-pomoc"><%= w.dostawa.powod %></p><% } %>
             <% } else { %>
               <% if (blad) { %><p class="pasek-blokada"><%= blad %></p><% } %>
@@ -115,6 +116,7 @@
             <% if (naAllegro && w.zadanie) { %>
               <p>Droga: <%= w.allegro.droga %> · Kategoria Allegro: <%= w.allegro.kategoria %> · Cena: <%= zlotowki(w.allegro.cena) %> · Ilość: <%= w.allegro.ilosc %></p>
               <% if (w.allegro.prowizja) { %><p>Prowizja: <%= w.allegro.prowizja %></p><% } %>
+              <% if (zPodgladem) { %><p><button type="button" class="btn btn--maly" data-opa-otworz data-opa-karta="<%= w.id %>">Podgląd na Allegro</button></p><% } %>
             <% } else if (w.liniaDanych) { %>
               <p><%= w.liniaDanych %></p>
             <% } %>
@@ -126,6 +128,23 @@
           <% ids.forEach(id => { %><input type="hidden" name="zaznaczone" value="<%= id %>"><% }); %>
           <div class="przyciski"><button class="btn btn--glowny" type="submit">Wystaw oferty (<%= wiersze.filter(w => !w.bledy.length).length %>)</button><% if (naAllegro && (zPolamiPoprawek || zPolamiCennika)) { %> <button class="btn" type="submit" formaction="/magazyn/oferty/podglad">Zapisz poprawki i odśwież podgląd</button><% } else if (zPolamiCennika) { %> <button class="btn" type="submit" formaction="/magazyn/oferty/podglad">Zapisz cenniki i odśwież podgląd</button><% } %></div>
         </form>
+      <% if (zPodgladem) { %>
+        <link rel="stylesheet" href="<%= zasob('opis-edytor.css') %>">
+        <link rel="stylesheet" href="<%= zasob('opis-podglad.css') %>">
+        <dialog class="opa-okno" data-opa-okno data-opa-adres="/magazyn/oferty/podglad-opisu" data-opa-rodzaj="oferta" data-opa-konto-oferty="<%= konto %>" aria-labelledby="opa-okno-tytul">
+          <div class="opa-okno-pasek">
+            <h2 class="opa-okno-tytul" id="opa-okno-tytul">Podgląd oferty na Allegro</h2>
+            <div class="opa-okno-przelacznik" role="group" aria-label="Szerokość podglądu">
+              <button type="button" class="btn btn--maly" data-opa-przelacz="komputer" aria-pressed="true">Komputer</button>
+              <button type="button" class="btn btn--maly" data-opa-przelacz="telefon" aria-pressed="false">Telefon</button>
+            </div>
+            <p class="opa-okno-stan" role="status" data-opa-stan></p>
+            <button type="button" class="btn opa-okno-zamknij" data-opa-zamknij>Zamknij</button>
+          </div>
+          <div class="opa-okno-ramka" data-opa-ramka data-opa-widok="komputer"></div>
+        </dialog>
+        <script type="module" src="<%= zasob('opis-podglad.js') %>"></script>
+      <% } %>
       <% if (zPolamiPoprawek) { %>
         <%# Wyszukiwarka kategorii i licznik nazwy: komponenty karty magazynu (arkusz i skrypt modułu). %>
         <% if (!locals.arkuszKartyMagazynu) { %><link rel="stylesheet" href="<%= zasob('magazyn-karta.css') %>"><% } %>

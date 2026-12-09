@@ -81,7 +81,7 @@ describe('menu boczne', () => {
   it('trzy grupy: Obsługa zamówień, Klienci i Wyniki (Analityka)', () => {
     const n = model('/', admin) as any;
     expect(n.boczne.map((g: any) => [g.etykieta, g.pozycje.map((p: any) => p.href)])).toEqual([
-      ['Obsługa zamówień', ['/', '/przesylki', '/faktury', '/magazyn']],
+      ['Obsługa zamówień', ['/', '/przesylki', '/zwroty', '/faktury', '/magazyn']],
       ['Klienci', ['/wiadomosci', '/klienci']],
       ['Wyniki', ['/analityka']],
     ]);

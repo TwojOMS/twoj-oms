@@ -295,6 +295,10 @@ export type UmiejetnosciKanalu = Readonly<{
   terminWysylki: boolean;
   scalanie: boolean;
   stany: 'brak' | 'produkty' | 'oferty';
+  /** Skąd OMS bierze zgłoszenia zwrotów: osobne API kanału, dane zamówienia albo nigdzie (tylko formularz). */
+  zwroty: 'brak' | 'api' | 'z_zamowienia';
+  /** Kanał pozwala zlecić z OMS-u zwrot pieniędzy kupującemu. */
+  zwrotPieniedzy: boolean;
   /** Brak deklaracji = brak umiejętności; stany opisuje tylko rodzaj katalogu. */
   odczytOfert?: boolean;
   wystawOferte?: boolean;

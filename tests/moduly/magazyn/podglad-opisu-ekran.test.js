@@ -356,14 +356,17 @@ describe('szwy okna podglądu: partial, skrypt okna i widok fragmentu', () => {
   const partial = plik('src/moduly/magazyn/widoki/_karta-opis-edytor.ejs');
   const widok = plik('src/moduly/magazyn/widoki/_podglad-opisu-allegro.ejs');
   const skrypt = plik('src/public/opis-podglad.js');
+  // To samo okno stoi na ekranie wystawiania ofert (przyciski kart i konto wystawiania).
+  const ekranOfert = plik('src/moduly/magazyn/widoki/magazyn-oferty-podglad.ejs');
   const nazwy = (tekst) => new Set([...tekst.matchAll(/data-opa-[a-z]+(?:-[a-z]+)*/g)].map((m) => m[0]));
 
   it('każdy `data-opa-*` czytany przez skrypt jest w partialu albo w widoku, i odwrotnie', () => {
-    const wHtml = new Set([...nazwy(partial), ...nazwy(widok)]);
+    const wHtml = new Set([...nazwy(partial), ...nazwy(widok), ...nazwy(ekranOfert)]);
     const wSkrypcie = nazwy(skrypt);
     expect(wSkrypcie.size).toBeGreaterThan(5);
     for (const n of wSkrypcie) expect(wHtml, `${n} ze skryptu`).toContain(n);
     for (const n of nazwy(partial)) expect(wSkrypcie, `${n} z partialu`).toContain(n);
+    for (const n of nazwy(ekranOfert)) expect(wSkrypcie, `${n} z ekranu ofert`).toContain(n);
     // Widok daje skryptowi wybór konta; tryb telefonu ustawia skrypt na ramce z partialu, a style czytają go w widoku.
     expect(widok).toMatch(/<select data-opa-konto>/);
     expect(skrypt).toContain("ramka.setAttribute('data-opa-widok', widok)");
