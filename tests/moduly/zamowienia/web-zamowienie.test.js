@@ -331,17 +331,12 @@ describe('sekcja „Pozycje”', () => {
     expect(r.body).toMatch(/Wysyłka[\s\S]*?0,00 zł[\s\S]*?0,00 zł/);
   });
 
-  // Suma przestala byc akapitem POD tabela i jest jej OSTATNIM WIERSZEM (wyrozniony
-  // `wiersz-razem`) — liczba, ktora trzeba porownac z wierszami, ma stac w tej samej
-  // kolumnie, co one. Szczegolowy dowod na to, ze wiersz jest OSTATNI, siedzi
-  // w web-pozycje.test.js.
-  it('pokazuje sumę pozycji razem z wysyłką jako ostatni wiersz tabeli', async () => {
+  // Suma pozycji z wysyłką stoi w podsumowaniu pod tabelą (z przecinkiem), a nie w wierszu tabeli.
+  it('pokazuje sumę pozycji razem z wysyłką w podsumowaniu pod tabelą, bez wiersza „Razem”', async () => {
     const id = zapiszZamowienie(db, 'pro', zPozycjamiIWysylka(1505), {});
     const r = await app.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
-    // Caly atrybut, nie sama nazwa klasy — patrz komentarz w web-pozycje.test.js.
-    expect(r.body).toContain('<tr class="wiersz-razem">');
-    expect(r.body).toContain('Razem');
-    expect(r.body).toContain('212.90 zł');
+    expect(r.body).not.toContain('<tr class="wiersz-razem">');
+    expect(r.body).toContain('data-pv-brutto>212,90<');
     expect(r.body).not.toContain('Suma pozycji razem z wysyłką');
   });
 

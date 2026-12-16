@@ -3,10 +3,11 @@
 // Wybór żyje w adresie jako powtórzony parametr (`?wysylka=dpd&wysylka=inpost_paczkomat`), więc link
 // z filtrem da się przesłać dalej, a stare linki z jedną wartością działają jak dawniej.
 // Oczekiwania liczone z DANYCH zestawu (tablica `zestaw`), nie z reguły filtrów.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { tmpdir } from 'node:os';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import ejs from 'ejs';
 import { zbudujOms } from '../../../src/oms/bootstrap.ts';
 import { zalozKonto } from '../../../src/core/bezpieczenstwo/konta.js';
 import { ROZMIAR_STRONY } from '../../../src/moduly/zamowienia/lista.js';
@@ -210,11 +211,19 @@ describe('lista zamówień — filtry wielokrotnego wyboru', () => {
     }
     expect(html).toMatch(/<input type="checkbox" name="wysylka" value="allegro_dpd"(?! checked)/);
     expect(html).toMatch(/<summary[^>]*>[\s\S]{0,300}?3 wybrane/);
-    // Jedna wartość — jej nazwa zamiast liczby; brak wyboru — „Wszystkie”.
+    // Jedna wartość — jej nazwa zamiast liczby; brak wyboru — pusty napis (token bez wartości).
     expect(html).toMatch(/<summary[^>]*>[\s\S]{0,300}?Rynek syntetyczny B/);
-    expect(html).toMatch(/<summary[^>]*>[\s\S]{0,300}?Wszystkie/);
-    // Krzyżyk przy chipie zdejmuje TYLKO tę jedną wartość.
-    expect(html).toContain('href="/?wszystkie=1&wysylka=inpost_paczkomat&wysylka=odbior_osobisty&kanal=kanal_b"');
+    // Token na filtr zamiast chipa na wartość: pusty token (Płatność) nie ma wartości ani krzyżyka.
+    const tokenPlatnosc = html.match(
+      /<details class="wybor-filtra token-filtra"[^>]*>\s*<summary[^>]*>(?:(?!<\/summary>)[\s\S])*Płatność\s*<\/summary>/,
+    );
+    expect(tokenPlatnosc?.[0]).toBeTruthy();
+    expect(tokenPlatnosc[0]).not.toContain('<b>');
+    expect(tokenPlatnosc[0]).not.toContain('token-filtra__zdejmij');
+    expect(html).not.toContain('class="chipy"');
+    expect(html.match(/<form class="filtry"[\s\S]*?<\/form>/)[0]).not.toContain('Wszystkie<');
+    // Krzyżyk tokenu Wysyłka zdejmuje CAŁY filtr (wszystkie wartości), reszta adresu zostaje.
+    expect(html).toContain('class="token-filtra__zdejmij" href="/?wszystkie=1&kanal=kanal_b"');
     // Wyszukiwarka niesie każdą wartość osobnym ukrytym polem.
     const szukajka = html.match(/<form class="szukajka"[\s\S]*?<\/form>/)[0];
     for (const w of ['dpd', 'inpost_paczkomat', 'odbior_osobisty'])
@@ -223,6 +232,83 @@ describe('lista zamówień — filtry wielokrotnego wyboru', () => {
     // Filtr faktury ma cztery wartości w dwóch grupach.
     for (const f of ['tak', 'nie', 'wystawiona', 'niewystawiona'])
       expect(html).toContain(`name="faktura" value="${f}"`);
+  });
+});
+
+describe('lista zamówień — dane tokenów filtrów', () => {
+  // Dane, które trasa oddaje widokowi listy — przechwycone przy kompilacji szablonu.
+  let daneListy;
+  beforeEach(() => {
+    const kompiluj = ejs.compile;
+    vi.spyOn(ejs, 'compile').mockImplementation((tekst, opcje) => {
+      const szablon = kompiluj.call(ejs, tekst, opcje);
+      if (!String(opcje?.filename).endsWith(join('zamowienia', 'widoki', 'lista.ejs'))) return szablon;
+      return (dane) => {
+        daneListy = dane;
+        return szablon(dane);
+      };
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  async function daneWidoku(url) {
+    daneListy = null;
+    const r = await a.app.inject({ url, headers: { cookie } });
+    expect(r.statusCode, r.body.slice(0, 300)).toBe(200);
+    expect(daneListy, 'widok listy nie został wyrenderowany').toBeTruthy();
+    return daneListy;
+  }
+
+  it('krzyżyk tokenu zdejmuje cały filtr, także przy kilku wartościach', async () => {
+    wstawZestaw();
+    const dane = await daneWidoku(
+      '/?wszystkie=1&od=2026-10-01&wysylka=dpd&wysylka=inpost_paczkomat&kanal=kanal_b&faktura=tak',
+    );
+    const pole = (nazwa) => dane.polaWyboru.find((p) => p.nazwa === nazwa);
+    expect(pole('wysylka').hrefBez).toBe('/?wszystkie=1&od=2026-10-01&kanal=kanal_b&faktura=tak');
+    expect(pole('kanal').hrefBez).toBe('/?wszystkie=1&od=2026-10-01&wysylka=dpd&wysylka=inpost_paczkomat&faktura=tak');
+    expect(pole('platnosc').hrefBez).toBe(
+      '/?wszystkie=1&od=2026-10-01&wysylka=dpd&wysylka=inpost_paczkomat&kanal=kanal_b&faktura=tak',
+    );
+    expect(dane.polaWyboru.map((p) => p.krotko)).toEqual(['Wysyłka', 'Płatność', 'Kanał', 'Faktura']);
+    expect(pole('wysylka').podsumowanie).toBe('2 wybrane');
+    expect(pole('platnosc').podsumowanie).toBe('');
+    expect(dane.filtrDaty).toMatchObject({
+      od: '2026-10-01',
+      do: null,
+      podsumowanie: 'od 1.10',
+      hrefBez: '/?wszystkie=1&wysylka=dpd&wysylka=inpost_paczkomat&kanal=kanal_b&faktura=tak',
+    });
+    expect(dane.liczbaZamowien(dane.lacznie)).toMatch(/^\d+ zamówie/);
+    // Chipy liczą się dalej — od nich zależy rozpoznanie pustej instalacji.
+    expect(dane.chipy.length).toBeGreaterThan(0);
+  });
+
+  describe('skróty tokenu Data przy zamrożonym zegarze', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-15T20:00:00Z'));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('Dziś / Ostatnie 7 dni / Ten miesiąc z zachowaniem pozostałych filtrów i zakładki', async () => {
+      const dane = await daneWidoku('/?status=nowe&szukaj=lampa&wysylka=dpd');
+      expect(dane.filtrDaty.skroty).toEqual([
+        { etykieta: 'Dziś', href: '/?status=nowe&szukaj=lampa&od=2026-12-15&do=2026-12-15&wysylka=dpd' },
+        { etykieta: 'Ostatnie 7 dni', href: '/?status=nowe&szukaj=lampa&od=2026-12-09&do=2026-12-15&wysylka=dpd' },
+        { etykieta: 'Ten miesiąc', href: '/?status=nowe&szukaj=lampa&od=2026-12-01&do=2026-12-15&wysylka=dpd' },
+      ]);
+      expect(dane.filtrDaty.podsumowanie).toBe('');
+      const tydzien = await daneWidoku('/?wszystkie=1&od=2026-12-09&do=2026-12-15');
+      expect(tydzien.filtrDaty.podsumowanie).toBe('Ostatnie 7 dni');
+      expect(tydzien.filtrDaty.hrefBez).toBe('/?wszystkie=1');
+    });
+
+    it('dzień Warszawy, nie UTC: 15.12 o 23:30 UTC to już 16.12', async () => {
+      vi.setSystemTime(new Date('2026-12-15T23:30:00Z'));
+      const dane = await daneWidoku('/?wszystkie=1');
+      expect(dane.filtrDaty.skroty[0].href).toBe('/?wszystkie=1&od=2026-12-16&do=2026-12-16');
+    });
   });
 });
 

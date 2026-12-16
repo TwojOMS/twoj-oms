@@ -78,23 +78,41 @@ const wyslij = (url, payload) => app.inject({ method: 'POST', url, headers: nagl
 const kluczReczna = (id) => pobierzZamowienie(db, id).pozycje.find((p) => p.reczna).klucz;
 
 describe('tabela pozycji na karcie', () => {
-  it('wiersz „Razem" jest OSTATNIM wierszem tabeli, nie akapitem pod nią', async () => {
+  it('podgląd pozycji nie ma wiersza „Razem” — sumę niesie podsumowanie pod tabelą', async () => {
     const id = zamowienieZRozjechanymiLicznikami();
     const r = await karta(id);
     const tabela = r.body.slice(r.body.indexOf('id="pozycje"'));
     const koniecTabeli = tabela.indexOf('</table>');
-    // ⚠️ Szukamy CAŁEGO atrybutu, nie samego słowa: EJS escapuje cudzysłowy w `<%= %>`,
-    // więc `class=&#34;wiersz-razem&#34;` przeszłoby przez test na samą nazwę klasy,
-    // a wyróżnienie wiersza w przeglądarce po prostu by nie zadziałało. Tak się już stało.
-    const znacznik = '<tr class="wiersz-razem">';
-    const wiersz = tabela.indexOf(znacznik);
-    expect(wiersz).toBeGreaterThan(-1);
-    // Wiersz sumy jest WEWNĄTRZ tabeli...
-    expect(wiersz).toBeLessThan(koniecTabeli);
-    // ...i po nim nie ma już ANI JEDNEGO kolejnego <tr> aż do zamknięcia tabeli.
-    const zaWierszem = tabela.slice(wiersz + znacznik.length, koniecTabeli);
-    expect(zaWierszem).not.toContain('<tr');
-    expect(zaWierszem).toContain('212,90 zł');
+    expect(tabela.slice(0, koniecTabeli)).not.toContain('wiersz-razem');
+    expect(tabela.slice(0, koniecTabeli)).not.toContain('Razem');
+    expect(tabela).toMatch(/data-pv-brutto>212,90</u);
+  });
+
+  it('błąd podsumowania VAT: wiersz „Razem” zostaje ostatnim wierszem tabeli', async () => {
+    const innyProgram = buildOmsServer({
+      db,
+      config,
+      poller,
+      nadpisania: { 'faktury.infakt': { opis: { regulaVat: 'odSumy' } } },
+    });
+    await innyProgram.ready();
+    try {
+      const id = zamowienieZRozjechanymiLicznikami();
+      const r = await innyProgram.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
+      expect(r.statusCode).toBe(200);
+      const tabela = r.body.slice(r.body.indexOf('id="pozycje"'));
+      const koniecTabeli = tabela.indexOf('</table>');
+      // Cały atrybut, nie sama nazwa klasy: EJS escapuje cudzysłowy w `<%= %>`.
+      const znacznik = '<tr class="wiersz-razem">';
+      const wiersz = tabela.indexOf(znacznik);
+      expect(wiersz).toBeGreaterThan(-1);
+      expect(wiersz).toBeLessThan(koniecTabeli);
+      const zaWierszem = tabela.slice(wiersz + znacznik.length, koniecTabeli);
+      expect(zaWierszem).not.toContain('<tr');
+      expect(zaWierszem).toContain('212,90 zł');
+    } finally {
+      await innyProgram.close();
+    }
   });
 
   // Kolumna „Lp." znikla z tabeli (numer porzadkowy nie niesie przy
@@ -784,7 +802,6 @@ describe('karta — kolumna VAT i podsumowanie', () => {
       '23%',
       '8%',
       '23%',
-      '',
     ]);
   });
 
@@ -792,16 +809,16 @@ describe('karta — kolumna VAT i podsumowanie', () => {
     const id = zamowienieZRozjechanymiLicznikami();
     const s = sekcjaPozycji((await karta(id)).body);
     // 123,00 / 23% → 100,00; dostawa 89,90 / 23% → 73,09; razem 173,09 netto, 39,81 VAT, 212,90 brutto.
-    expect(s).toMatch(/Razem netto<\/dt><dd><span data-pv-netto>173\.09<\/span> zł/u);
-    expect(s).toMatch(/<span data-pv-vat>39\.81<\/span> zł/u);
-    expect(s).toMatch(/Razem brutto[\s\S]*?<span data-pv-brutto>212\.90<\/span> zł/u);
+    expect(s).toMatch(/Razem netto<\/dt><dd><span data-pv-netto>173,09<\/span> zł/u);
+    expect(s).toMatch(/<span data-pv-vat>39,81<\/span> zł/u);
+    expect(s).toMatch(/Razem brutto[\s\S]*?<span data-pv-brutto>212,90<\/span> zł/u);
   });
 
   it('nabywca z UE: kolumna „0% — WDT”, VAT 0,00 zł', async () => {
     const id = zamowienieZRozjechanymiLicznikami({ nip: 'DE123456789' });
     const s = sekcjaPozycji((await karta(id)).body);
     expect(s).toContain('0% — WDT');
-    expect(s).toMatch(/<span data-pv-vat>0\.00<\/span> zł/u);
+    expect(s).toMatch(/<span data-pv-vat>0,00<\/span> zł/u);
     expect(s).toMatch(/data-pv-wdt>0% — WDT/u);
   });
 

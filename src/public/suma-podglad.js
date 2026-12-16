@@ -323,9 +323,11 @@ export function podepnij(dokument) {
     ustaw('[data-dostawa-stawka]', wdt ? '0% — WDT' : zwDomyslna ? 'zw' : `${procent}%`);
     // Podsumowanie netto / VAT / brutto.
     const p = podsumowanieFormularza(dane, koszt, procent, nip, opcjeZw);
-    ustaw('[data-pv-netto]', p ? zl(p.nettoGr) : '—');
-    ustaw('[data-pv-vat]', p ? zl(p.vatGr) : '—');
-    ustaw('[data-pv-brutto]', p ? zl(p.bruttoGr) : '—');
+    // Kwoty podsumowania do oczu — przecinek jak w wierszach tabeli; wartości pól formularza zostają z kropką.
+    const doOczu = (gr) => String(zl(gr)).replace('.', ',');
+    ustaw('[data-pv-netto]', p ? doOczu(p.nettoGr) : '—');
+    ustaw('[data-pv-vat]', p ? doOczu(p.vatGr) : '—');
+    ustaw('[data-pv-brutto]', p ? doOczu(p.bruttoGr) : '—');
     pokaz('[data-pv-wdt]', wdt);
     pokaz('[data-pv-zero]', Boolean(p && p.zeroKrajowe));
   }

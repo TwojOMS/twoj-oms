@@ -499,6 +499,7 @@
        Wszystkie bloki treści zaczynają się przy lewej krawędzi kolumny. */
     .szer-tabela > :not(style) { max-width: none; }
     .szer-karta > :not(.strona-kampania):not(style) { max-width: 1222px; }
+    .szer-karta-zamowienia > :not(style) { max-width: 1680px; }
     .szer-formularz > :not(style) { max-width: 760px; }
     /* „+ Nowe zamówienie" stoi POD panelem statusów w znaczniku — */
     /* oba siedza we wspolnym wrapperze `.kolumna-boczna` (link musi isc zaraz PO </nav>, */
@@ -2714,3 +2715,178 @@ div.karta-galeria-glowne { display: grid; place-items: center; aspect-ratio: 1; 
 .szab-edytor .pola p { margin-block: 0 .5rem; color: var(--tekst-przygaszony); font-size: .85rem; }
 .szab-edytor .pola :is(textarea, select) { min-inline-size: 0; max-inline-size: 100%; font-size: 1rem; }
 .szab-edytor .przyciski { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .5rem; }
+
+/* LISTA ZAMÓWIEŃ */
+/* Wszystko poniżej dotyczy tylko ekranu listy zamówień: reguły zaczynają się od `.lista-zamowien`, więc Magazyn, */
+/* Faktury, Koszty, Przesyłki i Wiadomości (wspólne klasy `.filtry`, `.szukajka`, `.belka-masowa`) zostają bez zmian. */
+/* Wyjątek: podtytuł stoi nad kontenerem listy i ma klasę tylko tutaj. Kolory wyłącznie ze zmiennych palety; akcent tekstowy to `--link`, bo `--marka` w ciemnym motywie jest ciemna. */
+.lista-podtytul { margin: .35rem 0 1.25rem; font-size: .875rem; color: var(--tekst-przygaszony); }
+.lista-podtytul .wynik-filtra { font-size: inherit; }
+.lista-podtytul__ptaszek { color: var(--ok-tekst); vertical-align: -.15em; }
+
+/* Wyszukiwarka: ramkę rysuje obwiednia, pole w środku jest przezroczyste. Pole ma `id`, bo wspólna reguła pól formularza */
+/* (oms-design.css) ma wyższą swoistość niż klasy i narzucałaby mu wysokość, ramkę i tło. */
+.lista-zamowien .szukajka { margin: 0 0 .75rem; }
+.lista-zamowien .szukajka-pole {
+  flex: 1 1 100%; display: flex; align-items: center; gap: .65rem; height: 3rem; padding: 0 .9rem 0 1rem;
+  background: var(--powierzchnia); border: 1px solid var(--ramka-pola); border-radius: .6rem;
+}
+.lista-zamowien .szukajka-pole:focus-within { border-color: var(--link); box-shadow: 0 0 0 3px var(--edycja-glowa); }
+.lista-zamowien .szukajka-pole > svg { flex: none; color: var(--tekst-przygaszony); }
+.lista-zamowien #szukaj-pole {
+  flex: 1 1 auto; width: auto; min-width: 0; height: auto; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; outline: 0; font-size: 1rem;
+}
+.lista-zamowien #szukaj-pole::-webkit-search-cancel-button { display: none; }
+.lista-zamowien .szukajka-wyczysc { flex: none; font-size: .8125rem; color: var(--tekst-przygaszony); }
+.lista-zamowien .szukajka-pole kbd {
+  flex: none; font: .8125rem system-ui, sans-serif; color: var(--tekst-przygaszony); border: 1px solid var(--ramka);
+  border-bottom-width: 2px; border-radius: .3rem; padding: .05rem .45rem;
+}
+
+/* Filtry jako tokeny: bez karty i bez przycisku „Filtruj”. */
+.lista-zamowien .filtry { background: none; border: 0; padding: 0; margin: 0 0 1.1rem; }
+.lista-zamowien .filtry-rzad { gap: .5rem; align-items: center; }
+.lista-zamowien .token-filtra > summary {
+  display: inline-flex; align-items: center; justify-content: flex-start; gap: .4rem; min-width: 0; max-width: none;
+  height: 2.25rem; min-height: 0; padding: 0 .75rem; border: 1px dashed var(--ramka-pola); border-radius: .55rem;
+  background: transparent; color: var(--tekst); font-size: .85rem; font-weight: 500; white-space: nowrap;
+}
+.lista-zamowien .token-filtra > summary::after { content: none; }
+.lista-zamowien .token-filtra > summary:hover,
+.lista-zamowien .token-filtra:not(:has(.token-filtra__zdejmij))[open] > summary { background: var(--powierzchnia); border-style: solid; }
+.lista-zamowien .token-filtra:has(.token-filtra__zdejmij) > summary { border: 1px solid var(--marka-jasna); background: var(--edycja-glowa); }
+.lista-zamowien .token-filtra > summary b { font-weight: 650; color: var(--link); }
+.lista-zamowien .token-filtra__zdejmij {
+  display: inline-flex; margin-right: -.25rem; padding: .2rem; border-radius: .3rem; color: inherit; line-height: 0;
+}
+.lista-zamowien .token-filtra__zdejmij:hover { background: color-mix(in srgb, var(--link) 18%, transparent); }
+.lista-zamowien .filtry-wyczysc { padding: .4rem .5rem; border-radius: .4rem; font-size: .85rem; font-weight: 500; color: var(--link); text-decoration: none; }
+.lista-zamowien .filtry-wyczysc:hover { text-decoration: underline; }
+
+/* Okienko tokenu. */
+.lista-zamowien .wybor-filtra-lista {
+  top: calc(100% + .35rem); left: 0; min-width: 15rem; padding: .6rem; background: var(--powierzchnia);
+  border: 1px solid var(--ramka); border-radius: .6rem; box-shadow: 0 8px 28px rgb(0 0 0 / .14);
+}
+.lista-zamowien .wybor-filtra-opcja { gap: .6rem; padding: .45rem .5rem; border-radius: .4rem; font-size: .875rem; }
+.lista-zamowien .wybor-filtra-opcja:hover { background: var(--powierzchnia-2); }
+.lista-zamowien .wybor-filtra-opcja input { width: 1rem; height: 1rem; }
+.lista-zamowien .wybor-filtra-grupa { padding-inline: .5rem; }
+.lista-zamowien .wybor-filtra-pasek {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  margin: .5rem -.6rem -.6rem; padding: .5rem .6rem; border-top: 1px solid var(--ramka);
+}
+.lista-zamowien .wybor-filtra-pasek a { padding: .4rem .5rem; border-radius: .4rem; font-size: .85rem; font-weight: 500; color: var(--link); text-decoration: none; }
+.lista-zamowien .wybor-filtra-pasek a:hover { text-decoration: underline; }
+.lista-zamowien .skroty-dat { margin: 0 0 .6rem; gap: .4rem; }
+.lista-zamowien .skroty-dat a {
+  padding: .2rem .65rem; border: 1px solid var(--ramka); border-radius: 1rem; background: var(--powierzchnia-2);
+  color: var(--tekst); font-size: .8125rem; text-decoration: none;
+}
+.lista-zamowien .skroty-dat a:hover { border-color: var(--link); }
+.lista-zamowien .zakres { gap: .4rem; }
+
+/* Belka akcji: jasna, przyklejona do tabeli; razem z przewijakiem tworzą jedną kartę (bez przycinania zawartości, żeby */
+/* menu „Wydruki” nie było ucinane). */
+.lista-zamowien .belka-masowa {
+  align-items: center; gap: .5rem .75rem; min-height: 3.5rem; padding: .6rem .9rem; margin: 0; font-size: .875rem;
+  background: var(--powierzchnia-2); color: var(--tekst); border: 1px solid var(--ramka); border-radius: .6rem .6rem 0 0;
+  transition: background .15s;
+}
+.lista-zamowien .belka-masowa--aktywna { background: var(--edycja-glowa); }
+.lista-zamowien .przewijak-tabeli {
+  background: var(--powierzchnia); border: 1px solid var(--ramka); border-top: 0; border-radius: 0 0 .6rem .6rem;
+}
+.lista-zamowien .belka-licznik { min-width: 9.5rem; color: var(--tekst-przygaszony); }
+.lista-zamowien .belka-masowa--aktywna .belka-licznik { color: var(--link); font-weight: 650; }
+.lista-zamowien .belka-separator { flex: none; width: 1px; height: 1.375rem; background: var(--ramka); }
+.lista-zamowien .belka-masowa .btn {
+  display: inline-flex; align-items: center; gap: .45rem; height: 2.125rem; padding: 0 .75rem; border-color: var(--ramka-pola);
+  border-radius: .45rem; font-size: .85rem; white-space: nowrap;
+}
+.lista-zamowien .belka-masowa .btn:hover:not(:disabled) { border-color: var(--link); background: var(--powierzchnia-2); }
+.lista-zamowien .belka-masowa .btn:disabled,
+.lista-zamowien .belka-masowa .btn:disabled:hover {
+  background: var(--powierzchnia); color: var(--tekst); border-color: var(--ramka-pola); opacity: .45; cursor: default;
+}
+.lista-zamowien .belka-masowa .belka-odznacz { border-color: transparent; background: transparent; color: var(--link); font-weight: 500; }
+.lista-zamowien .belka-masowa .belka-odznacz[hidden], .lista-zamowien .belka-licznik[hidden] { display: none; }
+.lista-zamowien .belka-masowa .belka-odznacz:hover:not(:disabled) { border-color: transparent; background: transparent; text-decoration: underline; }
+.lista-zamowien #masowy-status {
+  max-width: 11rem; height: 2.125rem; min-height: 0; padding: 0 .5rem; border-radius: .45rem; font-size: .85rem;
+}
+.lista-zamowien #masowy-status:disabled { opacity: .45; cursor: default; }
+.lista-zamowien .wydruki--masowe { margin-left: auto; }
+.lista-zamowien .wydruki--masowe summary::after {
+  content: ""; width: .4rem; height: .4rem; margin-top: -.2rem; border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor; transform: rotate(45deg); font-size: inherit;
+}
+.lista-zamowien .belka-masowa .wydruki--wylaczone,
+.lista-zamowien .belka-masowa .wydruki--wylaczone:hover {
+  background: var(--powierzchnia); border-color: var(--ramka-pola); opacity: .45; cursor: default;
+}
+.lista-zamowien .wydruki-menu { padding: .4rem; border-color: var(--ramka); border-radius: .6rem; box-shadow: 0 8px 28px rgb(0 0 0 / .14); }
+.lista-zamowien .wydruki-menu button { padding: .5rem .65rem; border-radius: .4rem; font-size: .875rem; }
+
+/* Tabela: nagłówki zwykłymi literami, zaznaczony wiersz, ikony. */
+.lista-zamowien .przewijak-tabeli table th {
+  padding: .625rem .75rem; background: var(--powierzchnia); color: var(--tekst-przygaszony); font-size: .8125rem;
+  font-weight: 500; text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--ramka);
+}
+.lista-zamowien tr.wiersz--zaznaczony > td { background: color-mix(in srgb, var(--edycja-glowa) 45%, var(--powierzchnia)); }
+.lista-zamowien .przewijak-tabeli > table { min-width: 960px; }
+.lista-zamowien .komorka-kwota { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lista-zamowien .przewijak-tabeli table th:nth-child(6) { text-align: right; }
+/* Węższa wyściółka poziomych komórek, żeby tabela mieściła się w karcie przy 1280 px, razem z czterema ikonami. */
+.lista-zamowien .przewijak-tabeli table th,
+.lista-zamowien .przewijak-tabeli table td { padding-inline: .55rem; }
+.lista-zamowien .komorka-produkty { min-width: 15rem; }
+.lista-zamowien .komorka-dostawa { min-width: 10rem; }
+.lista-zamowien .ikona { border-radius: .45rem; margin-right: .3rem; }
+.lista-zamowien .ikona:last-child { margin-right: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lista-zamowien .belka-masowa { transition: none; }
+}
+
+@media (max-width: 760px) {
+  .lista-zamowien .szukajka-pole kbd { display: none; }
+  .lista-zamowien .wybor-filtra-lista { max-width: calc(100vw - 2rem); position: absolute; }
+  .lista-zamowien .token-filtra:nth-last-of-type(-n+2) .wybor-filtra-lista { left: auto; right: 0; }
+  .lista-zamowien .wydruki--masowe { margin-left: 0; }
+}
+
+/* KARTA ZAMÓWIENIA */
+.szer-karta-zamowienia .rzad-karty { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: stretch; margin-top: 1rem; }
+.szer-karta-zamowienia .rzad-karty > .panel { margin-top: 0; }
+.szer-karta-zamowienia .rzad-karty > .panel:only-child { grid-column: 1 / -1; }
+.szer-karta-zamowienia .metryczka { align-items: stretch; }
+.szer-karta-zamowienia .panel-glowa { min-height: 2.6rem; }
+.szer-karta-zamowienia .link-edytuj { color: var(--tekst-przygaszony); }
+.szer-karta-zamowienia .link-edytuj:hover { color: var(--link); }
+
+@media (max-width: 1000px) {
+  .szer-karta-zamowienia .rzad-karty { grid-template-columns: 1fr; }
+}
+
+.btn--ostrozny { color: var(--blad-tekst); border-color: var(--blad-ramka); background: var(--powierzchnia); }
+.btn--ostrozny:hover { background: var(--blad-tlo); border-color: var(--blad-tekst); }
+
+.szer-karta-zamowienia .co-to summary { cursor: pointer; color: var(--link); width: max-content; }
+
+.termin-naglowek {
+  display: inline-flex; align-items: center; padding: .2rem .65rem; border-radius: .3rem; border: 1px solid var(--ramka);
+  background: var(--powierzchnia-2); color: var(--tekst); font-weight: 600; white-space: nowrap;
+}
+.termin-naglowek--dzis { background: var(--uwaga-tlo); color: var(--uwaga-tekst); border-color: var(--uwaga-kreska); }
+.termin-naglowek--po { background: var(--blad-tlo); color: var(--blad-tekst); border-color: var(--blad-ramka); }
+.szer-karta-zamowienia .co-to { margin: .6rem 0 0; font-size: .8125rem; color: var(--tekst-przygaszony); }
+.szer-karta-zamowienia .co-to p { margin: .4rem 0 0; }
+.szer-karta-zamowienia .wiad { list-style: none; margin: 0; padding: 0; }
+.szer-karta-zamowienia .wiad li {
+  display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--ramka);
+  font-size: .84375rem;
+}
+.szer-karta-zamowienia .wiad li:first-child { padding-top: 0; }
+.szer-karta-zamowienia .wiad time, .szer-karta-zamowienia .wiad .cicho { color: var(--tekst-przygaszony); }

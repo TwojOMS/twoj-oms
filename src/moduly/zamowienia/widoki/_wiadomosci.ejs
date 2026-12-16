@@ -17,8 +17,7 @@
   z pocztą, a pole, którego nie ma, to notatka, której nie da się założyć (pilnuje tego
   „bez usługi wiadomości…" w tests/moduly/wiadomosci/web-wiadomosci.test.js).
 %>
-<div class="<%= w ? 'dwie-kolumny' : '' %>">
-  <% if (w) { %>
+<% if (w) { %>
   <section class="panel" id="wiadomosci">
     <div class="panel-glowa">
       <%# ⚠️ „Wybierz temat" WIELKĄ LITERĄ celowo: `.panel-glowa h2` i tak drukuje nagłówek %>
@@ -37,22 +36,18 @@
     <div class="panel-cialo">
 
       <% if (w.stan === 'spoczynek') { %>
-        <a class="btn btn--glowny" href="<%= adresWiadomosci('nowa') %>">Wyślij nową wiadomość</a>
+        <a class="btn" href="<%= adresWiadomosci('nowa') %>">Wyślij nową wiadomość</a>
         <% if (w.lista.length) { %>
           <p class="etykieta-bloku">Wysłane</p>
-          <table class="tab-pozycje tab-stala">
+          <ul class="wiad">
             <% w.lista.forEach(function (p) { %>
               <%# ⚠️ `fmtDataCzasKrotko`, NIGDY `.slice(0,16).replace('T',' ')`. Znacznik jest %>
               <%# zapisany w UTC, a kontener chodzi z TZ=UTC — obcięcie napisu pokazałoby %>
               <%# operatorowi godzinę (lub dwie) wcześniejszą niż reszta dat na tej samej karcie. %>
               <%# Funkcja jest w `defaultContext` (core/web/pipeline.js), więc jest tu bez importu. %>
-              <tr>
-                <td><%= fmtDataCzasKrotko(p.wyslana_at) %></td>
-                <td><%= nazwyTematow[p.temat_id] || (String(p.temat_id).startsWith('wlasny-') ? 'Szablon usunięty: ' + p.temat : p.temat_id) %></td>
-                <td><%= p.adresat %></td>
-              </tr>
+              <li><time><%= fmtDataCzasKrotko(p.wyslana_at).replace(/^\d{4}-(\d{2})-(\d{2}) /, '$2.$1 ') %></time><span><%= nazwyTematow[p.temat_id] || (String(p.temat_id).startsWith('wlasny-') ? 'Szablon usunięty: ' + p.temat : p.temat_id) %></span><span class="cicho">wysłana</span></li>
             <% }); %>
-          </table>
+          </ul>
         <% } else { %>
           <p class="wyjasnienie">Do tego zamówienia nie poszła jeszcze żadna wiadomość.</p>
         <% } %>
@@ -142,4 +137,3 @@
 
   <%# Komentarz wewnętrzny nie stoi w tym pliku: jest nad Pozycjami, obok uwag klienta —
       partial `_komentarz-wewnetrzny.ejs`. Pole jest JEDNO. %>
-</div>

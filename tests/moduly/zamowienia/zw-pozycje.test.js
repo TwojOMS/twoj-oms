@@ -161,12 +161,12 @@ describe('TwojeFaktury (flaga `zw`) — karta zamówienia', () => {
     expect(r.statusCode, r.body).toBe(302);
     expect(reczne(id)).toEqual([{ nazwa: 'Kurs lutowania', vat: 'zw', cena_brutto: '57.00', brutto_linii: '57.00' }]);
     const html = await karta(id);
-    expect(kolumnaVat(html)).toEqual(['23%', 'zw', '23%', '']);
+    expect(kolumnaVat(html)).toEqual(['23%', 'zw', '23%']);
     // 123,00 i 89,90 po 23% → 173,09 netto i 39,81 VAT; „zw” dokłada 57,00 do netto i brutto, 0 do VAT.
     const s = sekcjaPozycji(html);
-    expect(s).toMatch(/<span data-pv-netto>230\.09<\/span> zł/u);
-    expect(s).toMatch(/<span data-pv-vat>39\.81<\/span> zł/u);
-    expect(s).toMatch(/<span data-pv-brutto>269\.90<\/span> zł/u);
+    expect(s).toMatch(/<span data-pv-netto>230,09<\/span> zł/u);
+    expect(s).toMatch(/<span data-pv-vat>39,81<\/span> zł/u);
+    expect(s).toMatch(/<span data-pv-brutto>269,90<\/span> zł/u);
     expect(html).not.toContain('zw%');
   });
 
@@ -203,8 +203,8 @@ describe('TwojeFaktury (flaga `zw`) — karta zamówienia', () => {
     expect(edycja).not.toContain('zw%');
     const html = await karta(id);
     // Pozycja i dostawa ze sklepu też „zw” — netto = brutto, VAT 0.
-    expect(kolumnaVat(html)).toEqual(['zw', 'zw', '']);
-    expect(sekcjaPozycji(html)).toMatch(/<span data-pv-vat>0\.00<\/span> zł/u);
+    expect(kolumnaVat(html)).toEqual(['zw', 'zw']);
+    expect(sekcjaPozycji(html)).toMatch(/<span data-pv-vat>0,00<\/span> zł/u);
     expect(html).not.toContain('zw%');
     const r = await wyslij(`/zamowienia/${id}/pozycje`, { nazwa: 'Kurs lutowania', ilosc: '2', cena_netto: '40' });
     expect(r.statusCode, r.body).toBe(302);
@@ -336,7 +336,7 @@ describe.each(BEZ_FLAGI)('bez flagi `zw` (%s) — jak przed zmianą', (_nazwa, p
     expect(r.body).toContain('Nieznana stawka VAT „zw” — wybierz 23, 8, 5, 0%.');
     expect(reczne(id)).toEqual([]);
     expect(await kartaEdycji(id)).not.toMatch(/value="zw"/u);
-    expect(kolumnaVat(await karta(id))).toEqual(['23%', '23%', '']);
+    expect(kolumnaVat(await karta(id))).toEqual(['23%', '23%']);
   });
 
   it('zapisana domyślna „zw” (np. po zmianie programu) czyta się jako 23 — karta, formularz i nowa pozycja', async () => {

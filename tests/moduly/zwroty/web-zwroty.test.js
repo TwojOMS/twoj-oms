@@ -97,11 +97,11 @@ beforeEach(() => {
 // slepa — zdjecie klasy przechodzilo na zielono (zmierzone mutacja). Test sprawdza OBIE
 // warstwy, bo sama klasa bez reguly nie farbuje niczego.
 describe('karta: „Zarejestruj zwrot" jest wyróżniony kolorem', () => {
-  it('odnośnik na karcie jest czerwony (btn--groza), a arkusz zachowuje btn--groza dla innych akcji', async () => {
+  it('odnośnik na karcie jest ostrzegawczy (btn--ostrozny), a arkusz zachowuje btn--groza dla innych akcji', async () => {
     const r = await app.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: AUTH });
     expect(r.statusCode).toBe(200);
-    // Przycisk zwrotu jest czerwony.
-    expect(r.body).toMatch(/<a class="btn btn--groza" href="\/zamowienia\/\d+\/zwrot">Zarejestruj zwrot<\/a>/);
+    // Przycisk zwrotu ma wariant ostrzegawczy.
+    expect(r.body).toMatch(/<a class="btn btn--ostrozny" href="\/zamowienia\/\d+\/zwrot">Zarejestruj zwrot<\/a>/);
     // ⚠️ WSZYSTKIE reguly konczace sie na `.btn--groza {`, nie pierwsza z brzegu: arkusz ma
     // takze wariant kontekstowy (`.belka-masowa .btn--groza`, sam `color`), a on stoi wyzej.
     const reguly = [...readFileSync('src/public/oms-uklad.css', 'utf8').matchAll(/\.btn--groza\s*\{([^}]*)\}/g)];

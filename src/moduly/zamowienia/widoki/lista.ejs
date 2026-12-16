@@ -81,123 +81,112 @@
 <% (locals.pilnePowiadomienia ?? []).forEach((w) => { %>
   <p class="pas-awaria"><%= w.tekst %> <a href="<%= w.mozePolaczycPonownie ? w.przycisk.href : '/powiadomienia' %>"><%= w.mozePolaczycPonownie ? 'Połącz ponownie' : 'Szczegóły' %></a></p>
 <% }); %>
+<%# Podtytuł: liczba wyników i stan synchronizacji. Znacznik pollera to NASZ czas (teraz(), UTC) — fmtKiedy przelicza go na Warszawę. %>
+<% const przebieg = !proba && stanPollera && stanPollera.ostatni_przebieg_at; %>
+<% const blad = !proba && stanPollera && stanPollera.ostatni_blad; %>
+<p class="lista-podtytul"><span class="wynik-filtra"><%= liczbaZamowien(lacznie) %></span><% if (przebieg && !blad) { %> · <svg class="lista-podtytul__ptaszek" width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> zsynchronizowano <%= fmtKiedy(stanPollera.ostatni_przebieg_at) %><% } else if (przebieg) { %> · ostatnia synchronizacja <%= fmtKiedy(stanPollera.ostatni_przebieg_at) %><% } %></p>
 <% if (!proba) { %>
-<p>
-  <%# Znacznik pollera to NASZ czas (teraz(), UTC) — fmtDataCzas przeliczy go na Warszawe. %>
-  <% if (stanPollera && stanPollera.ostatni_przebieg_at) { %>
-    Ostatnia synchronizacja: <%= fmtDataCzas(stanPollera.ostatni_przebieg_at) %>
-  <% } else if (typeof bezKanalow !== 'undefined' && bezKanalow) { %>
-    Żaden kanał sprzedaży nie jest podłączony — zamówienia dodajesz ręcznie, a synchronizacja ruszy po podłączeniu sklepu albo Allegro. Kanały dopisuje się w zmiennej <code>OMS_KANALY</code> w pliku konfiguracji OMS (instrukcja: <code>docs/instalacja-docker.md</code>, sekcja 9).
-  <% } else { %>
-    <span class="uwaga">Brak synchronizacji — co najmniej jeden kanał jeszcze ani razu nie pobrał zamówień.</span>
+  <% if (przebieg && blad) { %>
+    <%# Nazwa kanału przy błędzie jest obowiązkowa: raz awarię zgłasza sklep, raz kanał Allegro. %>
+    <p class="uwaga">Błąd<%= stanPollera.kanal ? ` (${stanPollera.kanal})` : '' %>: <%= stanPollera.ostatni_blad %></p>
+  <% } else if (!przebieg) { %>
+    <p>
+      <% if (typeof bezKanalow !== 'undefined' && bezKanalow) { %>
+        Żaden kanał sprzedaży nie jest podłączony — zamówienia dodajesz ręcznie, a synchronizacja ruszy po podłączeniu sklepu albo Allegro. Kanały dopisuje się w zmiennej <code>OMS_KANALY</code> w pliku konfiguracji OMS (instrukcja: <code>docs/instalacja-docker.md</code>, sekcja 9).
+      <% } else { %>
+        <span class="uwaga">Brak synchronizacji — co najmniej jeden kanał jeszcze ani razu nie pobrał zamówień.</span>
+      <% } %>
+      <% if (blad) { %>
+        <span class="uwaga">Błąd<%= stanPollera.kanal ? ` (${stanPollera.kanal})` : '' %>: <%= stanPollera.ostatni_blad %></span>
+      <% } %>
+    </p>
   <% } %>
-  <%# ⚠️ NAZWA KANALU PRZY BLEDZIE JEST OBOWIAZKOWA, a nie ozdobna. %>
-  <%# `stan()` oddaje pollera Z BLEDEM (bootstrap.js), a nie zawsze pierwszy %>
-  <%# sklep — wiec ten sam pasek pokazuje teraz raz awarie sklepu, raz kanalu Allegro. %>
-  <%# Bez nazwy „wygasl token" przy Allegro czytaloby sie jak awaria sklepu A i szukanie %>
-  <%# zaczeloby sie od zlego konca. `kanal` sklada trasa przez adresKanalu (domena). %>
-  <% if (stanPollera && stanPollera.ostatni_blad) { %>
-    <span class="uwaga">Błąd<%= stanPollera.kanal ? ` (${stanPollera.kanal})` : '' %>: <%= stanPollera.ostatni_blad %></span>
-  <% } %>
-</p>
 <% } %>
 <%# ⚠️ KOLUMNA BOCZNA JEST W UKLADZIE (layout-oms.ejs). Stala tutaj, wiec
     istniala WYLACZNIE na tym ekranie — karta zamowienia i zakladki zostawaly bez niej.
     Lista podaje `panelStatusow`, uklad go rysuje. %>
-  <div class="tresc-lista">
-    <%# FILTRY: zwykly formularz GET, bez JavaScriptu i bez biblioteki kalendarza — %>
-    <%# `type="date"` otwiera kalendarz przegladarki sam. Wynik ma WLASNY ADRES %>
-    <%# (?od=&do=&wysylka=&platnosc=), ktory da sie odswiezyc i wkleic. %>
-    <%# %>
-    <%# ⚠️ Filtry i fraza dzialaja RAZEM (warunek I) — patrz komentarz przy skladaniu listy %>
-    <%# w moduly/zamowienia/lista.js. Fraza zdejmuje wylacznie zakladke statusu z panelu bocznego. %>
-    <form class="filtry" method="get" action="/">
-      <%# Fraza jedzie dalej UKRYTYM polem: bez tego kliknięcie „Filtruj" gubiłoby to, %>
-      <%# czego operator szukał, a wynik wygladalby na przypadkowy. %>
-      <% if (szukaj) { %><input type="hidden" name="szukaj" value="<%= szukaj %>"><% } %>
-      <%# ⚠️ ZAKLADKA JEDZIE DALEJ UKRYTYM POLEM — bez tego klikniecie „Filtruj" na %>
-      <%# zakladce „Wyslane" skladalo adres BEZ `status` i trasa slusznie spadala %>
-      <%# do domyslnej listy roboczej. Operator widzial wtedy przefiltrowana, ale %>
-      <%# ZUPELNIE INNA liste niz ta, na ktora patrzyl. %>
-      <%# %>
-      <%# ⚠️ Formularz wyszukiwarki nizej tego pola CELOWO nie ma: fraza ma zakladke %>
-      <%# zdejmowac (uzasadnienie przy skladaniu listy w moduly/zamowienia/lista.js). %>
-      <% if (filtrStatus) { %><input type="hidden" name="status" value="<%= filtrStatus %>"><% } %>
-      <% if (pokazWszystkie) { %><input type="hidden" name="wszystkie" value="1"><% } %>
-      <% if (typeof pokazPoTerminie !== 'undefined' && pokazPoTerminie) { %><input type="hidden" name="po_terminie" value="1"><% } %>
-      <div class="filtry-rzad">
-        <label class="pole-filtra">
-          <span>Data zamówienia</span>
-          <span class="zakres">
-            <input type="date" name="od" value="<%= filtry.od || '' %>" aria-label="Data zamówienia od">
-            <span class="myslnik">–</span>
-            <input type="date" name="do" value="<%= filtry.do || '' %>" aria-label="Data zamówienia do">
-          </span>
-        </label>
-        <%# Wysyłka, płatność, kanał i faktura: LISTY WIELOKROTNEGO WYBORU. Pola wyboru o jednej %>
-        <%# nazwie w formularzu GET dają powtórzony parametr adresu — bez JavaScriptu i z linkiem, %>
-        <%# który da się przesłać dalej. Lista chowa się w `details`, a zwinięta kontrolka mówi %>
-        <%# tylko „Wszystkie”, nazwę jednej opcji albo „3 wybrane” — pasek filtrów nie rośnie %>
-        <%# przy wielu zaznaczeniach. Opcje składa trasa (polaWyboruFiltrow w domena/filtry-listy.js): %>
-        <%# płatności Z BAZY (sklep dokłada bramki bez pytania nas o zdanie, wartością jest klucz %>
-        <%# słownika), kanały z konfiguracji — także kanał bez zamówień. %>
-        <%# ⚠️ „Indywidualne" NIE jest wartoscia kolumny `sklep` — to kanal wyprowadzony ze znacznika %>
-        <%# `zamowienia.indywidualne`. Ta opcja i pozycja „Indywidualne" w panelu bocznym to TEN SAM %>
-        <%# parametr adresu, a nie dwie osobne regulki. %>
-        <% polaWyboru.forEach(function (p) { %>
-          <div class="pole-filtra">
-            <span id="filtr-<%= p.nazwa %>-etykieta"><%= p.etykieta %></span>
-            <details class="wybor-filtra" name="wybor-filtra" data-wszystkie="Wszystkie">
-              <summary aria-describedby="filtr-<%= p.nazwa %>-etykieta"><span class="wybor-filtra-tekst<%= p.ileWybranych ? ' wybor-filtra-tekst--wybrane' : '' %>"><%= p.podsumowanie %></span></summary>
-              <fieldset class="wybor-filtra-lista">
-                <legend class="poza-okiem"><%= p.etykieta %></legend>
-                <% let grupa = null; p.opcje.forEach(function (o) { %>
-                  <% if (o.grupa && o.grupa !== grupa) { grupa = o.grupa; %><span class="wybor-filtra-grupa"><%= o.grupa %></span><% } %>
-                  <label class="wybor-filtra-opcja"><input type="checkbox" name="<%= p.nazwa %>" value="<%= o.klucz %>"<%- o.zaznaczona ? ' checked' : '' %> data-etykieta="<%= o.krotko || o.etykieta %>"> <%= o.etykieta %></label>
-                <% }); %>
-                <% if (!p.opcje.length) { %><span class="wybor-filtra-pusto">Brak danych do wyboru</span><% } %>
-              </fieldset>
-            </details>
-          </div>
-        <% }); %>
-        <button class="btn btn--glowny" type="submit">Filtruj</button>
-      </div>
-      <% if (chipy.length) { %>
-        <%# Kazdy chip niesie adres BEZ SIEBIE — krzyzyk to ten sam komplet filtrow %>
-        <%# z jedna wartoscia wyzerowana, a nie osobna trasa do kasowania. %>
-        <div class="chipy">
-          <% chipy.forEach(function (c) { %>
-            <span class="chip"><%= c.etykieta %> <a href="<%= c.href %>" aria-label="Usuń filtr: <%= c.etykieta %>">×</a></span>
-          <% }); %>
-          <a class="chipy-wyczysc" href="<%= adresBezFiltrow %>">Wyczyść filtry</a>
-          <%# `lacznie`, nie dlugosc tabeli: tabela to jedna strona wyniku. %>
-          <span class="wynik-filtra"><%= lacznie %> <%= lacznie === 1 ? 'zamówienie' : 'zamówień' %></span>
-        </div>
-      <% } %>
-    </form>
-    <script type="module" src="<%= zasob('filtry-wyboru.js') %>"></script>
-    <%# Wyszukiwarka: zwykly formularz GET, bez JavaScriptu — tak samo, jak reszta panelu. %>
-    <%# Dzieki temu wynik ma WLASNY ADRES (?szukaj=...), ktory da sie odswiezyc, wrzucic %>
-    <%# w zakladki i wkleic komus w wiadomosci. Szuka po CALEJ liscie, nie po biezacej %>
-    <%# zakladce — patrz komentarz w trasie. %>
+  <div class="tresc-lista lista-zamowien">
+    <%# Wyszukiwarka: zwykły formularz GET — wynik ma własny adres (?szukaj=…). %>
+    <%# Szuka po całej liście, nie po bieżącej zakładce (patrz komentarz w trasie). %>
     <form class="szukajka" method="get" action="/" role="search">
-      <%# Filtry jada dalej UKRYTYMI polami — bez tego wpisanie frazy kasowalobyby zakres dat, %>
-      <%# czyli dokladnie to, czego operator nie chce („poszukac klienta i wyswietlic jego %>
-      <%# zamowienia z okreslonego czasu"). %>
-      <%# `kanal` jedzie dalej razem z reszta filtrow — jest wpisany SWIADOMIE, tak samo %>
-      <%# jak zakres dat, wiec fraza ma go zawezac, a nie kasowac. Zdejmuje sie wylacznie %>
-      <%# zakladke statusu (nawigacja), i to jest cala roznica. %>
+      <%# Filtry jadą dalej ukrytymi polami: fraza zawęża wynik razem z nimi, zdejmuje tylko zakładkę statusu. %>
       <% ['od', 'do', 'wysylka', 'platnosc', 'kanal', 'faktura'].forEach(function (k) { %>
         <% [].concat(filtry[k] || []).forEach(function (w) { %><input type="hidden" name="<%= k %>" value="<%= w %>"><% }); %>
       <% }); %>
-      <label class="szukajka-pole">
-        <span class="szukajka-etykieta">Szukaj zamówienia</span>
-        <input type="search" name="szukaj" value="<%= szukaj %>" autocomplete="off"
-          placeholder="numer, klient, e-mail, telefon, NIP, produkt, list przewozowy">
-      </label>
-      <button type="submit">Szukaj</button>
-      <% if (szukaj) { %><a class="szukajka-wyczysc" href="/">Wyczyść</a><% } %>
+      <div class="szukajka-pole">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <label class="szukajka-etykieta" for="szukaj-pole">Szukaj zamówienia</label>
+        <input id="szukaj-pole" type="search" name="szukaj" value="<%= szukaj %>" autocomplete="off"
+          placeholder="Szukaj po numerze, kliencie, e-mailu, telefonie, NIP-ie, produkcie lub liście przewozowym">
+        <% if (szukaj) { %><a class="szukajka-wyczysc" href="/">Wyczyść</a><% } %>
+        <kbd title="Naciśnij /, żeby zacząć szukać">/</kbd>
+      </div>
+      <button type="submit" class="poza-okiem">Szukaj</button>
     </form>
+    <%# Filtry: zwykły formularz GET, bez JavaScriptu; wynik ma własny adres (?od=&do=&wysylka=…). %>
+    <%# Filtry i fraza działają razem (warunek I); fraza zdejmuje wyłącznie zakładkę statusu. %>
+    <%# Wartości każdej listy to pola wyboru o jednej nazwie — powtórzony parametr adresu. %>
+    <%# Opcje składa trasa (polaWyboruFiltrow w domena/filtry-listy.js). %>
+    <form class="filtry" method="get" action="/">
+      <%# Fraza i zakładka jadą dalej ukrytymi polami — bez nich zastosowanie filtra zmieniałoby widok. %>
+      <% if (szukaj) { %><input type="hidden" name="szukaj" value="<%= szukaj %>"><% } %>
+      <% if (filtrStatus) { %><input type="hidden" name="status" value="<%= filtrStatus %>"><% } %>
+      <% if (pokazWszystkie) { %><input type="hidden" name="wszystkie" value="1"><% } %>
+      <% if (typeof pokazPoTerminie !== 'undefined' && pokazPoTerminie) { %><input type="hidden" name="po_terminie" value="1"><% } %>
+      <%
+        const IKONA_PLUS = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+        const IKONA_KRZYZ = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+        const aktywneFiltry = polaWyboru.some((p) => p.podsumowanie) || Boolean(filtrDaty.podsumowanie);
+      %>
+      <div class="filtry-rzad">
+        <details class="wybor-filtra token-filtra" name="wybor-filtra">
+          <% if (filtrDaty.podsumowanie) { %>
+            <summary>Data <b><%= filtrDaty.podsumowanie %></b><a class="token-filtra__zdejmij" href="<%= filtrDaty.hrefBez %>" aria-label="Usuń filtr Data"><%- IKONA_KRZYZ %></a></summary>
+          <% } else { %>
+            <summary><%- IKONA_PLUS %>Data</summary>
+          <% } %>
+          <fieldset class="wybor-filtra-lista">
+            <legend class="poza-okiem">Data zamówienia</legend>
+            <div class="skroty-dat">
+              <% filtrDaty.skroty.forEach(function (s) { %><a href="<%= s.href %>"><%= s.etykieta %></a><% }); %>
+            </div>
+            <div class="zakres">
+              <input type="date" name="od" value="<%= filtrDaty.od || '' %>" aria-label="Data zamówienia od">
+              <span class="myslnik">–</span>
+              <input type="date" name="do" value="<%= filtrDaty.do || '' %>" aria-label="Data zamówienia do">
+            </div>
+            <div class="wybor-filtra-pasek">
+              <a href="<%= filtrDaty.hrefBez %>">Wyczyść</a>
+              <button type="submit" class="btn btn--glowny btn--maly">Zastosuj</button>
+            </div>
+          </fieldset>
+        </details>
+        <% polaWyboru.forEach(function (p) { %>
+          <details class="wybor-filtra token-filtra" name="wybor-filtra">
+            <% if (p.podsumowanie) { %>
+              <summary><%= p.krotko %> <b><%= p.podsumowanie %></b><a class="token-filtra__zdejmij" href="<%= p.hrefBez %>" aria-label="Usuń filtr <%= p.krotko %>"><%- IKONA_KRZYZ %></a></summary>
+            <% } else { %>
+              <summary><%- IKONA_PLUS %><%= p.krotko %></summary>
+            <% } %>
+            <fieldset class="wybor-filtra-lista">
+              <legend class="poza-okiem"><%= p.etykieta %></legend>
+              <% let grupa = null; p.opcje.forEach(function (o) { %>
+                <% if (o.grupa && o.grupa !== grupa) { grupa = o.grupa; %><span class="wybor-filtra-grupa"><%= o.grupa %></span><% } %>
+                <label class="wybor-filtra-opcja"><input type="checkbox" name="<%= p.nazwa %>" value="<%= o.klucz %>"<%- o.zaznaczona ? ' checked' : '' %>> <%= o.etykieta %></label>
+              <% }); %>
+              <% if (!p.opcje.length) { %><span class="wybor-filtra-pusto">Brak danych do wyboru</span><% } %>
+              <div class="wybor-filtra-pasek">
+                <a href="<%= p.hrefBez %>">Wyczyść</a>
+                <button type="submit" class="btn btn--glowny btn--maly">Zastosuj</button>
+              </div>
+            </fieldset>
+          </details>
+        <% }); %>
+        <% if (aktywneFiltry) { %><a class="filtry-wyczysc" href="<%= adresBezFiltrow %>">Wyczyść wszystkie</a><% } %>
+      </div>
+    </form>
+    <script type="module" src="<%= zasob('filtry-wyboru.js') %>"></script>
+    <script type="module" src="<%= zasob('lista-zaznaczenia.js') %>"></script>
     <% if (szukaj) { %>
       <p class="wynik-szukania">
         <% if (lacznie) { %>
@@ -238,54 +227,42 @@
       <%# (adresPowrotu), TAK SAMO jak adresy „zaznacz/odznacz wszystkie" — i celowo BEZ %>
       <%# `zaznacz`, bo zbior po zmianie statusu jest juz inny niz przed nia. %>
       <input type="hidden" name="powrot" value="<%= adresPowrotu %>">
-      <%# Miejsce paska jest zajete TAKZE bez zaznaczen: bez tego tabela podskakiwalaby %>
-      <%# przy pierwszym klknieciu, a o samej funkcji nie dowiedzialby sie nikt, kto o niej %>
-      <%# nie wie. Bez JavaScriptu pasek jest widoczny ZAWSZE — zatwierdzenie bez zaznaczen %>
-      <%# po prostu niczego nie zmienia (patrz trasy masowe). %>
+      <%# Bez JavaScriptu belka jest stała i wszystkie przyciski są czynne: zatwierdzenie bez %>
+      <%# zaznaczeń niczego nie zmienia (patrz trasy masowe). Skrypt dokłada licznik i przygaszanie. %>
       <div class="belka-masowa">
-        <span class="belka-etykieta-masowa">Zaznaczone zamówienia:</span>
+        <span class="belka-licznik" hidden></span>
+        <button type="button" class="btn btn--cichy btn--maly belka-odznacz" hidden>odznacz</button>
         <span class="grupa">
-          <label for="masowy-status">zmień status na</label>
-          <select id="masowy-status" name="status">
-            <option value="">— wybierz —</option>
+          <label class="poza-okiem" for="masowy-status">Zmień status na</label>
+          <select id="masowy-status" name="status" data-belka-akcja="status">
+            <option value="">Zmień status na</option>
             <% opcjeStatusu.forEach(function (o) { %>
               <option value="<%= o.klucz %>"><%= o.etykieta %></option>
             <% }); %>
           </select>
-          <button class="btn btn--maly" type="submit" formaction="/zamowienia/masowe/status">Zastosuj</button>
+          <button class="btn btn--maly" type="submit" formaction="/zamowienia/masowe/status" data-belka-akcja="zastosuj">Zastosuj</button>
         </span>
-        <span class="grupa">
-          <%# „…" na koncu nie jest ozdoba: mowi, ze to NIE jest jeszcze nadanie, tylko %>
-          <%# ekran podgladu. Nadanie jest nieodwracalne, wiec przycisk nie ma prawa %>
-          <%# wygladac na wykonujacy je od razu. %>
-          <button class="btn btn--maly" type="submit" formaction="/zamowienia/masowe/nadaj-podglad">
-            Przygotuj przesyłki…
-          </button>
-        </span>
-        <%# „…” jak wyżej — najpierw ekran scalania (wybór głównego, wysyłki), potem zapis. %>
-        <span class="grupa">
-          <button class="btn btn--maly" type="submit" formaction="/zamowienia/masowe/scal-podglad">
-            Scal zaznaczone…
-          </button>
-        </span>
+        <span class="belka-separator" aria-hidden="true"></span>
+        <%# Przycisk otwiera ekran podglądu; zapis dopiero tam. %>
+        <button class="btn btn--maly" type="submit" formaction="/zamowienia/masowe/scal-podglad" data-belka-akcja="scal">
+          <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h6v5H3zM11 11h6v5h-6zM9 6.5h4v4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Scal
+        </button>
+        <button class="btn btn--maly" type="submit" formaction="/zamowienia/masowe/nadaj-podglad" data-belka-akcja="przesylki">
+          <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="M1 5.5h10.5v7.5H1zM11.5 8.5h3.6l3 2.5v2h-6.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="5" cy="15" r="1.5" fill="currentColor"/><circle cx="15" cy="15" r="1.5" fill="currentColor"/></svg>Przygotuj przesyłki
+        </button>
         <% if (mozeAdres('/zamowienia/faktury-hurtem/podglad')) { %>
-        <span class="grupa">
-          <%# „…" jak wyzej: to NIE jest jeszcze wystawienie, tylko ekran podgladu. Faktury %>
-          <%# nie da sie cofnac, wiec przycisk nie ma prawa wygladac na wykonujacy ja od razu. %>
-          <button class="btn btn--maly" type="submit" formaction="/zamowienia/faktury-hurtem/podglad">
-            Wystaw faktury…
-          </button>
-        </span>
+        <button class="btn btn--maly" type="submit" formaction="/zamowienia/faktury-hurtem/podglad" data-belka-akcja="faktury">
+          <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4zM12 1.5v4h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Wystaw faktury
+        </button>
         <% } %>
-        <%# „Wydruki" — to samo menu, co na karcie, w miejsce samego %>
-        <%# przycisku „Specyfikacje do paczek". BEZ „…" — w odroznieniu od dwoch akcji wyzej %>
-        <%# wydruk jest odwracalny: nie zostawia sladu w bazie, wiec nie ma czego %>
-        <%# przedtem pokazywac. Klikniecie od razu oddaje gotowy PDF dla WSZYSTKICH zaznaczonych. %>
-        <%# Wszystkie trzy otwieraja PDF w nowej karcie (`formtarget`) — pobranie po http Chrome blokuje. %>
-        <%# `<details>` — panel dziala bez skryptu. %>
+        <%# „Wydruki” — to samo menu, co na karcie. Wydruk jest odwracalny (nie zostawia śladu w bazie), %>
+        <%# więc od razu oddaje gotowy PDF dla wszystkich zaznaczonych, w nowej karcie (`formtarget`). %>
+        <%# `<details>` — menu działa bez skryptu. %>
         <details class="wydruki wydruki--masowe">
-          <summary class="btn btn--maly">Wydruki</summary>
-          <div class="wydruki-menu wydruki-menu--lewe">
+          <summary class="btn btn--maly" data-belka-akcja="wydruki">
+            <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7V2h10v5M5 15H3V8h14v7h-2M6 12h8v6H6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Wydruki
+          </summary>
+          <div class="wydruki-menu">
             <button type="submit" formaction="/zamowienia/specyfikacje.pdf" formtarget="_blank">Specyfikacje do paczek</button>
             <button type="submit" formaction="/zamowienia/lista-produktow.pdf" formtarget="_blank">Lista produktów (zbiorcza)</button>
             <button type="submit" formaction="/zamowienia/zestawienie.pdf" formtarget="_blank">Zestawienie zamówień</button>
@@ -308,7 +285,7 @@
             <%# zaznaczeniu wszystkich dziala normalnie, bo <form class="masowe"> przy %>
             <%# zatwierdzeniu wysyla stan pol wyboru W PRZEGLADARCE w danej chwili, a nie %>
             <%# to, co mowi adres — adres tylko USTAWIA stan poczatkowy przy renderze. %>
-            <%# NIE zamieniac na checkbox+JS: zepsuloby to dzialanie bez JavaScriptu. %>
+            <%# Odnosnik zostaje dla pracy bez JavaScriptu; skrypt chowa go i pokazuje pole obok. %>
             <% if (zaznaczWszystkie) { %>
               <a class="zaznacz-wszystkie" href="<%= adresOdznaczWszystkie %>" aria-label="Odznacz wszystkie zamówienia <%= stronicowanie ? 'na tej stronie' : 'na liście' %>">odznacz</a>
             <% } else { %>
@@ -317,6 +294,7 @@
               <%# zdanie zostaje w `aria-label`, dla czytnika ekranu. %>
               <a class="zaznacz-wszystkie" href="<%= adresZaznaczWszystkie %>" aria-label="Zaznacz wszystkie zamówienia <%= stronicowanie ? 'na tej stronie' : 'na liście' %>"<%- stronicowanie ? ' title="Zaznacza tylko tę stronę (' + zamowienia.length + ' z ' + lacznie + ')"' : '' %>>zaznacz</a>
             <% } %>
+            <input type="checkbox" class="zaznacz-wszystkie-pole" aria-label="Zaznacz wszystkie zamówienia na tej stronie" hidden>
           </th><th>Zamówienie</th><th>Klient</th><th>Produkty</th><th>Dostawa</th><th>Kwota</th><th>Ikony</th></tr>
       </thead>
       <tbody>

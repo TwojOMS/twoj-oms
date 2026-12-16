@@ -8,6 +8,7 @@ if (tytul !== dzialUstawien.etykieta && tytul !== aktywnaZakladka?.etykieta) { _
   <div class="naglowek-ekranu__wiersz">
     <div class="naglowek-ekranu__tytul">
       <h1><%= tytul %></h1>
+      <%_ if (locals.poTytuleHtml) { _%><%- poTytuleHtml %><%_ } _%>
       <%_ if (locals.podtytul) { _%><span class="naglowek-ekranu__podtytul"><%= podtytul %></span><%_ } _%>
       <%_ if (locals.licznik) { _%><span class="naglowek-ekranu__podtytul"><%= licznik %></span><%_ } _%>
       <%_ if (locals.opisHtml) { _%><div class="naglowek-ekranu__podtytul"><%- opisHtml %></div><%_ } _%>

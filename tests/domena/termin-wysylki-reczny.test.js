@@ -242,3 +242,46 @@ describe('terminNaKarcie — wiersz „Termin wysyłki”', () => {
     );
   });
 });
+
+describe('terminNaKarcie — naglowek', () => {
+  const teraz = '2026-10-21T10:00:00Z';
+  it('termin jutro: dzień tygodnia i data bez roku, stan zwykły', () => {
+    expect(terminNaKarcie(zam(), teraz).naglowek).toEqual({ napis: 'Wysłać do czw 22.10', stan: 'zwykly' });
+  });
+  it('termin dziś: „Wysłać dziś”', () => {
+    expect(terminNaKarcie(zam({ termin_wysylki_reczny: '2026-10-21' }), teraz).naglowek).toEqual({
+      napis: 'Wysłać dziś',
+      stan: 'dzis',
+    });
+  });
+  it('termin w piątek, w sobotę bez dnia roboczego spóźnienia: dalej „Wysłać dziś”', () => {
+    expect(terminNaKarcie(zam({ termin_wysylki_reczny: '2026-10-23' }), '2026-10-24T10:00:00Z').naglowek).toEqual({
+      napis: 'Wysłać dziś',
+      stan: 'dzis',
+    });
+  });
+  it('po terminie: liczba dni roboczych z odmianą', () => {
+    expect(terminNaKarcie(zam({ termin_wysylki_reczny: '2026-10-21' }), '2026-10-22T10:00:00Z').naglowek).toEqual({
+      napis: 'Po terminie o 1 dzień rob.',
+      stan: 'po',
+    });
+    expect(terminNaKarcie(zam({ termin_wysylki_reczny: '2026-10-21' }), '2026-10-26T10:00:00Z').naglowek).toEqual({
+      napis: 'Po terminie o 3 dni rob.',
+      stan: 'po',
+    });
+  });
+  it('wysłane, anulowane i bez terminu — bez nagłówka', () => {
+    expect(terminNaKarcie(zam({ wyslane_at: '2026-10-21T08:00:00Z' }), teraz).naglowek).toBeNull();
+    expect(
+      terminNaKarcie(zam({ termin_wysylki_reczny: '2026-10-19', wyslane_at: '2026-10-21T08:00:00Z' }), teraz).naglowek,
+    ).toBeNull();
+    expect(terminNaKarcie(zam({ anulowane: 1 }), teraz).naglowek).toBeNull();
+    expect(terminNaKarcie(zam({ anulowane_recznie: '2026-10-21T08:00:00Z' }), teraz).naglowek).toBeNull();
+    expect(terminNaKarcie(zam({ oplacone_at: null }), teraz).naglowek).toBeNull();
+  });
+  it('pozostałe pola wyniku bez zmian', () => {
+    const k = terminNaKarcie(zam(), teraz);
+    expect(k.napis).toBe('do czw 22.10.2026');
+    expect(k.ocena).toBe('');
+  });
+});

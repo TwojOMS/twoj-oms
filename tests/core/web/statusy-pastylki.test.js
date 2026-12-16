@@ -5,7 +5,7 @@ import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';
 import { dopiszKlienta } from '../../../src/oms/db/klienci.js';
 import { znormalizujKlienta } from '../../../src/domena/klient-staly.js';
 
-it('lista, karta i historia klienta zawijają pełną nazwę statusu, a pole masowej zmiany ma ograniczoną szerokość', async () => {
+it('lista i karta klienta zawijają pełną nazwę statusu, a pole masowej zmiany ma ograniczoną szerokość', async () => {
   const { db, app } = nowyPanel();
   const nazwa = 'Czeka na wpłatę od klienta przed wysyłką';
   try {
@@ -40,7 +40,7 @@ it('lista, karta i historia klienta zawijają pełną nazwę statusu, a pole mas
       db,
       znormalizujKlienta({ klucz: 'lampy-test', nazwa: 'Pracownia Przykładowa', nip: '5234567891' }),
     );
-    for (const url of ['/', `/zamowienia/${id}`, `/klienci/${klientId}/karta`]) {
+    for (const url of ['/', `/klienci/${klientId}/karta`]) {
       const ekran = await get(app, url, BASIC);
       expect(ekran.statusCode, url).toBe(200);
       expect(new RegExp(`<span class="[^"]*znacznik-statusu[^"]*">${nazwa}</span>`).test(ekran.body), url).toBe(true);

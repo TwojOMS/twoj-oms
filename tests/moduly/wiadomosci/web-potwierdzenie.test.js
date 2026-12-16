@@ -171,9 +171,9 @@ describe('wysyłka potwierdzenia', () => {
     // karcie. Lista czyta znacznik przez `fmtDataCzasKrotko`, więc 12:40 UTC to 14:40
     // w Warszawie — i tak ma być.
     const body = (await karta(id)).body;
-    expect(body).toMatch(/<td>Potwierdzenie przyjęcia zamówienia<\/td>/);
-    expect(body).toContain('2026-08-21 14:40');
-    expect(body).not.toContain('2026-08-21 12:40');
+    expect(body).toMatch(/<span>Potwierdzenie przyjęcia zamówienia<\/span>/);
+    expect(body).toContain('<time>21.08 14:40</time>');
+    expect(body).not.toContain('21.08 12:40');
   });
 
   // ⚠️⚠️ NAJWAZNIEJSZY TEST TEJ FUNKCJI. Karta twierdzaca „wyslano" przy mailu, ktorego nigdy

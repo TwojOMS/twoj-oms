@@ -16,6 +16,7 @@ exports[`odczyt bez usuniętych zachowuje HTML tabeli sprzed przebudowy 1`] = `
         </thead>
         <tbody>
           
+          
             
             
             
@@ -179,53 +180,6 @@ exports[`odczyt bez usuniętych zachowuje HTML tabeli sprzed przebudowy 1`] = `
                 
               </td>
               <td class="liczba">28,29 zł</td>
-            </tr>
-          
-            
-            
-            
-            
-            
-            <tr class="wiersz-razem">
-              
-              
-              
-              
-              
-              <td class="kol-mini">
-                
-              </td>
-              <td class="kol-ilosc ilosc"></td>
-              <td>
-                
-                
-                
-                
-                
-                
-                
-                
-                
-                
-                
-                  Razem
-                
-                
-                
-                
-                
-                
-              </td>
-              
-              <td class="kol-sku"></td>
-              
-              <td class="liczba"></td>
-              
-              <td class="liczba kol-vat"></td>
-              <td class="liczba">
-                
-              </td>
-              <td class="liczba">274,29 zł</td>
             </tr>
           
         </tbody>

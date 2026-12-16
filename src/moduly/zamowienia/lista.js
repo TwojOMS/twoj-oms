@@ -22,6 +22,9 @@ import {
   kanalyDoFiltra,
   ETYKIETY_FAKTURY,
   polaWyboruFiltrow,
+  zakresyDat,
+  podsumowanieDat,
+  liczbaZamowien,
 } from '../../domena/filtry-listy.js';
 import { adresKartyZamowienia, kluczPozycjiListy } from '../../domena/adres-karty-zamowienia.js';
 import { wybraneZListy, podzielDoStatusu, powodZaDuzegoDruku } from '../../domena/masowe.js';
@@ -42,7 +45,7 @@ import { listaProduktowZbiorcza } from '../../domena/lista-produktow.js';
 import { drogaErliDlaZamowienia } from '../kanaly/services/kanal-erli.ts';
 import { PRZEWOZNICY } from '../../domena/przewoznik-przesylki.js';
 import { daneZestawienia } from '../../domena/zestawienie-zamowien.js';
-import { fmtDataCzasKrotko } from '../../domena/format-daty.js';
+import { fmtDataCzasKrotko, dzienWarszawa } from '../../domena/format-daty.js';
 import { zbudujSpecyfikacjePdf, zbudujSpecyfikacjeWieluPdf } from './pdf/specyfikacja-pdf.js';
 import { zbudujListeProduktowPdf, zbudujZestawieniePdf } from './pdf/wydruki-pdf.js';
 import {
@@ -392,6 +395,8 @@ export function registerListaRoutes(app, kontekst) {
       }
     }
 
+    // Dzień kalendarza Warszawy — od niego liczą się skróty tokenu Data.
+    const dzis = dzienWarszawa(new Date().toISOString());
     const stanPollera = poller?.stan?.() ?? null;
     const { aktualne } = powiadomieniaKonta(db, req.konto, { archiwum: false });
     // ⚠️ Pusta tabela bez frazy i filtrów znaczy DWIE różne rzeczy. „Nie ma tu nic do zrobienia”
@@ -438,6 +443,7 @@ export function registerListaRoutes(app, kontekst) {
       kluczListy: kluczPozycjiListy(adresListy, config.definicje),
       // Adres tego samego widoku BEZ filtrow — przycisk „Wyczyść wszystko".
       adresBezFiltrow: adresZFiltrami({}, kontekst),
+      // Krzyżyk tokenu zdejmuje CAŁY filtr — wszystkie wartości tej listy naraz.
       polaWyboru: polaWyboruFiltrow(filtry, {
         wysylka: METODY_DO_FILTRA.map((k) => ({ klucz: k, etykieta: ETYKIETY_WYSYLKI[k] ?? k })),
         // Lista metod platnosci Z BAZY, nie ze stalej: sklep dokłada bramki bez pytania nas
@@ -448,7 +454,18 @@ export function registerListaRoutes(app, kontekst) {
         kanal: kanalyDoFiltra(config.definicje).filter(
           (k) => k.klucz !== 'indywidualne' || Object.hasOwn(etykietyStatusow(db), 'indywidualne'),
         ),
-      }),
+      }).map((p) => ({ ...p, hrefBez: adresZFiltrami({ ...filtry, [p.nazwa]: [] }, kontekst) })),
+      filtrDaty: {
+        od: filtry.od,
+        do: filtry.do,
+        podsumowanie: podsumowanieDat(filtry.od, filtry.do, dzis),
+        hrefBez: adresZFiltrami({ ...filtry, od: null, do: null }, kontekst),
+        skroty: zakresyDat(dzis).map(({ etykieta, od, do: doDnia }) => ({
+          etykieta,
+          href: adresZFiltrami({ ...filtry, od, do: doDnia }, kontekst),
+        })),
+      },
+      liczbaZamowien,
       // Lista statusow do paska akcji masowych — TA SAMA, co na karcie zamowienia.
       opcjeStatusu: opcjeStatusow(db),
       // Fraza wraca do pola nad tabela — zeby dalo sie ja poprawic, a nie wpisywac od zera —

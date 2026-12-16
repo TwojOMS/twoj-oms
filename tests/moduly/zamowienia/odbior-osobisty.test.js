@@ -86,7 +86,7 @@ describe('przypomnienie o paragonie', () => {
   //   • test POZYTYWNY stal sie bezwartosciowy — przechodzilby takze wtedy, gdyby
   //     przypomnienie zniknelo z karty, bo slowo „paragon" jest teraz w kazdym arkuszu.
   // Obie asercje celuja od tej pory w TRESC strony, nie w jej kod zrodlowy.
-  const tresc = (body) => body.split('</style>').pop();
+  const tresc = (body) => body.slice(body.indexOf('<main'));
 
   it('sprzedaż na miejscu z chęcią faktury dostaje przypomnienie', async () => {
     const db = openOmsDb(':memory:');

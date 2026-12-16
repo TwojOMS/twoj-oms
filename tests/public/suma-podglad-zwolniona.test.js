@@ -99,8 +99,9 @@ describe('firma zwolniona (`data-zwolniona="1"`), nabywca z numerem VAT UE — n
     przeliczPodglad();
     expect(s.wyjscia['[data-dostawa-stawka]'].textContent).toBe('zw');
     expect(s.wyjscia['[data-pv-wdt]'].hidden).toBe(true);
-    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('23.00');
-    expect(s.wyjscia['[data-pv-brutto]'].textContent).toBe('133.00');
+    expect(s.wyjscia['[data-pv-netto]'].textContent).toBe('110,00');
+    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('23,00');
+    expect(s.wyjscia['[data-pv-brutto]'].textContent).toBe('133,00');
     expect(s.wyjscia['[data-razem]'].textContent).toBe('133.00 zł');
   });
 
@@ -126,5 +127,27 @@ describe('kontrolnie: formularz bez `data-zwolniona` — WDT jak dotąd', () => 
     podepnij(s.dokument);
     expect(s.formularz.dataset.wdt).toBe('0');
     expect(wpiszNetto(s, 0, '100')).toBe('123.00');
+  });
+});
+
+describe('podsumowanie netto / VAT / brutto pod pozycjami', () => {
+  it('kwoty w podsumowaniu z przecinkiem, wartość pola formularza z kropką', () => {
+    const s = strona({
+      vat: '23',
+      zwolniona: false,
+      nip: '1234563218',
+      wiersze: [W({ vat: '23', cena_brutto: '40.53' })],
+    });
+    podepnij(s.dokument)();
+    expect(s.wyjscia['[data-pv-netto]'].textContent).toBe('32,95');
+    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('7,58');
+    expect(s.wyjscia['[data-pv-brutto]'].textContent).toBe('40,53');
+  });
+
+  it('przejście na WDT przelicza netto wiersza do pola z kropką; podsumowanie z przecinkiem', () => {
+    const s = strona({ vat: '23', zwolniona: false, nip: UE, wiersze: [W({ vat: '23', cena_brutto: '123.00' })] });
+    podepnij(s.dokument)();
+    expect(s.tr[0].pole('cena_netto').value).toBe('123.00');
+    expect(s.wyjscia['[data-pv-brutto]'].textContent).toBe('123,00');
   });
 });

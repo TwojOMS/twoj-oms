@@ -42,7 +42,7 @@ describe('jeden system przycisków', () => {
   );
   it('zachowuje grozę zwrotu w zwykłym rozmiarze i drugi wariant historii podjazdów', () => {
     expect(czytaj('src/moduly/zamowienia/widoki/zamowienie.ejs')).toMatch(
-      /class="btn btn--groza"[^\n]*>Zarejestruj zwrot/,
+      /class="btn btn--ostrozny"[^\n]*>Zarejestruj zwrot/,
     );
     expect(czytaj('src/moduly/zwroty/widoki/zwrot-podglad.ejs')).toMatch(/class="btn btn--groza">Zarejestruj zwrot/);
     expect(czytaj('src/moduly/wysylka/widoki/przesylki-lista.ejs')).toMatch(

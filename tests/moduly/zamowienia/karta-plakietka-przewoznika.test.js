@@ -52,8 +52,8 @@ const metoda = (html) => {
   const od = html.indexOf('<span>Metoda wysyłki</span>');
   expect(od, 'brak wiersza „Metoda wysyłki”').toBeGreaterThan(-1);
   // Wiersz „Status” zniknął — koniec wycinka wyznacza „Status płatności”.
-  const do_ = html.indexOf('<div><span>Status płatności</span>', od);
-  expect(do_, 'brak wiersza „Status płatności” za „Metodą wysyłki”').toBeGreaterThan(od);
+  const do_ = html.indexOf('<div><span>Płatność</span>', od);
+  expect(do_, 'brak wiersza „Płatność” za „Metodą wysyłki”').toBeGreaterThan(od);
   return html.slice(od, do_);
 };
 

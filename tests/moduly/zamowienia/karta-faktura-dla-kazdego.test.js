@@ -108,7 +108,7 @@ describe('karta — faktura dla zamówienia bez żądania', () => {
     const { serwer, id, infakt } = await karta();
     const r = await serwer.inject({ method: 'POST', url: `/zamowienia/${id}/faktura`, headers: naglowek });
     expect(r.statusCode).toBe(400);
-    expect(r.body).toContain('Klient nie prosił o fakturę.');
+    expect(r.body).toContain('Klient nie prosił o fakturę');
     expect(infakt.wystaw).not.toHaveBeenCalled();
   });
 });

@@ -62,7 +62,7 @@ _%>
   <label for="<%= id %>"><%= p.etykieta %><%= jednostka ? ` (${jednostka})` : '' %></label>
   <%_ if (p.rodzaj === 'lista') { const wybor = wartoscPola(nazwa); _%>
   <select id="<%= id %>" name="<%= nazwa %>"<%- aria(nazwa) %>>
-    <option value=""<%= wybor === '' ? ' selected' : '' %>>Wybierz…</option>
+    <option value=""<%= wybor === '' ? ' selected' : '' %>>Wybierz</option>
     <%_ (p.opcje ?? []).forEach(o => { _%>
     <option value="<%= o.wartosc %>"<%= String(o.wartosc) === wybor ? ' selected' : '' %>><%= o.nazwa %></option>
     <%_ }); _%>

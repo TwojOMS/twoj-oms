@@ -126,10 +126,21 @@ export function wiekZamowienia(z, teraz = new Date()) {
   return { wiek, opis, poTerminie: false, typ };
 }
 
-const dzienNaKarcie = (dzienIso) => {
+const dzienNaKarcie = (dzienIso, zRokiem = true) => {
   const [r, m, d] = dzienIso.split('-');
-  return `${DNI_TYG[new Date(Date.parse(`${dzienIso}T00:00:00Z`)).getUTCDay()]} ${d}.${m}.${r}`;
+  const dzien = `${DNI_TYG[new Date(Date.parse(`${dzienIso}T00:00:00Z`)).getUTCDay()]} ${d}.${m}`;
+  return zRokiem ? `${dzien}.${r}` : dzien;
 };
+
+// Termin w nagłówku karty: tylko dla zamówienia, które jeszcze czeka na wysyłkę.
+function naglowekTerminu(termin, z, terazIso) {
+  if (!termin || z?.wyslane_at || anulowaneEfektywnie(z)) return null;
+  const po = dniPoTerminie(termin, terazIso);
+  if (po > 0) return { napis: `Po terminie o ${odmianaDniRob(po)}`, stan: 'po' };
+  const dzien = dzienTerminu(termin);
+  if (dzien <= dzienWarszawa(terazIso)) return { napis: 'Wysłać dziś', stan: 'dzis' };
+  return { napis: `Wysłać do ${dzienNaKarcie(dzien, false)}`, stan: 'zwykly' };
+}
 
 function objasnienieStandardu(termin, z) {
   if (termin.cutoffAllegro) return 'standard: Allegro przed 12:00 — wysyłka tego dnia';
@@ -162,6 +173,7 @@ export function terminNaKarcie(z, teraz = new Date()) {
     objasnienie: '',
     ocena: '',
     ocenaZla: false,
+    naglowek: naglowekTerminu(termin, z, terazIso),
   };
   if (!termin) {
     wynik.napis = startZegara(z) ? 'nie da się policzyć (błędna data startu)' : 'zegar ruszy po wpłacie';

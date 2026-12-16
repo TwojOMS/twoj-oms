@@ -58,8 +58,8 @@ async function szczegoly(id) {
 }
 // Sam wiersz „Status płatności” (plakietka ma zagnieżdżone <span>, ale żadnego <div>).
 function wiersz(panel) {
-  const od = panel.indexOf('<div><span>Status płatności</span>');
-  expect(od, 'brak wiersza „Status płatności”').toBeGreaterThan(-1);
+  const od = panel.indexOf('<div><span>Płatność</span>');
+  expect(od, 'brak wiersza „Płatność”').toBeGreaterThan(-1);
   return panel.slice(od, panel.indexOf('</div>', od));
 }
 
@@ -71,8 +71,9 @@ describe('panel „Szczegóły”: Status płatności zamiast Status', () => {
     expect(w).toMatch(/class="znacznik znacznik--ok"[^>]*>Opłacone</);
     expect(w).not.toMatch(/\d{2}:\d{2}:\d{2}/);
     expect(w).not.toMatch(/\d{4}-\d{2}-\d{2}/);
-    // Stary wiersz z datą znika — „Status płatności” jest w panelu dokładnie raz.
-    expect(p.split('Status płatności').length - 1).toBe(1);
+    // Osobnego wiersza „Status płatności” nie ma — plakietka stoi w wierszu „Płatność”.
+    expect(p.split('Status płatności').length - 1).toBe(0);
+    expect(p.split('<div><span>Płatność</span>').length - 1).toBe(1);
   });
 
   it('brak wpłaty → czerwona „Nieopłacone”', async () => {

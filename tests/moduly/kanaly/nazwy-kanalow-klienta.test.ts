@@ -335,12 +335,8 @@ describe('panel na kanałach pod nazwami klienta', () => {
     expect(lista.status).toBe(200);
     czysty('/', lista);
     // Filtr kanału to lista wielokrotnego wyboru: pola wyboru, nie <option>.
-    expect(lista.body).toContain(
-      'name="kanal" value="allegro_przykladowa" data-etykieta="Allegro Pracownia Przykładowa"> Allegro Pracownia Przykładowa</label>',
-    );
-    expect(lista.body).toContain(
-      'name="kanal" value="woo_przykladowa" data-etykieta="sklep.przykladowa.example"> sklep.przykladowa.example</label>',
-    );
+    expect(lista.body).toContain('name="kanal" value="allegro_przykladowa"> Allegro Pracownia Przykładowa</label>');
+    expect(lista.body).toContain('name="kanal" value="woo_przykladowa"> sklep.przykladowa.example</label>');
     for (const numer of ['ab-062', 'W-701']) expect(lista.body).toContain(numer);
     for (const [kanal, jest, nieMa] of [
       ['allegro_przykladowa', 'ab-062', 'W-701'],
@@ -356,15 +352,16 @@ describe('panel na kanałach pod nazwami klienta', () => {
   });
 
   it('karta zamówienia każdego kanału: 200, kanał klienta, bez firmy autora', async () => {
-    for (const [id, kanal, numer] of [
-      [idA, 'allegro_przykladowa', 'ab-062'],
-      [idW, 'woo_przykladowa', 'W-701'],
+    // Karta pokazuje etykietę kanału (jak lista), nie surowy klucz.
+    for (const [id, kanal, numer, etykieta] of [
+      [idA, 'allegro_przykladowa', 'ab-062', 'Allegro Pracownia Przykładowa'],
+      [idW, 'woo_przykladowa', 'W-701', 'sklep.przykladowa.example'],
     ] as const) {
       const r = await s.get(`/zamowienia/${id}`);
       expect(r.status).toBe(200);
       czysty(`karta ${kanal}`, r);
       expect(r.body).toContain(numer);
-      expect(r.body).toContain(kanal);
+      expect(r.body).toContain(etykieta);
     }
   });
 

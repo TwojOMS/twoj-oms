@@ -111,7 +111,7 @@ describe('blok „Szczegóły zamówienia" na karcie', () => {
     // rzeczy po imieniu.
     const i = r.body.indexOf('<span>Metoda wysyłki</span>');
     expect(r.body.slice(i, r.body.indexOf('</div>', i))).toContain('DPD');
-    expect(r.body).toContain('Status płatności');
+    expect(r.body).toContain('<span>Płatność</span>');
   });
 
   it('opłacone zamówienie pokazuje datę wpłaty', async () => {

@@ -39,7 +39,7 @@ it('admin widzi wejście do potwierdzenia; GET potwierdzenia nie wycofuje karty'
   expect(r.statusCode).toBe(200);
   const naglowek = r.body.match(/<header[^>]*id="naglowek-karty"[\s\S]*?<\/header>/)?.[0];
   expect(naglowek).toMatch(/<details[^>]*>\s*<summary[^>]*>Więcej/);
-  expect(naglowek).toContain('Wycofaj ze sprzedaży…');
+  expect(naglowek).toContain('Wycofaj ze sprzedaży<');
   expect(naglowek).toContain(`href="/magazyn/${id}?wycofaj=tak#potwierdz-wycofanie-karty"`);
   expect(r.body).not.toContain('id="sprzedaz-karty"');
   expect(r.body).not.toContain(`action="/magazyn/${id}/wycofaj"`);

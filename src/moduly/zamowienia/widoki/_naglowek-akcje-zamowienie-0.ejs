@@ -1,4 +1,7 @@
 <div class="naglowek-ekranu__fakty">
+<% if (terminWysylkiKarty?.naglowek) { %>
+  <span class="termin-naglowek termin-naglowek--<%= terminWysylkiKarty.naglowek.stan %>"><%= terminWysylkiKarty.naglowek.napis %></span>
+<% } %>
 <%# ⚠️ ZMIANA STATUSU STOI TUTAJ, NA WIERZCHU, i to jest świadome odstępstwo od zasady %>
   <%# „wszystko pod Edytuj". Powód jest prosty: operator schowanego formularza po prostu %>
   <%# NIE ZNALAZŁ opcji zmiany statusu. Status jest jedyną rzeczą na karcie, która %>
@@ -9,7 +12,8 @@
   <%# patrz POST /zamowienia/:id/status i domena/status-reczny.js. %>
   <form class="zmiana-statusu" method="post" action="/zamowienia/<%= z.id %>/status">
     <input type="hidden" name="powrot" value="<%= powrot %>">
-    <span class="<%= klasaStatusu(status) %> znacznik-statusu"><%= etykiety[status] %></span>
+    <%# Pastylka tylko dla statusu, którego nie ma na liście wyboru (np. zwrot) — inaczej lista pokazuje go sama. %>
+    <% if (!dane.opcjeStatusu.some((o) => o.klucz === status)) { %><span class="<%= klasaStatusu(status) %> znacznik-statusu"><%= etykiety[status] %></span><% } %>
     <%# ⚠️ ZNACZNIK ZWROTU — JEDEN Z ELEMENTÓW PODSUMOWANIA ZWROTÓW NA KARCIE. `dane.zwroty` %>
     <%# jest `null`, gdy zwrotów nie ma, i WTEDY TEN WARUNEK NIE RYSUJE NICZEGO — wymóg: %>
     <%# karta zamówienia bez zwrotu nie ma urosnąć ani o piksel. Kolor %>

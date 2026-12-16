@@ -56,13 +56,15 @@ export function wystawienieFaktury(
   }
   if (!mozeAdres)
     return nie('Twoje konto nie ma prawa wystawiać faktur — poproś administratora o dostęp do wystawiania faktur.');
-  if (!chceFakture(z) && !dlaKazdego)
-    return nie(
+  if (!chceFakture(z) && !dlaKazdego) {
+    const wbudowany = program?.opis?.wbudowany === true;
+    const wynik = nie(
       'Klient nie prosił o fakturę. Administrator może to włączyć w Ustawienia → Faktury i podatki → Zasady wystawiania („faktura także bez prośby klienta”)' +
-        (program?.opis?.wbudowany === true
-          ? `; przy ${nazwa.miejscownik} najpierw „Faktury konsumenckie w KSeF”.`
-          : '.'),
+        (wbudowany ? `; przy ${nazwa.miejscownik} najpierw „Faktury konsumenckie w KSeF”.` : '.'),
     );
+    // Karta pokazuje krótkie zdanie; przy programie wbudowanym zostaje pełny powód z dopiskiem o KSeF.
+    return wbudowany ? wynik : { ...wynik, naKarcie: 'Klient nie prosił o fakturę' };
+  }
   // Ta sama reguła co odmowa serwera (faktura-odmowa.js), sprawdzana ostatnia.
   const braki = brakiAdresuNabywcy(daneFaktury(z));
   if (braki.length)

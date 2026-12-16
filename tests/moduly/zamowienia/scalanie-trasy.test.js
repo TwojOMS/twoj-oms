@@ -241,8 +241,8 @@ describe('lista, liczniki, wyszukiwanie, karta', () => {
     expect(pozycje).toContain('Lampa 1');
     expect(pozycje).toContain('Lampa 2');
     expect(pozycje).toContain('z zamówienia S-2');
-    expect(pozycje).toContain('35.00');
-    expect(pozycje).toContain('235.00');
+    expect(pozycje).toContain('35,00');
+    expect(pozycje).toContain('235,00');
     // Lista wpłat
     // pokazuje wpłaty CAŁEJ grupy, przy dołączonej dopisek „zam. S-2”; saldo liczone z grupy.
     const platnosci = kg.body.slice(kg.body.indexOf('id="platnosci"'), kg.body.indexOf('class="wplata-szybka"'));

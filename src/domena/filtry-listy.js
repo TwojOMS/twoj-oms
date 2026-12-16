@@ -127,32 +127,82 @@ function ileWybranych(n) {
   return `${n} ${d >= 2 && d <= 4 && !(s >= 12 && s <= 14) ? 'wybrane' : 'wybranych'}`;
 }
 
+/** „1 zamówienie", „3 zamówienia", „12 zamówień", „22 zamówienia" — liczba w podtytule listy. */
+export function liczbaZamowien(n) {
+  const d = n % 10;
+  const s = n % 100;
+  const forma = n === 1 ? 'zamówienie' : d >= 2 && d <= 4 && !(s >= 12 && s <= 14) ? 'zamówienia' : 'zamówień';
+  return `${n} ${forma}`;
+}
+
+const DZIEN_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+// Arytmetyka dni na UTC: przesunięcie czasu letniego w strefie serwera nie zmienia wyniku.
+function przesunDzien(dzien, dni) {
+  const [, r, m, d] = DZIEN_ISO.exec(dzien);
+  return new Date(Date.UTC(Number(r), Number(m) - 1, Number(d) + dni)).toISOString().slice(0, 10);
+}
+
+/**
+ * Skróty tokenu Data, liczone od dnia `dzis` (RRRR-MM-DD, kalendarz Warszawy):
+ * Dziś, Ostatnie 7 dni (z dzisiejszym włącznie), Ten miesiąc (od pierwszego dnia).
+ */
+export function zakresyDat(dzis) {
+  if (typeof dzis !== 'string' || !DZIEN_ISO.test(dzis)) return [];
+  return [
+    { etykieta: 'Dziś', od: dzis, do: dzis },
+    { etykieta: 'Ostatnie 7 dni', od: przesunDzien(dzis, -6), do: dzis },
+    { etykieta: 'Ten miesiąc', od: `${dzis.slice(0, 8)}01`, do: dzis },
+  ];
+}
+
+/**
+ * Napis tokenu Data: pusty bez zakresu, nazwa skrótu, gdy zakres jest jednym ze skrótów,
+ * inaczej daty „D.MM" (z rokiem, gdy rok różni się od bieżącego).
+ */
+export function podsumowanieDat(od, do_, dzis) {
+  if (!od && !do_) return '';
+  const skrot = zakresyDat(dzis).find((z) => z.od === od && z.do === do_);
+  if (skrot) return skrot.etykieta;
+  const rok = typeof dzis === 'string' ? dzis.slice(0, 4) : null;
+  const fmt = (dzien) => {
+    const [r, m, d] = dzien.split('-');
+    return `${Number(d)}.${m}${r === rok ? '' : `.${r}`}`;
+  };
+  if (od && do_) return od === do_ ? fmt(od) : `${fmt(od)}–${fmt(do_)}`;
+  return od ? `od ${fmt(od)}` : `do ${fmt(do_)}`;
+}
+
+// Najdłuższe złączone podsumowanie dwóch wartości, które jeszcze mieści się w tokenie.
+const PODSUMOWANIE_MAKS = 22;
+
 /**
  * Pola wyboru formularza filtrów z wieloma wartościami. Każde pole zna swoje opcje, które są
- * zaznaczone, i krótkie podsumowanie do zwiniętej kontrolki: „Wszystkie" bez wyboru, nazwa
- * opcji przy jednej, liczba przy kilku — przy wielu zaznaczeniach pasek filtrów nie rośnie.
+ * zaznaczone, krótką nazwę tokenu i podsumowanie: pusty napis bez wyboru, nazwa opcji przy
+ * jednej, dwie nazwy złączone, gdy razem są krótkie, inaczej liczba — token nie rośnie.
  * Płatność porównuje się przez słownik: stara zakładka z surową nazwą („Przelew tradycyjny")
  * zaznacza tę samą opcję, co nowy adres z kluczem.
  */
 export function polaWyboruFiltrow(filtry, { wysylka = [], platnosc = [], kanal = [] } = {}) {
-  const pole = (nazwa, etykieta, opcje, wybrane) => {
+  const pole = (nazwa, krotko, etykieta, opcje, wybrane) => {
     const zaznaczone = opcje.map((o) => ({ ...o, zaznaczona: wybrane.includes(o.klucz) }));
-    const ile = zaznaczone.filter((o) => o.zaznaczona);
-    const podsumowanie = !ile.length
-      ? 'Wszystkie'
-      : ile.length === 1
-        ? (ile[0].krotko ?? ile[0].etykieta)
-        : ileWybranych(ile.length);
-    return { nazwa, etykieta, opcje: zaznaczone, podsumowanie, ileWybranych: ile.length };
+    const nazwy = zaznaczone.filter((o) => o.zaznaczona).map((o) => o.krotko ?? o.etykieta);
+    const zlaczone = nazwy.join(', ');
+    const podsumowanie =
+      nazwy.length <= 1 || (nazwy.length === 2 && zlaczone.length <= PODSUMOWANIE_MAKS)
+        ? zlaczone
+        : ileWybranych(nazwy.length);
+    return { nazwa, krotko, etykieta, opcje: zaznaczone, podsumowanie, ileWybranych: nazwy.length };
   };
   const platnosci = wartosciFiltra(filtry?.platnosc).map((p) => normalizujMetode(p).klucz);
   const grupaFaktury = (klucz) => (FAKTURA_CHCE.includes(klucz) ? 'Klient chce fakturę' : 'Dokument');
   return [
-    pole('wysylka', 'Sposób wysyłki', wysylka, wartosciFiltra(filtry?.wysylka)),
-    pole('platnosc', 'Sposób płatności', platnosc, platnosci),
-    pole('kanal', 'Kanał sprzedaży', kanal, wartosciFiltra(filtry?.kanal)),
+    pole('wysylka', 'Wysyłka', 'Sposób wysyłki', wysylka, wartosciFiltra(filtry?.wysylka)),
+    pole('platnosc', 'Płatność', 'Sposób płatności', platnosc, platnosci),
+    pole('kanal', 'Kanał', 'Kanał sprzedaży', kanal, wartosciFiltra(filtry?.kanal)),
     pole(
       'faktura',
+      'Faktura',
       'Faktura',
       FAKTURA_DO_FILTRA.map((k) => ({
         klucz: k,

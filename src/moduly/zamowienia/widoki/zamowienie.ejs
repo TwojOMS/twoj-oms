@@ -42,7 +42,7 @@
 <%# ——— 1. BELKA FAKTOW ——————————————————————————————————————————————————————————— %>
 <%# Jedna linia zamiast dawnego tytułu h1 i dziesieciowierszowej tabeli „Szczegoly zamowienia": %>
 <%# numer, status, klient, ile klient jest nam winien, czym jedzie i skad przyszlo. %>
-<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: "Zamówienie " + (z.numer), idNaglowka: 'status', klasaNaglowka: 'naglowek-ekranu--pasek', akcje: include('_naglowek-akcje-zamowienie-0.ejs', {wOkresie, nazwaOkresu})}) %>
+<%- include('../../../core/web/widoki/_naglowek-ekranu.ejs', {tytul: "Zamówienie " + numerKrotki, poTytuleHtml: numerSkrocony ? `<button type="button" class="btn btn--maly" data-kopiuj-numer="${escapeFn(String(z.numer))}" hidden>kopiuj numer</button>` : '', idNaglowka: 'status', klasaNaglowka: 'naglowek-ekranu--pasek', akcje: include('_naglowek-akcje-zamowienie-0.ejs', {wOkresie, nazwaOkresu})}) %>
 
 <%# ——— BRAK NA STANIE ———————————————————————————————————————————————————— %>
 <%# WYLACZNIE gdy stany magazynowe sa wlaczone i to zamowienie zdejmuje karte na minusie. %>
@@ -321,8 +321,8 @@
     </div>
     <div class="panel-cialo">
       <div class="metadane">
-        <div><span>Numer w sklepie</span><span><%= z.zrodlo_id %></span></div>
-        <div><span>Kanał</span><span><%= z.sklep %></span></div>
+        <% if (String(z.zrodlo_id ?? '') !== String(z.numer ?? '')) { %><div><span>Numer w sklepie</span><span><%= z.zrodlo_id %></span></div><% } %>
+        <div><span>Kanał</span><span><%= kanalKarty %></span></div>
         <div><span>Złożone</span><span><%= fmtDataCzas(z.utworzone_at) %></span></div>
         <div>
           <span>Metoda wysyłki</span>
@@ -371,10 +371,8 @@
         <%# Status zamówienia jest w nagłówku karty — tu stoi status PŁATNOŚCI, bez daty, %>
         <%# w kolorze (zielony / czerwony / pomarańczowy przy pobraniu). Stan liczy domena (stanPlatnosciKarty). %>
         <% const spk = stanPlatnosciKarty; %>
-        <div><span>Status płatności</span><span><span class="znacznik <%= spk.klasa %>"<% if (spk.opis) { %> title="<%= spk.opis %>"<% } %>><%= spk.etykieta %></span><% if (z.oplacone_recznie) { %> <span class="znacznik">potwierdzone ręcznie</span><% } %></span></div>
-        <%# Platnosc — metoda WPROST ze sklepu („Za pobraniem", „Przelew tradycyjny"). %>
-        <%# Stoi tu, a nie na belce, razem z reszta faktow opisowych. %>
-        <div><span>Płatność</span><span><%= wart(z.metoda_platnosci) %></span></div>
+        <%# Jeden wiersz: plakietka stanu, a po niej metoda WPROST ze sklepu („Za pobraniem", „Przelew tradycyjny"). %>
+        <div><span>Płatność</span><span><span class="znacznik <%= spk.klasa %>"<% if (spk.opis) { %> title="<%= spk.opis %>"<% } %>><%= spk.etykieta %></span><% if (z.oplacone_recznie) { %> <span class="znacznik">potwierdzone ręcznie</span><% } %><% if (z.metoda_platnosci) { %> <%= z.metoda_platnosci %><% } %></span></div>
         <%# Kwota pobrania WYLACZNIE przy pobraniu — przy zwyklej wysylce nie ma czego %>
         <%# inkasowac, a pusty wiersz w metryczce tylko myli. %>
         <% if (z.pobranie) { %>
@@ -861,7 +859,8 @@
           <tr><th class="kol-mini"></th><th class="kol-ilosc">Ilość</th><th>Nazwa</th><th class="kol-sku">SKU</th><th class="liczba">Cena netto</th><th class="liczba kol-vat">Stawka VAT</th><th class="liczba">Cena brutto</th><th class="liczba">Suma</th></tr>
         </thead>
         <tbody>
-          <% pozycjeKarty.forEach(function (w) { %>
+          <%# Wiersz „Razem” zostaje tylko wtedy, gdy podsumowanie pod tabelą nie ma kwot (błąd liczenia). %>
+          <% pozycjeKarty.filter(function (w) { return !(w.podsumowanie && podsumowanieVat?.bruttoZl != null); }).forEach(function (w) { %>
             <%# Miniatura liczona RAZ na wiersz, bo czytaja ja DWIE komorki: obrazkowa %>
             <%# (nizej) i nazwa, ktora przejmuje odnosnik, gdy miniatury nie ma. %>
             <%# ⚠️ KANAL I NUMER PRODUKTU IDA RAZEM ZE ZDJECIEM — to po tej parze odnajduje %>
@@ -963,11 +962,10 @@
   </div>
 </section>
 
-<%# ——— 6. PRZESYLKA I PLATNOSCI — POL EKRANU NA KAZDA ——————————————————————————————— %>
-<%# ⚠️ OBOK SIEBIE. Obie sekcje sa niskie, wiec rozciagniete na cala szerokosc %>
-<%# marnowalyby miejsce — jedno spojrzenie lapie logistyke i pieniadze %>
-<%# naraz. Ponizej 1000 px kolumny wracaja jedna pod druga (media query w oms-uklad.css). %>
-<div class="dwie-kolumny">
+<%# ——— 6. PRZESYŁKA I FAKTURA — DWIE NAJWAŻNIEJSZE FUNKCJE KARTY W JEDNYM RZĘDZIE ——————— %>
+<%# Rząd `rzad-karty` rozciąga okna do równej wysokości; poniżej 1000 px okna wracają jedno %>
+<%# pod drugim (media query w oms-uklad.css). Pod spodem drugi rząd: Wiadomości i Płatności. %>
+<div class="rzad-karty">
 <section class="panel" id="przesylka">
   <div class="panel-glowa"><h2>Przesyłka</h2></div>
   <div class="panel-cialo">
@@ -1235,7 +1233,7 @@
       <%# gdy paczka juz jest — dolozenie drugiej ma byc INNA, swiadomie wybrana akcja. %>
       <%# Kolejna paczka to ZWYKLY przycisk (nie glowny) — glowna akcja karty jest gdzie indziej. %>
       <% if (z.przesylki.length === 0) { %>
-        <a class="btn btn--glowny" href="<%= adresPodwidoku('nadaj') %>">Nadaj paczkę <%= z.pobranie ? '(za pobraniem)' : '' %></a>
+        <a class="btn btn--glowny" href="<%= adresPodwidoku('nadaj') %>">Nadaj paczkę<%= metodaNaPrzycisku ? ` · ${metodaNaPrzycisku}` : '' %> <%= z.pobranie ? '(za pobraniem)' : '' %></a>
       <% } else { %>
         <a class="btn" href="<%= adresPodwidoku('nadaj') %>">+ Nadaj kolejną paczkę (nr <%= kolejnoscKolejnej %>)</a>
       <% } %>
@@ -1263,157 +1261,6 @@
     </div>
   </div>
 </section>
-
-<section class="panel" id="platnosci">
-  <% const stan = stanPlatnosciKarty; %>
-  <div class="panel-glowa">
-    <h2>Płatności</h2>
-    <span class="znacznik <%= stan.klasa %>"><%= stan.etykieta %></span>
-  </div>
-  <div class="panel-cialo">
-    <%# Zdania o niedopłacie i nadpłacie stoją wyłącznie w pasku spraw —
-        tu mówią o nich plakietka i Saldo. %>
-    <% if (stan.opis) { %><p class="wyjasnienie"><%= stan.opis %></p><% } %>
-    <div class="platnosci-liczby">
-      <p>Kwota<br><strong><%= stan.kwotaGr === null ? '—' : zlotowki(zl(stan.kwotaGr)) %></strong></p>
-      <p>Wpłacono<br><strong><%= stan.wplaconoGr === null ? '—' : zlotowki(zl(stan.wplaconoGr)) %></strong></p>
-      <p><%= stan.stan === 'pobranie' ? 'Pobranie' : 'Saldo' %><br><strong class="znacznik <%= stan.klasa %>"><%= (stan.stan === 'pobranie' ? stan.doPobraniaGr : stan.saldoGr) === null ? '—' : zlotowki(zl(stan.stan === 'pobranie' ? stan.doPobraniaGr : stan.saldoGr)) %></strong></p>
-      <p>Zwrócono<br><strong><%= stan.zwroconoGr === null ? '—' : zlotowki(zl(stan.zwroconoGr)) %></strong></p>
-    </div>
-    <%# Przy scaleniu lista niżej obejmuje wpłaty CAŁEJ grupy, nie tylko tego zamówienia. %>
-    <% if (scalenie) { %>
-      <p class="wyjasnienie" id="wplaty-grupy">Wpłaty całego scalonego zamówienia, razem z <%= scalenie.dolaczone.map(function (d) { return d.numer; }).join(', ') %>.</p>
-    <% } %>
-    <%# Reguła okresu zbiorczego ta sama co w pasku spraw (sprawy-karty.js) — karta i pasek nie mogą się różnić. %>
-    <% if (stan.stan === 'zbiorcze') { %>
-      <p class="wyjasnienie">Klient zbiorczy płaci raz, za cały miesiąc — wpłaty i saldo tego zamówienia rozliczają się na
-        <% if (modulWlaczony('okresy')) { %><a href="/okresy/<%= okresZamowienia.id %>"><% } %>okresie <%= nazwaOkresu %><% if (modulWlaczony('okresy')) { %></a><% } %>, nie tutaj. Brak wpłaty jest tu normalny.</p>
-    <% } %>
-    <%# Nieopłaconego nadania celowo nie blokujemy (B2B płaci po wysyłce) — stąd tylko pasek. Przy pobraniu
-        rozliczonym przez kuriera częściowo stan też bywa „nieopłacone”, a zdanie o pobraniu byłoby nieprawdą. %>
-    <% if (stan.stan === 'nieoplacone' && !pobranie) { %>
-      <p class="pasek-uwaga">Zamówienie NIEOPŁACONE, a wysyłka nie jest za pobraniem — upewnij się, że wysyłka na termin płatności jest uzgodniona.</p>
-    <% } %>
-    <style>
-      .tab-ruchy :is(th, td):nth-child(-n+2) { white-space: nowrap; width: 1%; }
-      .tab-ruchy .kol-akcje { width: 1%; white-space: nowrap; }
-    </style>
-    <table class="tab-pozycje tab-ruchy">
-      <% const saAkcjeRuchow = ruchyPlatnosci.some(w => w.zrodlo === 'reczna' || (w.rodzaj === 'zwrot' && mozeAdres(`/zamowienia/${z.id}/zwrot`))); %>
-      <thead><tr><th>Data</th><th class="liczba">Kwota</th><th>Ruch</th><% if (saAkcjeRuchow) { %><th class="kol-akcje"></th><% } %></tr></thead>
-      <tbody>
-        <% ruchyPlatnosci.forEach(function (w) { %>
-          <tr class="<%= w.rodzaj === 'zwrot' ? 'ruch--zwrot' : '' %><%= w.liczona === false || w.oddany === false ? ' ruch--szary' : '' %>">
-            <td><%= wart(w.kiedy) %></td>
-            <td class="liczba kwota"><%= w.znak %><%= w.kwotaGr === null ? '—' : zlotowki(zl(w.kwotaGr)) %></td>
-            <td>
-              <%= w.opis %>
-              <% if (w.zZamowienia) { %> · zam. <%= w.zZamowienia %><% } %>
-              <% if (w.uwaga) { %><span class="netto-cicho"><%= w.uwaga %></span><% } %>
-            </td>
-            <% if (saAkcjeRuchow) { %><td class="kol-akcje">
-              <%# „Usuń” tylko przy wpłacie ręcznej: sklepową poller dopisałby z powrotem (odmowa i tak siedzi
-                  w usunWplateReczna). Wpłata dołączonego usuwa się z JEGO zamówienia. %>
-              <% if (w.zrodlo === 'reczna') { %>
-                <form method="post" action="/zamowienia/<%= w.zamowienieId ?? z.id %>/platnosci/<%= w.id %>/usun">
-                  <input type="hidden" name="powrot" value="<%= powrot %>">
-                  <button class="btn btn--maly">Usuń</button>
-                </form>
-              <% } %>
-              <% if (w.rodzaj === 'zwrot' && mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %>
-                <a class="btn btn--maly" href="<%= adresPodwidoku('zwrot') %>">szczegóły zwrotu</a>
-              <% } %>
-            </td><% } %>
-          </tr>
-        <% }); %>
-        <% if (stan.stan === 'pobranie') { %>
-          <tr class="ruch--szary"><td colspan="<%= saAkcjeRuchow ? 4 : 3 %>">Wpłata pojawi się, gdy kurier rozliczy pobranie</td></tr>
-        <% } else if (!ruchyPlatnosci.length) { %>
-          <tr><td colspan="<%= saAkcjeRuchow ? 4 : 3 %>" class="pusto-sekcja">Brak wpłat.</td></tr>
-        <% } %>
-      </tbody>
-    </table>
-
-    <%# ——— ZAREJESTRUJ ZWROT: JEDYNE WEJSCIE Z KARTY ——————————————————————————————————— %>
-    <%# Odnośnik ZAWSZE widoczny — także wtedy, gdy zwrotów jeszcze nie ma, %>
-    <%# bo od kliknięcia w niego operator DOPIERO zaczyna. %>
-    <%# Umyslnie POZA petla `z.zwroty` (i poza `if (dane.zwroty)`): to jest AKCJA, nie %>
-    <%# PODSUMOWANIE, i dziala niezaleznie od tego, czy podsumowanie sie rysuje — %>
-    <%# podsumowanie ma zajmowac malo miejsca, a samo wejscie do ekranu zwrotu %>
-    <%# ma byc zawsze pod reka. %>
-    <%# Kolor: `btn--groza`, czyli ta sama czerwien, co przy %>
-    <%# pozostalych akcjach, ktorych sie nie robi codziennie i ktore cofa sie trudno. %>
-    <%# To jest ODNOSNIK, nie zatwierdzenie — czerwien mowi „wazne i rzadkie", a nie %>
-    <%# „nieodwracalne": nieodwracalny jest dopiero przycisk na ekranie zwrotu. %>
-    <%# Czerwień nie zmienia rozmiaru: %>
-    <%# `btn btn--groza` ma ten sam zwykły rozmiar co „+ Dodaj wpłatę”. %>
-    <%# Odnośnik stoi obok „+ Dodaj wpłatę", a nie pod formularzem wpłaty — %>
-    <%# wpłatę dodaje się codziennie, zwrot rzadko. %>
-
-    <%# ——— SZYBKA WPLATA ——————————————————————————————————————————————————————————— %>
-    <%# Natywne `details` otwiera pola bez JS i przeładowania strony: wpłata to czynność %>
-    <%# codzienna, wiec ma byc jednym klikiem, a nie trzema krokami %>
-    <%# (przycisk, przeladowanie przez `?edytuj=wplata`, dopiero wtedy pola). %>
-    <%# Adres `?edytuj=wplata` dalej dziala (zakladki, stare odnosniki) %>
-    <%# i otwiera `details`. %>
-    <%# Błąd też otwiera pola, zachowując wpisy. %>
-    <%# %>
-    <%# ⚠️ NIE MA przycisku „Potwierdz wplate calosci": byłby DOKLADNIE jednym klikiem %>
-    <%# w podstawiona kwote, a mialby wlasna trase i wlasne zaokraglenie, %>
-    <%# czyli drugie miejsce, w ktorym mozna sie pomylic o pieniadze. Trasa POST /wplata %>
-    <%# ZOSTAJE (uzywa jej API i testy), nie ma wylacznie przycisku. %>
-    <div class="rzad">
-    <details class="wplata-formularz" id="wplata"<%= wplataOtwarta ? ' open' : '' %>>
-      <summary class="btn">+ Dodaj wpłatę</summary>
-    <form method="post" action="/zamowienia/<%= z.id %>/platnosci" class="wplata-szybka">
-      <input type="hidden" name="powrot" value="<%= powrot %>">
-      <p class="wplata-tytul">Dodaj wpłatę ręcznie:</p>
-      <% if (bladWplaty) { %><p class="pasek-blokada" role="alert"><%= bladWplaty.tekst %></p><% } %>
-      <div class="rzad">
-        <%# ⚠️ KWOTA to BRAKUJACA RESZTA, nie kwota zamowienia — liczy ja domena %>
-        <%# (domena/platnosci.js: domyslnaKwotaWplaty) TA SAMA funkcja, ktora drukuje pasek %>
-        <%# salda tuz wyzej. Przy doplacie po wplacie czesciowej podstawienie pelnej kwoty %>
-        <%# znaczyloby nadplate wpisana jednym klknieciem. Pole zostaje EDYTOWALNE: klient %>
-        <%# potrafi zaplacic przez pomylke mniej. %>
-        <label>Kwota (zł)
-          <input name="kwota" type="number" step="0.01" min="0.01" required
-            value="<%= wartosciWplaty ? wartosciWplaty.kwota : domyslnaKwotaWplaty %>">
-        </label>
-        <%# ⚠️ `type="date"` — a nie gole pole tekstowe: do bazy nie moze isc to, co czlowiek %>
-        <%# wpisal, ZNAK W ZNAK, a z tej daty wylicza sie „oplacone". Walidacja stoi w domenie %>
-        <%# (parsujWplate), bo widok nie jest bariera. %>
-        <label>Data wpłaty
-          <input name="data" type="date" value="<%= wartosciWplaty ? wartosciWplaty.data : dzisiaj %>" max="<%= dzisiaj %>">
-        </label>
-        <%# ⚠️ Metoda jest WYMAGANA — %>
-        <%# dlatego stoi w glownym rzedzie, nie w rozwijanym: pole `required` schowane %>
-        <%# w zamknietym <details> to odmowa przegladarki bez widocznego powodu. Odmowa %>
-        <%# i tak siedzi w domenie (parsujWplate) — widok nie jest bariera. %>
-        <label>Metoda
-          <select name="metoda" required>
-            <option value="" disabled<%= !wartosciWplaty?.metoda ? ' selected' : '' %>>— wybierz —</option>
-            <% metodyWplaty.forEach(function (m) { %>
-              <option value="<%= m %>"<%= wartosciWplaty?.metoda === m ? ' selected' : '' %>><%= m %></option>
-            <% }); %>
-          </select>
-        </label>
-        <%# Opcjonalna uwaga w tym samym rzędzie, bez zagnieżdżonego details. %>
-        <label>Uwaga
-          <input name="uwaga" value="<%= wartosciWplaty?.uwaga ?? '' %>" placeholder="uwaga (np. dopłata za dodatkowy szablon)">
-        </label>
-        <button class="btn btn--glowny">Zaksięguj</button>
-        <a class="btn" href="/zamowienia/<%= z.id %><%= powrot === '/' ? '' : '?' + new URLSearchParams({ powrot }).toString() %>#platnosci">Anuluj</a>
-      </div>
-    </form>
-    </details>
-
-    <% if (mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %>
-        <a class="btn btn--groza" href="<%= adresPodwidoku('zwrot') %>">Zarejestruj zwrot</a>
-    <% } %>
-    </div>
-  </div>
-</section>
-</div>
 
 <%# ——— 7. FAKTURA I PROFORMA — JEDNA SEKCJA ———————————————————————————————————————— %>
 <%# ⚠️ SEKCJA RENDERUJE SIE ZAWSZE, a warunek wystawienia faktury siedzi DO %>
@@ -1993,6 +1840,10 @@
         <% } %>
       </div>
       <% if (wystawienieFaktury && !wolnoWystawicFakture) { %>
+        <% if (wystawienieFaktury.naKarcie) { %>
+          <%# Krótkie zdanie zamiast pełnego powodu; pełny tekst zostaje w domenie dla innych ekranów. %>
+          <p class="wyjasnienie" id="powod-wystawienia-faktury"><%= wystawienieFaktury.naKarcie %><% if (mozeAdres('/ustawienia/faktury/zasady')) { %> · <a href="/ustawienia/faktury/zasady">zasady wystawiania</a><% } else { %>.<% } %></p>
+        <% } else { %>
         <%# „Ustawienia → Faktury” w powodzie (wystawienie-faktury.js) — odnośnik tylko dla konta z prawem do tego ekranu. %>
         <% const miejsceUstawien = 'Ustawienia → Faktury i podatki → Zasady wystawiania'; %>
         <% const iUstawien = wystawienieFaktury.odnosnik ? -1 : wystawienieFaktury.powod.indexOf(`${miejsceUstawien} („`); %>
@@ -2001,10 +1852,14 @@
         <% } else { %>
           <p class="wyjasnienie" id="powod-wystawienia-faktury"><%= wystawienieFaktury.powod %><% if (wystawienieFaktury.odnosnik) { %><a href="<%= wystawienieFaktury.odnosnik.href %>"><%= wystawienieFaktury.odnosnik.tekst %></a><% } %><%= wystawienieFaktury.poOdnosniku ?? '' %></p>
         <% } %>
+        <% } %>
       <% } %>
       <% if (!z.faktura && jestProforma) { %>
-        <p class="wyjasnienie">Proforma: data dzisiejsza, bez terminu płatności. Numer z serii PF/ trafia klientowi
+        <details class="co-to">
+          <summary>Co robi proforma?</summary>
+          <p class="wyjasnienie">Proforma: data dzisiejsza, bez terminu płatności. Numer z serii PF/ trafia klientowi
           do tytułu przelewu, a poprzednia proforma zostanie unieważniona.</p>
+        </details>
       <% } %>
     <% } %>
     <% if (pobranie && !z.faktura) { %>
@@ -2015,21 +1870,171 @@
     <% } %>
   </div>
 </section>
+</div>
 
-<%# ——— 8. WIADOMOŚCI DO KLIENTA ———————————————————————————— %>
-<%# NA SAMYM DOLE, pod Fakturą — naturalna kolejność pracy: najpierw wystaw dokument, %>
-<%# potem go wyślij. %>
-<%# %>
-<%# ⚠️ INCLUDE JEST BEZWARUNKOWY, a `w` bywa `null` (panel bez poczty): partial sam chowa %>
-<%# wtedy sekcję wiadomości i zostawia pusty kontener. Notatka wewnętrzna NIE zależy od tego %>
-<%# include — stoi wyżej, w `_komentarz-wewnetrzny.ejs`; że pole notatki jest na karcie ZAWSZE, %>
+<%# ——— 8. WIADOMOŚCI I PŁATNOŚCI ——————————————————————————————————————————————— %>
+<%# ⚠️ INCLUDE JEST BEZWARUNKOWY, a `w` bywa `null` (panel bez poczty): partial rysuje wtedy %>
+<%# nic, a Płatności zajmują cały rząd. Notatka wewnętrzna NIE zależy od tego include — %>
+<%# stoi wyżej, w `_komentarz-wewnetrzny.ejs`; że pole notatki jest na karcie ZAWSZE, %>
 <%# pilnuje test „bez usługi wiadomości sekcja znika, ale komentarz wewnętrzny ZOSTAJE” %>
 <%# w tests/moduly/wiadomosci/web-wiadomosci.test.js. %>
+<div class="rzad-karty">
 <%- include('_wiadomosci.ejs', {
   w: (typeof wiadomosciSekcja !== 'undefined' ? wiadomosciSekcja : null),
   z: z,
   nazwyTematow: (typeof nazwyTematow !== 'undefined' ? nazwyTematow : {}),
 }) %>
+
+<section class="panel" id="platnosci">
+  <% const stan = stanPlatnosciKarty; %>
+  <div class="panel-glowa">
+    <h2>Płatności</h2>
+    <span class="znacznik <%= stan.klasa %>"><%= stan.etykieta %></span>
+  </div>
+  <div class="panel-cialo">
+    <%# Zdania o niedopłacie i nadpłacie stoją wyłącznie w pasku spraw —
+        tu mówią o nich plakietka i Saldo. %>
+    <% if (stan.opis) { %><p class="wyjasnienie"><%= stan.opis %></p><% } %>
+    <div class="platnosci-liczby">
+      <p>Kwota<br><strong><%= stan.kwotaGr === null ? '—' : zlotowki(zl(stan.kwotaGr)) %></strong></p>
+      <p>Wpłacono<br><strong><%= stan.wplaconoGr === null ? '—' : zlotowki(zl(stan.wplaconoGr)) %></strong></p>
+      <p><%= stan.stan === 'pobranie' ? 'Pobranie' : 'Saldo' %><br><strong class="znacznik <%= stan.klasa %>"><%= (stan.stan === 'pobranie' ? stan.doPobraniaGr : stan.saldoGr) === null ? '—' : zlotowki(zl(stan.stan === 'pobranie' ? stan.doPobraniaGr : stan.saldoGr)) %></strong></p>
+      <p>Zwrócono<br><strong><%= stan.zwroconoGr === null ? '—' : zlotowki(zl(stan.zwroconoGr)) %></strong></p>
+    </div>
+    <%# Przy scaleniu lista niżej obejmuje wpłaty CAŁEJ grupy, nie tylko tego zamówienia. %>
+    <% if (scalenie) { %>
+      <p class="wyjasnienie" id="wplaty-grupy">Wpłaty całego scalonego zamówienia, razem z <%= scalenie.dolaczone.map(function (d) { return d.numer; }).join(', ') %>.</p>
+    <% } %>
+    <%# Reguła okresu zbiorczego ta sama co w pasku spraw (sprawy-karty.js) — karta i pasek nie mogą się różnić. %>
+    <% if (stan.stan === 'zbiorcze') { %>
+      <p class="wyjasnienie">Klient zbiorczy płaci raz, za cały miesiąc — wpłaty i saldo tego zamówienia rozliczają się na
+        <% if (modulWlaczony('okresy')) { %><a href="/okresy/<%= okresZamowienia.id %>"><% } %>okresie <%= nazwaOkresu %><% if (modulWlaczony('okresy')) { %></a><% } %>, nie tutaj. Brak wpłaty jest tu normalny.</p>
+    <% } %>
+    <%# Nieopłaconego nadania celowo nie blokujemy (B2B płaci po wysyłce) — stąd tylko pasek. Przy pobraniu
+        rozliczonym przez kuriera częściowo stan też bywa „nieopłacone”, a zdanie o pobraniu byłoby nieprawdą. %>
+    <% if (stan.stan === 'nieoplacone' && !pobranie) { %>
+      <p class="pasek-uwaga">Zamówienie NIEOPŁACONE, a wysyłka nie jest za pobraniem — upewnij się, że wysyłka na termin płatności jest uzgodniona.</p>
+    <% } %>
+    <style>
+      .tab-ruchy :is(th, td):nth-child(-n+2) { white-space: nowrap; width: 1%; }
+      .tab-ruchy .kol-akcje { width: 1%; white-space: nowrap; }
+    </style>
+    <table class="tab-pozycje tab-ruchy">
+      <% const saAkcjeRuchow = ruchyPlatnosci.some(w => w.zrodlo === 'reczna' || (w.rodzaj === 'zwrot' && mozeAdres(`/zamowienia/${z.id}/zwrot`))); %>
+      <thead><tr><th>Data</th><th class="liczba">Kwota</th><th>Ruch</th><% if (saAkcjeRuchow) { %><th class="kol-akcje"></th><% } %></tr></thead>
+      <tbody>
+        <% ruchyPlatnosci.forEach(function (w) { %>
+          <tr class="<%= w.rodzaj === 'zwrot' ? 'ruch--zwrot' : '' %><%= w.liczona === false || w.oddany === false ? ' ruch--szary' : '' %>">
+            <td><%= wart(w.kiedy) %></td>
+            <td class="liczba kwota"><%= w.znak %><%= w.kwotaGr === null ? '—' : zlotowki(zl(w.kwotaGr)) %></td>
+            <td>
+              <%= w.opis %>
+              <% if (w.zZamowienia) { %> · zam. <%= w.zZamowienia %><% } %>
+              <% if (w.uwaga) { %><span class="netto-cicho"><%= w.uwaga %></span><% } %>
+            </td>
+            <% if (saAkcjeRuchow) { %><td class="kol-akcje">
+              <%# „Usuń” tylko przy wpłacie ręcznej: sklepową poller dopisałby z powrotem (odmowa i tak siedzi
+                  w usunWplateReczna). Wpłata dołączonego usuwa się z JEGO zamówienia. %>
+              <% if (w.zrodlo === 'reczna') { %>
+                <form method="post" action="/zamowienia/<%= w.zamowienieId ?? z.id %>/platnosci/<%= w.id %>/usun">
+                  <input type="hidden" name="powrot" value="<%= powrot %>">
+                  <button class="btn btn--maly">Usuń</button>
+                </form>
+              <% } %>
+              <% if (w.rodzaj === 'zwrot' && mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %>
+                <a class="btn btn--maly" href="<%= adresPodwidoku('zwrot') %>">szczegóły zwrotu</a>
+              <% } %>
+            </td><% } %>
+          </tr>
+        <% }); %>
+        <% if (stan.stan === 'pobranie') { %>
+          <tr class="ruch--szary"><td colspan="<%= saAkcjeRuchow ? 4 : 3 %>">Wpłata pojawi się, gdy kurier rozliczy pobranie</td></tr>
+        <% } else if (!ruchyPlatnosci.length) { %>
+          <tr><td colspan="<%= saAkcjeRuchow ? 4 : 3 %>" class="pusto-sekcja">Brak wpłat.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+
+    <%# ——— ZAREJESTRUJ ZWROT: JEDYNE WEJSCIE Z KARTY ——————————————————————————————————— %>
+    <%# Odnośnik ZAWSZE widoczny — także wtedy, gdy zwrotów jeszcze nie ma, %>
+    <%# bo od kliknięcia w niego operator DOPIERO zaczyna. %>
+    <%# Umyslnie POZA petla `z.zwroty` (i poza `if (dane.zwroty)`): to jest AKCJA, nie %>
+    <%# PODSUMOWANIE, i dziala niezaleznie od tego, czy podsumowanie sie rysuje — %>
+    <%# podsumowanie ma zajmowac malo miejsca, a samo wejscie do ekranu zwrotu %>
+    <%# ma byc zawsze pod reka. %>
+    <%# Kolor: `btn--groza`, czyli ta sama czerwien, co przy %>
+    <%# pozostalych akcjach, ktorych sie nie robi codziennie i ktore cofa sie trudno. %>
+    <%# To jest ODNOSNIK, nie zatwierdzenie — czerwien mowi „wazne i rzadkie", a nie %>
+    <%# „nieodwracalne": nieodwracalny jest dopiero przycisk na ekranie zwrotu. %>
+    <%# Czerwień nie zmienia rozmiaru: %>
+    <%# `btn btn--groza` ma ten sam zwykły rozmiar co „+ Dodaj wpłatę”. %>
+    <%# Odnośnik stoi obok „+ Dodaj wpłatę", a nie pod formularzem wpłaty — %>
+    <%# wpłatę dodaje się codziennie, zwrot rzadko. %>
+
+    <%# ——— SZYBKA WPLATA ——————————————————————————————————————————————————————————— %>
+    <%# Natywne `details` otwiera pola bez JS i przeładowania strony: wpłata to czynność %>
+    <%# codzienna, wiec ma byc jednym klikiem, a nie trzema krokami %>
+    <%# (przycisk, przeladowanie przez `?edytuj=wplata`, dopiero wtedy pola). %>
+    <%# Adres `?edytuj=wplata` dalej dziala (zakladki, stare odnosniki) %>
+    <%# i otwiera `details`. %>
+    <%# Błąd też otwiera pola, zachowując wpisy. %>
+    <%# %>
+    <%# ⚠️ NIE MA przycisku „Potwierdz wplate calosci": byłby DOKLADNIE jednym klikiem %>
+    <%# w podstawiona kwote, a mialby wlasna trase i wlasne zaokraglenie, %>
+    <%# czyli drugie miejsce, w ktorym mozna sie pomylic o pieniadze. Trasa POST /wplata %>
+    <%# ZOSTAJE (uzywa jej API i testy), nie ma wylacznie przycisku. %>
+    <div class="rzad">
+    <details class="wplata-formularz" id="wplata"<%= wplataOtwarta ? ' open' : '' %>>
+      <summary class="btn">+ Dodaj wpłatę</summary>
+    <form method="post" action="/zamowienia/<%= z.id %>/platnosci" class="wplata-szybka">
+      <input type="hidden" name="powrot" value="<%= powrot %>">
+      <p class="wplata-tytul">Dodaj wpłatę ręcznie:</p>
+      <% if (bladWplaty) { %><p class="pasek-blokada" role="alert"><%= bladWplaty.tekst %></p><% } %>
+      <div class="rzad">
+        <%# ⚠️ KWOTA to BRAKUJACA RESZTA, nie kwota zamowienia — liczy ja domena %>
+        <%# (domena/platnosci.js: domyslnaKwotaWplaty) TA SAMA funkcja, ktora drukuje pasek %>
+        <%# salda tuz wyzej. Przy doplacie po wplacie czesciowej podstawienie pelnej kwoty %>
+        <%# znaczyloby nadplate wpisana jednym klknieciem. Pole zostaje EDYTOWALNE: klient %>
+        <%# potrafi zaplacic przez pomylke mniej. %>
+        <label>Kwota (zł)
+          <input name="kwota" type="number" step="0.01" min="0.01" required
+            value="<%= wartosciWplaty ? wartosciWplaty.kwota : domyslnaKwotaWplaty %>">
+        </label>
+        <%# ⚠️ `type="date"` — a nie gole pole tekstowe: do bazy nie moze isc to, co czlowiek %>
+        <%# wpisal, ZNAK W ZNAK, a z tej daty wylicza sie „oplacone". Walidacja stoi w domenie %>
+        <%# (parsujWplate), bo widok nie jest bariera. %>
+        <label>Data wpłaty
+          <input name="data" type="date" value="<%= wartosciWplaty ? wartosciWplaty.data : dzisiaj %>" max="<%= dzisiaj %>">
+        </label>
+        <%# ⚠️ Metoda jest WYMAGANA — %>
+        <%# dlatego stoi w glownym rzedzie, nie w rozwijanym: pole `required` schowane %>
+        <%# w zamknietym <details> to odmowa przegladarki bez widocznego powodu. Odmowa %>
+        <%# i tak siedzi w domenie (parsujWplate) — widok nie jest bariera. %>
+        <label>Metoda
+          <select name="metoda" required>
+            <option value="" disabled<%= !wartosciWplaty?.metoda ? ' selected' : '' %>>— wybierz —</option>
+            <% metodyWplaty.forEach(function (m) { %>
+              <option value="<%= m %>"<%= wartosciWplaty?.metoda === m ? ' selected' : '' %>><%= m %></option>
+            <% }); %>
+          </select>
+        </label>
+        <%# Opcjonalna uwaga w tym samym rzędzie, bez zagnieżdżonego details. %>
+        <label>Uwaga
+          <input name="uwaga" value="<%= wartosciWplaty?.uwaga ?? '' %>" placeholder="uwaga (np. dopłata za dodatkowy szablon)">
+        </label>
+        <button class="btn btn--glowny">Zaksięguj</button>
+        <a class="btn" href="/zamowienia/<%= z.id %><%= powrot === '/' ? '' : '?' + new URLSearchParams({ powrot }).toString() %>#platnosci">Anuluj</a>
+      </div>
+    </form>
+    </details>
+
+    <% if (mozeAdres(`/zamowienia/${z.id}/zwrot`)) { %>
+        <a class="btn btn--ostrozny" href="<%= adresPodwidoku('zwrot') %>">Zarejestruj zwrot</a>
+    <% } %>
+    </div>
+  </div>
+</section>
+</div>
 
 <%# ——— 9. HISTORIA ZMIAN ——————————————————————————————————————————————— %>
 <%# Na SAMYM dole, po Wiadomosciach. Domyslnie zwinieta i bez zadnego zapytania do `log` — %>

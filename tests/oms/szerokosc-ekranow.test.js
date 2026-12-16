@@ -77,10 +77,10 @@ describe('szerokość deklarowana przez ekran', () => {
     expect(r.body.match(/<main\b[^>]*>/)?.[0]).toBe(`<main class="kolumna-glowna szer-${szerokosc}">`);
   });
 
-  it('karta zamówienia korzysta z domyślnej szerokości karta', async () => {
+  it('karta zamówienia ma własną szerokość karta-zamowienia', async () => {
     const r = await get(app, `/zamowienia/${id}`, BASIC);
     expect(r.statusCode).toBe(200);
-    expect(r.body.match(/<main\b[^>]*>/)?.[0]).toBe('<main class="kolumna-glowna szer-karta">');
+    expect(r.body.match(/<main\b[^>]*>/)?.[0]).toBe('<main class="kolumna-glowna szer-karta-zamowienia">');
   });
 
   it('limity wynikają z klasy main, a Reklamy zachowują szerokość i lewą krawędź', () => {

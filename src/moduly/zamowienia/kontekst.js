@@ -43,7 +43,8 @@ import {
   zwrotWymagaPozycjiDostawy,
 } from '../../domena/zwrot.js';
 import { powodBrakuGotowosciNadania } from '../../domena/gotowosc-nadania.js';
-import { etykietaWysylki, czyKanalAllegro } from '../../domena/wysylka.js';
+import { etykietaWysylki, czyKanalAllegro, metodaNaPrzycisku } from '../../domena/wysylka.js';
+import { numerKrotki } from '../../domena/numer-krotki.js';
 import { bezpiecznyPowrotNaListe } from '../../domena/filtry-listy.js';
 import { adresKartyZamowienia, adresPowrotuDoWiersza } from '../../domena/adres-karty-zamowienia.js';
 import { METODY_WPLATY_RECZNEJ } from '../../domena/metody-platnosci.js';
@@ -975,7 +976,16 @@ export function createKontekstZamowien(opcje) {
     // Bez tej flagi widok kusil przyciskiem „Wystaw fakturę" takze wtedy, gdy inFakt
     // nie jest w ogole skonfigurowany — klikniecie konczylo sie 503 bez wyjasnienia.
     return reply.view('zamowienie.ejs', {
-      title: `Zamówienie ${z.numer}`,
+      // Własna szerokość karty (szersza od wspólnej `karta`), żeby okna w rzędzie mieściły wiersze w jednej linii.
+      szerokosc: 'karta-zamowienia',
+      // Tytuł (okruszki, karta przeglądarki) ze skróconym numerem; pełny numer zostaje do skopiowania obok.
+      title: `Zamówienie ${numerKrotki(z.numer)}`,
+      numerKrotki: numerKrotki(z.numer),
+      numerSkrocony: numerKrotki(z.numer) !== String(z.numer ?? ''),
+      // Nazwa kanału z katalogu instalacji (jak na liście zamówień); bez etykiety — klucz.
+      kanalKarty: adresKanalu(z.sklep, config.definicje),
+      // Nazwa metody wysyłki na przycisku nadania; '' = metoda bez nazwy dla człowieka.
+      metodaNaPrzycisku: metodaNaPrzycisku(z),
       // Plakietka przewoźnika przy metodzie wysyłki — to samo rozpoznanie co `przewoznikListy` na liście
       // (domena/przewoznik-przesylki.js, po nazwie i metodzie dostawy zamówienia); `null` = bez plakietki.
       przewoznikKarty: przewoznikWiersza(null, z),

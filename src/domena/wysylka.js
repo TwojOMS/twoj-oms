@@ -319,6 +319,16 @@ export function metodaWysylki(z) {
   return odczytajNadpisanie(z?.wysylka_reczna_json)?.metoda ?? metodaZeSklepu(z);
 }
 
+// Metody bez konkretnej nazwy usługi — przycisk nadania zostaje wtedy bez dopisku.
+const BEZ_NAZWY_NA_PRZYCISKU = new Set(['nieznana', 'allegro_inne']);
+
+/** Nazwa metody na przycisku nadania: bez dopisku o pobraniu (przycisk dokleja go sam). */
+export function metodaNaPrzycisku(z) {
+  const metoda = metodaWysylki(z);
+  if (BEZ_NAZWY_NA_PRZYCISKU.has(metoda)) return '';
+  return etykietaWysylki(metoda, false);
+}
+
 /**
  * Kwota pobrania, ktora panel uwaza za prawdziwa.
  *

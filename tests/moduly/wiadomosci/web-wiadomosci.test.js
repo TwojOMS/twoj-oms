@@ -461,8 +461,12 @@ describe('trasy sekcji wiadomości', () => {
     // `toContain`), z tego samego powodu co poprawka adresu wyżej w tym pliku.
     const spoczynek = (await karta()).body;
     expect(spoczynek).toMatch(/<p class="etykieta-bloku">Wysłane<\/p>/);
-    expect(spoczynek).toMatch(/<td>Przypomnienie o płatności<\/td>/);
-    expect(spoczynek).toMatch(/<td>klient@firma\.pl<\/td>/);
+    expect(spoczynek).toMatch(
+      /<li><time>\d{2}\.\d{2} \d{2}:\d{2}<\/time><span>Przypomnienie o płatności<\/span><span class="cicho[^"]*">wysłana<\/span><\/li>/,
+    );
+    // Adresat jest w nagłówku panelu, w wierszu listy go nie powtarzamy.
+    expect(spoczynek).toMatch(/adresat: klient@firma\.pl/);
+    expect(spoczynek).not.toMatch(/<li>[^\n]*klient@firma\.pl/);
   });
 
   // ⚠️⚠️ REZERWA DLA STAREJ KOLUMNY. Schema.sql

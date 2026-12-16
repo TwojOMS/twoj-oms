@@ -90,8 +90,8 @@ describe('(2) podepnij przy `data-vat="zw"` (firma zwolniona, TwojeFaktury)', ()
     const s = strona({ vat: 'zw', zwNaLiscie: true, dostawa: '10.00', wiersze: [W({ cena_brutto: '57.00' })] });
     expect(podepnij(s.dokument)).toBeTypeOf('function');
     expect(s.wyjscia['[data-razem]'].textContent).toBe('67.00 zł');
-    expect(s.wyjscia['[data-pv-netto]'].textContent).toBe('67.00');
-    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('0.00');
+    expect(s.wyjscia['[data-pv-netto]'].textContent).toBe('67,00');
+    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('0,00');
     expect(s.wyjscia['[data-dostawa-netto]'].textContent).toBe('10.00 zł');
     expect(s.wyjscia['[data-dostawa-stawka]'].textContent).toBe('zw');
     expect(s.tr[0].suma.textContent).toBe('57.00 zł');
@@ -101,7 +101,7 @@ describe('(2) podepnij przy `data-vat="zw"` (firma zwolniona, TwojeFaktury)', ()
     const s = strona({ vat: 'zw', zwNaLiscie: true, wiersze: [W({ ilosc: '2', cena_netto: '40,50' })] });
     podepnij(s.dokument);
     expect(s.wyjscia['[data-razem]'].textContent).toBe('81.00 zł');
-    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('0.00');
+    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('0,00');
   });
 });
 
@@ -122,13 +122,13 @@ describe('(4) wiersz „zw” bez „zw” na liście formularza = odmowa serwer
     });
     podepnij(s.dokument);
     expect(s.wyjscia['[data-razem]'].textContent).toBe('180.00 zł');
-    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('23.00');
+    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('23,00');
   });
 
   it('bez „zw” nic się nie zmienia: 23% jak dotąd', () => {
     const s = strona({ vat: '23', zwNaLiscie: false, wiersze: [W({ cena_brutto: '123.00' })] });
     podepnij(s.dokument);
-    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('23.00');
+    expect(s.wyjscia['[data-pv-vat]'].textContent).toBe('23,00');
     expect(s.wyjscia['[data-dostawa-stawka]'].textContent).toBe('23%');
   });
 });
