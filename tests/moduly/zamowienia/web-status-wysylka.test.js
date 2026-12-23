@@ -645,6 +645,65 @@ describe('POST /zamowienia/:id/przesylki/reczna', () => {
     expect(pobierzZamowienie(db, id).przesylki[0].etykieta_zpl_sciezka).toBeNull();
   });
 
+  // Status do sklepu jedzie kolejką w tle — trasa tylko zleca i od razu wraca na kartę.
+  it('zleca odesłanie statusu kolejce, kanału nie woła w żądaniu', async () => {
+    const id = zapiszZamowienie(db, 'pro', zmapowane(1656), {});
+    const zlec = vi.fn(() => null);
+    const odeslijStatus = vi.fn(async () => ({ wyslany: 'completed' }));
+    const serwer = buildOmsServer({
+      db,
+      config,
+      poller,
+      syncSklep: { odeslijStatus },
+      nadpisania: { 'zamowienia.wysylkaStatusow': { zlec } },
+    });
+    await serwer.ready();
+    const r = await serwer.inject({
+      method: 'POST',
+      url: `/zamowienia/${id}/przesylki/reczna`,
+      headers: naglowek,
+      payload: { numer_listu: '0000999888777B' },
+    });
+    expect(r.statusCode).toBe(302);
+    expect(zlec).toHaveBeenCalledWith([id], { kto: 'adam' });
+    expect(odeslijStatus).not.toHaveBeenCalled();
+    await serwer.close();
+  });
+
+  it('przesyłka ręczna z kolejką: wiersz „czeka” zostaje po odpowiedzi, kanał wstrzymany', async () => {
+    const id = zapiszZamowienie(db, 'pro', zmapowane(1657), {});
+    let zwolnij;
+    const blokada = new Promise((ok) => {
+      zwolnij = ok;
+    });
+    const odeslijStatus = vi.fn(async () => {
+      await blokada;
+      return { wyslany: 'completed' };
+    });
+    const serwer = buildOmsServer({ db, config, poller, syncSklep: { odeslijStatus } });
+    await serwer.ready();
+    let zegar;
+    const r = await Promise.race([
+      serwer.inject({
+        method: 'POST',
+        url: `/zamowienia/${id}/przesylki/reczna`,
+        headers: naglowek,
+        payload: { numer_listu: '0000999888777C' },
+      }),
+      new Promise((ok) => (zegar = setTimeout(() => ok({ statusCode: 'zegar' }), 2000))),
+    ]);
+    clearTimeout(zegar);
+    if (r.statusCode === 'zegar') zwolnij();
+    expect(r.statusCode).toBe(302);
+    expect(db.prepare('SELECT zamowienie_id, stan, kto FROM odeslania_statusow').all()).toEqual([
+      { zamowienie_id: id, stan: 'czeka', kto: 'adam' },
+    ]);
+    zwolnij();
+    await (await serwer.usluga('zamowienia', 'wysylkaStatusow')).przebieg();
+    expect(db.prepare('SELECT stan FROM odeslania_statusow').get().stan).toBe('wyslane');
+    await serwer.close();
+  });
+
   it('numer listu jest WYMAGANY — bez niego 400 i zero przesylek', async () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(1653), {});
     const r = await wyslij(`/zamowienia/${id}/przesylki/reczna`, { komentarz: 'bez numeru' });

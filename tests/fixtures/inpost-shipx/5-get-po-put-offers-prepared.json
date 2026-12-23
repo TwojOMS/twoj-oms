@@ -1,0 +1,241 @@
+{
+  "href": "https://api-shipx-pl.easypack24.net/v1/shipments/3100000001",
+  "id": 3100000001,
+  "status": "offers_prepared",
+  "tracking_number": null,
+  "return_tracking_number": null,
+  "service": null,
+  "reference": "0b7f2c3e-0000-4000-8000-000000000001",
+  "is_return": false,
+  "application_id": 13800,
+  "created_by_id": null,
+  "external_customer_id": null,
+  "sending_method": "any_point",
+  "end_of_week_collection": false,
+  "comments": null,
+  "mpk": null,
+  "additional_services": [],
+  "custom_attributes": {
+    "target_point": "ABC01N",
+    "dropoff_point": "XYZ01M",
+    "sending_method": "any_point"
+  },
+  "cod": {
+    "amount": null,
+    "currency": null
+  },
+  "insurance": {
+    "amount": 5000,
+    "currency": "PLN"
+  },
+  "sender": {
+    "id": 6304910045,
+    "name": null,
+    "company_name": "Pracownia Półcień",
+    "first_name": "Anna",
+    "last_name": "Nadawczyni",
+    "email": "sklep@example.com",
+    "phone": "600000000",
+    "address": {
+      "id": 4505317255,
+      "street": null,
+      "building_number": null,
+      "line1": "ul. Przykładowa 1",
+      "line2": null,
+      "city": "Lampowo",
+      "post_code": "00-001",
+      "country_code": "PL"
+    }
+  },
+  "receiver": {
+    "id": 6304910044,
+    "name": null,
+    "company_name": null,
+    "first_name": "Jan",
+    "last_name": "Przykładowy",
+    "email": "kupujacy@example.com",
+    "phone": "500000000",
+    "address": null
+  },
+  "selected_offer": null,
+  "offers": [
+    {
+      "id": 3152404270,
+      "status": "available",
+      "expires_at": "2026-12-17T12:39:15.752+01:00",
+      "rate": null,
+      "currency": "PLN",
+      "additional_services": [],
+      "carrier": {
+        "id": "inpost_locker",
+        "name": "InPost Paczkomaty",
+        "description": "InPost Paczkomaty - Przesyłki paczkomatowe"
+      },
+      "service": {
+        "id": "inpost_locker_standard",
+        "name": "Paczkomatowa standardowa",
+        "description": "Przesyłka paczkomatowa standardowa"
+      },
+      "unavailability_reasons": null
+    },
+    {
+      "id": 3152404274,
+      "status": "unavailable",
+      "expires_at": null,
+      "rate": null,
+      "currency": null,
+      "additional_services": [],
+      "carrier": {
+        "id": "inpost_locker",
+        "name": "InPost Paczkomaty",
+        "description": "InPost Paczkomaty - Przesyłki paczkomatowe"
+      },
+      "service": {
+        "id": "inpost_locker_pass_thru",
+        "name": "Podaj dalej",
+        "description": "Przesyłka paczkomatowa Podaj Dalej"
+      },
+      "unavailability_reasons": [
+        {
+          "key": "dropoff_and_target_points_must_be_equal",
+          "message": "Dropoff point and target point must be equal for selected service."
+        }
+      ]
+    },
+    {
+      "id": 3152404277,
+      "status": "available",
+      "expires_at": "2026-12-17T12:39:15.752+01:00",
+      "rate": null,
+      "currency": "PLN",
+      "additional_services": [],
+      "carrier": {
+        "id": "inpost_locker",
+        "name": "InPost Paczkomaty",
+        "description": "InPost Paczkomaty - Przesyłki paczkomatowe"
+      },
+      "service": {
+        "id": "inpost_locker_allegro",
+        "name": "Allegro Paczkomaty24/7 InPost",
+        "description": "Przesyłka paczkomatowa Allegro Paczkomat 24/7 InPost"
+      },
+      "unavailability_reasons": null
+    },
+    {
+      "id": 3152404278,
+      "status": "unavailable",
+      "expires_at": null,
+      "rate": null,
+      "currency": null,
+      "additional_services": [],
+      "carrier": {
+        "id": "inpost_locker",
+        "name": "InPost Paczkomaty",
+        "description": "InPost Paczkomaty - Przesyłki paczkomatowe"
+      },
+      "service": {
+        "id": "inpost_locker_standard_smart",
+        "name": "Paczkomatowa standardowa",
+        "description": "Przesyłka paczkomatowa standardowa"
+      },
+      "unavailability_reasons": [
+        {
+          "key": "sending_method_unavailable",
+          "message": "sending_method_unavailable"
+        },
+        {
+          "key": "allegro_smart_unavailable",
+          "message": "allegro_smart_unavailable"
+        }
+      ]
+    },
+    {
+      "id": 3152404281,
+      "status": "unavailable",
+      "expires_at": null,
+      "rate": null,
+      "currency": null,
+      "additional_services": [],
+      "carrier": {
+        "id": "inpost_locker",
+        "name": "InPost Paczkomaty",
+        "description": "InPost Paczkomaty - Przesyłki paczkomatowe"
+      },
+      "service": {
+        "id": "inpost_locker_allegro_smart",
+        "name": "Allegro Paczkomaty24/7 InPost",
+        "description": "Przesyłka paczkomatowa Allegro Paczkomat 24/7 InPost"
+      },
+      "unavailability_reasons": [
+        {
+          "key": "allegro_smart_unavailable",
+          "message": "allegro_smart_unavailable"
+        }
+      ]
+    },
+    {
+      "id": 3152404282,
+      "status": "unavailable",
+      "expires_at": null,
+      "rate": null,
+      "currency": null,
+      "additional_services": [],
+      "carrier": {
+        "id": "inpost_letter",
+        "name": "InPost Listy",
+        "description": "Inpost Letter - Przesyłki listowe"
+      },
+      "service": {
+        "id": "inpost_letter_allegro",
+        "name": "Allegro miniKurier24 InPost",
+        "description": "Przesyłka listowa Allegro miniKurier24 InPost"
+      },
+      "unavailability_reasons": [
+        {
+          "key": "parcels_size_invalid",
+          "message": "Parcel is too large or too heavy."
+        },
+        {
+          "key": "receiver_address_required",
+          "message": "Receiver address is required."
+        }
+      ]
+    }
+  ],
+  "transactions": [
+    {
+      "id": 2887406030,
+      "status": "failure",
+      "offer_id": 3152271301,
+      "details": {
+        "status": 422,
+        "error": "debt_collection",
+        "message": "debt_collection",
+        "details": {}
+      },
+      "created_at": "2026-12-17T12:06:33.908+01:00",
+      "updated_at": "2026-12-17T12:06:34.419+01:00"
+    }
+  ],
+  "parcels": [
+    {
+      "id": 3163031938,
+      "identify_number": null,
+      "tracking_number": null,
+      "is_non_standard": false,
+      "template": "small",
+      "dimensions": {
+        "length": 380,
+        "width": 640,
+        "height": 80,
+        "unit": "mm"
+      },
+      "weight": {
+        "amount": 25,
+        "unit": "kg"
+      }
+    }
+  ],
+  "created_at": "2026-12-17T12:06:33.479+01:00",
+  "updated_at": "2026-12-17T12:34:15.879+01:00"
+}

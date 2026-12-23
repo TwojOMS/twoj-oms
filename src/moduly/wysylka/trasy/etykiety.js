@@ -77,6 +77,28 @@ export function registerEtykietyRoutes(app, { db, nadanie, kurierzy = {}, wczyta
     return { id, z, p };
   }
 
+  // Numer przyszedł — gdy jest ZPL, etykieta trafia do kolejki. WzA z etykieta PDF
+  // (wybrane „Nadaj") to SWIADOMY brak ZPL, nie awaria i nie zadanie drukowania.
+  // Paczkomatowa paczke nadal drukujemy; niechciany wydruk mozna porzucic.
+  //
+  // Awaria kolejki NIE cofa nadania: paczka fizycznie istnieje, numer listu jest w bazie.
+  function zplDoKolejki(id, przesylkaId, zrodlo) {
+    const swieza = pobierzZamowienie(db, id)?.przesylki.find((w) => w.id === przesylkaId);
+    try {
+      if (swieza?.etykieta_zpl_sciezka) {
+        dodajDoKolejki(db, swieza.id);
+        dopiszLog(db, id, { akcja: 'kolejka-druku.dodanie', wynik: `OK (${zrodlo})` });
+      } else if (zplPrzyNadaniu(swieza?.kurier)) {
+        dopiszLog(db, id, {
+          akcja: 'kolejka-druku.dodanie',
+          wynik: `BRAK ZPL — nie dodano do kolejki (${zrodlo})`,
+        });
+      }
+    } catch (e) {
+      dopiszLog(db, id, { akcja: 'kolejka-druku.dodanie', wynik: `BŁĄD: ${e.message}` });
+    }
+  }
+
   app.post('/zamowienia/:id/przesylki/:przesylkaId/sprawdz', async (req, reply) => {
     const cel = paczkaZadania(req, reply);
     if (!cel) return reply;
@@ -98,29 +120,36 @@ export function registerEtykietyRoutes(app, { db, nadanie, kurierzy = {}, wczyta
         ...naKarte(req),
       });
     }
-    // Numer przyszedł — gdy jest ZPL, etykieta trafia do kolejki. WzA z etykieta PDF
-    // (wybrane „Nadaj") to SWIADOMY brak ZPL, nie awaria i nie zadanie drukowania.
-    // Paczkomatowa paczke nadal drukujemy; niechciany wydruk mozna porzucic.
-    //
-    // Awaria kolejki NIE cofa nadania: paczka fizycznie istnieje, numer listu jest w bazie.
-    if (wynik.numerListu) {
-      const swieza = pobierzZamowienie(db, id)?.przesylki.find((w) => w.id === p.id);
-      try {
-        if (swieza?.etykieta_zpl_sciezka) {
-          dodajDoKolejki(db, swieza.id);
-          dopiszLog(db, id, { akcja: 'kolejka-druku.dodanie', wynik: 'OK (Sprawdź ponownie)' });
-        } else if (zplPrzyNadaniu(swieza?.kurier)) {
-          dopiszLog(db, id, {
-            akcja: 'kolejka-druku.dodanie',
-            wynik: 'BRAK ZPL — nie dodano do kolejki (Sprawdź ponownie)',
-          });
-        }
-      } catch (e) {
-        dopiszLog(db, id, { akcja: 'kolejka-druku.dodanie', wynik: `BŁĄD: ${e.message}` });
-      }
-    }
+    if (wynik.numerListu) zplDoKolejki(id, p.id, 'Sprawdź ponownie');
     return reply.redirect(adresPowrotuNaKarte(req, id));
   });
+
+  // „Opłać ponownie” i „Anuluj u kuriera” przy przesyłce z odrzuconą płatnością. Podwójne kliknięcie
+  // zatrzymuje blokada w usłudze nadania (wspólna dla obu operacji na tej samej przesyłce).
+  const operacjePlatnosci = [
+    { akcja: 'oplac', tytul: 'Nie udało się opłacić przesyłki', zrodlo: 'Opłać ponownie', wykonaj: 'oplacPonownie' },
+    { akcja: 'anuluj-u-kuriera', tytul: 'Nie udało się anulować przesyłki', zrodlo: null, wykonaj: 'anulujUKuriera' },
+  ];
+  for (const { akcja, tytul, zrodlo, wykonaj } of operacjePlatnosci) {
+    app.post(`/zamowienia/:id/przesylki/:przesylkaId/${akcja}`, async (req, reply) => {
+      const cel = paczkaZadania(req, reply);
+      if (!cel) return reply;
+      const { id, p } = cel;
+      if (!nadanie || nadanie.gotowe?.() === false)
+        return stronaOdmowy(reply, 503, 'Nadawanie nie jest skonfigurowane (brak danych kuriera).', {
+          tytul,
+          ...naKarte(req),
+        });
+      let wynik;
+      try {
+        wynik = await nadanie[wykonaj](p.id);
+      } catch (e) {
+        return stronaOdmowy(reply, 400, `${tytul}: ${komunikatDlaOperatora(e)}`, { tytul, ...naKarte(req) });
+      }
+      if (zrodlo && wynik?.numerListu) zplDoKolejki(id, p.id, zrodlo);
+      return reply.redirect(adresPowrotuNaKarte(req, id));
+    });
+  }
 
   app.post('/zamowienia/:id/przesylki/:przesylkaId/odblokuj', async (req, reply) => {
     const cel = paczkaZadania(req, reply);

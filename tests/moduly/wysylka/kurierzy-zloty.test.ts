@@ -70,11 +70,13 @@ describe('piaskownica bez fabryk — odmowy DPD i InPost', () => {
     }
   });
 
-  it('InPost: dokładnie 5 metod, każda odrzuca dosłownym tekstem ze statusem 400', async () => {
+  it('InPost: dokładnie 7 metod, każda odrzuca dosłownym tekstem ze statusem 400', async () => {
     zbudujWProbie();
     const odmowa: any = przechwycone.inpost!({});
     expect(Object.keys(odmowa).sort()).toEqual([
+      'anulujNieoplacona',
       'nadaj',
+      'oplacPonownie',
       'pobierzEtykiete',
       'sprawdzPolaczenie',
       'sprawdzPrzesylke',

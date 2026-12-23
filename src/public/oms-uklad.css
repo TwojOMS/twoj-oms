@@ -956,7 +956,7 @@
        Groza nie może wyglądem przypominać „Zapisz”, także w ciemnym motywie. */
     .btn {
       display: inline-block; font: inherit; font-size: .9rem; padding: .45rem .9rem;
-      border-radius: .35rem; border: 1px solid var(--ramka); background: var(--powierzchnia); color: inherit;
+      border-radius: var(--r-el); border: 1px solid var(--ramka); background: var(--powierzchnia); color: inherit;
       text-decoration: none; cursor: pointer;
     }
     .btn:hover { background: var(--powierzchnia-2); }
@@ -1166,6 +1166,7 @@
     /* wiec „faktura do wyjasnienia w KSeF" krzyczalo tak samo jak nieoplacone B2B. */
     .pasek-blokada { background: var(--blad-tlo); color: var(--blad-tekst); border-left: .25rem solid var(--blad-tekst); padding: .55rem .75rem; border-radius: .25rem; font-size: .88rem; margin: .6rem 0; }
     .pasek-uwaga { background: var(--uwaga-tlo); color: var(--uwaga-tekst); border-left: .25rem solid var(--uwaga-kreska); padding: .55rem .75rem; border-radius: .25rem; font-size: .88rem; margin: .6rem 0; }
+    .pasek-ok { background: var(--ok-tlo); color: var(--ok-tekst); border-left: .25rem solid var(--ok-tekst); padding: .55rem .75rem; border-radius: .25rem; font-size: .88rem; margin: .6rem 0; }
     .pasek-blokada form, .pasek-uwaga form { margin-top: .45rem; }
     /* Notatka od klienta bywa instrukcja pakowania, wiec stoi nad pozycjami. */
     .pasek-uwagi-klienta { background: var(--uwagi-klienta-tlo); border: 1px solid var(--uwagi-klienta-ramka); border-left: .25rem solid var(--uwaga-kreska); border-radius: .35rem; padding: .6rem .9rem; margin-top: 1rem; font-size: .92rem; }
@@ -1395,7 +1396,7 @@
     }
     .szukajka input:focus { outline: 2px solid var(--marka); outline-offset: 1px; border-color: var(--marka); }
     .szukajka button {
-      padding: .5rem 1rem; font-size: .95rem; border: 0; border-radius: .35rem;
+      padding: .5rem 1rem; font-size: .95rem; border: 0; border-radius: var(--r-el);
       background: var(--marka); color: var(--na-marce); cursor: pointer;
     }
     .szukajka button:hover { background: var(--marka-ciemniej); }
@@ -1583,7 +1584,7 @@
     .menu-uzytkownika-panel a { display: block; margin-bottom: .5rem; }
     .menu-uzytkownika-panel form { margin: .35rem 0 0; }
     .menu-uzytkownika-panel button {
-      width: 100%; padding: .45rem .65rem; border: 1px solid var(--ramka-pola); border-radius: .35rem;
+      width: 100%; padding: .45rem .65rem; border: 1px solid var(--ramka-pola); border-radius: var(--r-el);
       background: var(--powierzchnia-2); color: var(--tekst); cursor: pointer; text-align: left;
     }
     .menu-uzytkownika-panel button:hover { border-color: var(--marka); }
@@ -2803,7 +2804,7 @@ div.karta-galeria-glowne { display: grid; place-items: center; aspect-ratio: 1; 
 .lista-zamowien .belka-separator { flex: none; width: 1px; height: 1.375rem; background: var(--ramka); }
 .lista-zamowien .belka-masowa .btn {
   display: inline-flex; align-items: center; gap: .45rem; height: 2.125rem; padding: 0 .75rem; border-color: var(--ramka-pola);
-  border-radius: .45rem; font-size: .85rem; white-space: nowrap;
+  border-radius: var(--r-el); font-size: .85rem; white-space: nowrap;
 }
 .lista-zamowien .belka-masowa .btn:hover:not(:disabled) { border-color: var(--link); background: var(--powierzchnia-2); }
 .lista-zamowien .belka-masowa .btn:disabled,
@@ -2890,3 +2891,23 @@ div.karta-galeria-glowne { display: grid; place-items: center; aspect-ratio: 1; 
 }
 .szer-karta-zamowienia .wiad li:first-child { padding-top: 0; }
 .szer-karta-zamowienia .wiad time, .szer-karta-zamowienia .wiad .cicho { color: var(--tekst-przygaszony); }
+
+/* PARAMETRY KART (Magazyn → Ustawienia) */
+/* Parametry kart: jednostka tylko przy liczbie, wartości tylko przy liście. Bez obsługi :has() widać wszystkie pola,
+   a serwer i tak pomija te, które do typu nie pasują. */
+.ust-parametr-formularz:has([name=typ][value=liczba]:not(:checked)) .ust-tylko-liczba,
+.ust-parametr-formularz:has([name=typ][value=lista]:not(:checked)) .ust-tylko-lista{display:none}
+.ust-parametr-formularz fieldset{margin:0;padding:.6rem .8rem .7rem;border:1px solid var(--ramka);border-radius:4px}
+.ust-parametr-formularz legend{padding:0 .3rem;font-size:.88rem}
+.ust-parametr-formularz :is(input[type=radio],input[type=checkbox]){width:auto;min-height:0;margin:0 .35rem 0 0;padding:0}
+.ust-parametr-typ{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;align-items:center}
+.ust-parametr-typ>label{display:inline-flex;align-items:center;min-height:44px;font-size:.92rem}
+.ust-parametr-typ>.ust-pomoc{flex-basis:100%}
+.ust-parametr-zmiana-wartosci{display:flex;flex-wrap:wrap;gap:.5rem .7rem;align-items:center}
+.ust-parametr-zmiana-wartosci :is(select,input){width:auto;min-width:10rem;flex:1 1 10rem}
+.ust-parametr-zmiana-wartosci>.ust-pomoc{flex-basis:100%}
+.ust-parametr-formularz .ust-pelna>label{display:inline-flex;align-items:center;min-height:44px;font-size:.92rem}
+.ust-parametr-kolejnosc{display:flex;gap:.3rem;margin:0}
+.ust-parametr-akcje{white-space:nowrap}
+.ust-parametr-akcje a+a{margin-left:.8rem}
+#ust-parametry>.ust-akcje{margin-top:1rem}

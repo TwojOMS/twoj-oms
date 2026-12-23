@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from '../../scripts/skladnia-ts.mjs';
 
 const KORZEN = path.resolve(import.meta.dirname, '../..');
 const TEN_PLIK = path.resolve(import.meta.filename);

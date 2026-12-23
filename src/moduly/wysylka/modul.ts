@@ -5,6 +5,7 @@ import { MODUL_ALLEGRO } from '../../domena/modul-allegro.ts';
 import { mapaNaZadanie } from '../kanaly/kolekcje-na-zadanie.ts';
 import { MODULY_KURIEROW, type RejestrKurierow } from '../../domena/moduly-kurierow.ts';
 import { integracje } from '../../integracje/klucze.js';
+import { migracjaPlatnosciOdrzuconej } from './migracje/0001-platnosc-odrzucona.ts';
 import { createNadanie } from './services/nadanie.js';
 import { createPodjazdy } from './services/podjazdy.js';
 import { createPrzesylkiAllegro } from './services/przesylki-allegro.js';
@@ -76,6 +77,7 @@ export const odmowaWProbie = (opis: OpisKuriera) => (_opcjeKlienta?: unknown) =>
     ...(u.sledzenie === 'wlasne' ? { statusPrzesylki: odmowa } : {}),
     ...(opis.umowa === 'wlasna' ? { sprawdzPolaczenie: odmowa } : {}),
     ...(ZAMOWIENIE_KURIERA.has(opis) ? { terminyOdbioru: odmowa, zamowKuriera: odmowa } : {}),
+    ...(u.platnoscZSalda ? { oplacPonownie: odmowa, anulujNieoplacona: odmowa } : {}),
   };
 };
 
@@ -142,7 +144,7 @@ export function createModulWysylka({
         },
       };
     },
-    migracje: [],
+    migracje: [migracjaPlatnosciOdrzuconej],
     uprawnienia: [{ klucz: 'przesylki', etykieta: 'Przesyłki', role: ['admin', 'operator'] }],
     menu: [
       {
@@ -294,6 +296,10 @@ export function createModulWysylka({
         nadaj: (...a: Parameters<ReturnType<typeof createNadanie>['nadaj']>) => nadanieBiezace().nadaj(...a),
         sprawdzPonownie: (...a: Parameters<ReturnType<typeof createNadanie>['sprawdzPonownie']>) =>
           nadanieBiezace().sprawdzPonownie(...a),
+        oplacPonownie: (...a: Parameters<ReturnType<typeof createNadanie>['oplacPonownie']>) =>
+          nadanieBiezace().oplacPonownie(...a),
+        anulujUKuriera: (...a: Parameters<ReturnType<typeof createNadanie>['anulujUKuriera']>) =>
+          nadanieBiezace().anulujUKuriera(...a),
         ponowNotatke: (...a: Parameters<ReturnType<typeof createNadanie>['ponowNotatke']>) =>
           nadanieBiezace().ponowNotatke(...a),
       };
@@ -358,8 +364,9 @@ export function createModulWysylka({
             kurierzy: ctx.usluga<MapaKurierow>('wysylka', 'kurierzy'),
             config,
             programFaktur: infakt,
-            syncSklep: {
-              odeslijStatus: (...args: unknown[]) => ctx.usluga<any>('zamowienia', 'syncSklep')?.odeslijStatus(...args),
+            wysylkaStatusow: {
+              zlec: (...a: unknown[]) =>
+                ctx.usluga<{ zlec: (...a: unknown[]) => unknown } | null>('zamowienia', 'wysylkaStatusow')?.zlec(...a),
             },
             wczytajListe: (...a: unknown[]) =>
               ctx.usluga<(...a: unknown[]) => unknown[]>('zamowienia', 'wczytajListe')(...a),

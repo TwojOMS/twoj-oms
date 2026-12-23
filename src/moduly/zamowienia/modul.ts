@@ -12,9 +12,11 @@ import * as zapytania from '../../oms/db/zamowienia.js';
 import { powiadomieniaKonta } from '../../oms/db/powiadomienia.js';
 import { kluczDozwolony } from '../../domena/ostrzezenia.js';
 import { createSyncSklep } from './services/sync-sklep.js';
+import { createWysylkaStatusow } from './services/wysylka-statusow.js';
+import { sprzatnijOdeslania } from '../../oms/db/odeslania-statusow.js';
 import { MODULY_KANALOW } from '../../domena/moduly-kanalow.ts';
 import { sprawdzZapisZwrotny, zwrotneAllegro, zwrotneSklepu } from '../../integracje/kanal-modul.ts';
-import { zegarPonawianiaStatusow, zegarMigawkiPowiadomien } from './zegary.ts';
+import { zegarPonawianiaStatusow, zegarWysylkiStatusow, zegarMigawkiPowiadomien } from './zegary.ts';
 import { createMigawkaPowiadomien } from './services/migawka-powiadomien.js';
 import { createGusClient } from '../../oms/gus/client.js';
 import { integracje } from '../../integracje/klucze.js';
@@ -23,6 +25,7 @@ import { migracjaIndeksuListy } from './migracje/0001-indeks-listy.ts';
 import { migracjaScalen } from './migracje/0003-scalenia.ts';
 import { migracjaIndeksuListyFaktura } from './migracje/0004-indeks-listy-faktura.ts';
 import { migracjaIndeksuPozycjiKarty } from './migracje/0005-indeks-pozycji-karty.ts';
+import { migracjaOdeslanStatusow } from './migracje/0006-odeslania-statusow.ts';
 import { efektywnyTryb } from '../../core/tryb.ts';
 import { zrodloAdresuFirmy } from '../../oms/db/adres-firmy.js';
 import { zrodloNipuIBdoFirmy } from '../../oms/db/nip-bdo-firmy.js';
@@ -47,6 +50,7 @@ export function createModulZamowienia({
       migracjaScalen,
       migracjaIndeksuListyFaktura,
       migracjaIndeksuPozycjiKarty,
+      migracjaOdeslanStatusow,
     ],
     uprawnienia: [{ klucz: 'zamowienia', etykieta: 'Zamówienia', role: ['admin', 'operator'] }],
     menu: [
@@ -76,11 +80,26 @@ export function createModulZamowienia({
       // bez skonfigurowanej aplikacji rzuca — przejście po mapie przy składaniu położyłoby start całego OMS-u.
       sprawdzZapisZwrotny(MODULY_KANALOW.woo, zwrotneSklepu({ ustawStatus: async () => undefined }));
       sprawdzZapisZwrotny(MODULY_KANALOW.allegro, zwrotneAllegro({ ustawStatusRealizacji: async () => undefined }));
+      // Odesłanie statusu i kolejka odesłań sięgają po siebie nawzajem przez rejestr usług, w chwili użycia:
+      // żadna z nich nie istnieje jeszcze w rejestrze w trakcie `zbuduj`, a testy podmieniają `zamowienia.syncSklep`.
+      type Odeslanie = { odeslijStatus: (id: number) => Promise<unknown>; czynny?: () => boolean };
+      type Kolejka = { zlec: (ids: number[], o: { kto: string; tylkoNowe: boolean }) => unknown };
       const syncSklep = createSyncSklep({
         db: ctx.db,
         klienci,
         klienciKanalow,
         czynny: () => Object.keys(klienci).length > 0 || Object.keys(klienciKanalow).length > 0,
+        zlec: (ids: number[], o: { kto: string; tylkoNowe: boolean }) =>
+          ctx.usluga<Kolejka>('zamowienia', 'wysylkaStatusow').zlec(ids, o),
+      });
+      const wysylkaStatusow = createWysylkaStatusow({
+        db: ctx.db,
+        syncSklep: {
+          odeslijStatus: (id: number) => ctx.usluga<Odeslanie>('zamowienia', 'syncSklep').odeslijStatus(id),
+        },
+        czynny: () => ctx.usluga<Odeslanie | null>('zamowienia', 'syncSklep')?.czynny?.() !== false,
+        teraz: ctx.teraz,
+        log: ctx.log,
       });
       // Usługa GUS z bieżącej konfiguracji (plik → atrapa piaskownicy → Ustawienia → brak), pytana przy
       // każdym żądaniu — klucz zapisany w Ustawienia → Integracje → GUS działa bez restartu (gus-ustawien.ts).
@@ -128,9 +147,14 @@ export function createModulZamowienia({
           });
         },
       });
-      // Status po chwilowej awarii kanału/sklepu wraca sam (zegary.ts).
+      // Status po chwilowej awarii kanału/sklepu wraca sam, a do kanałów jedzie kolejką w tle (zegary.ts).
       const zegary = [
         ...(syncSklep ? [zegarPonawianiaStatusow({ sync: syncSklep, teraz: ctx.teraz, log: ctx.log })] : []),
+        zegarWysylkiStatusow({
+          wysylka: wysylkaStatusow,
+          sprzatnij: (a: { przed: Date }) => sprzatnijOdeslania(ctx.db, a),
+          teraz: ctx.teraz,
+        }),
         zegarMigawkiPowiadomien({ migawka }),
       ];
       return {
@@ -140,7 +164,7 @@ export function createModulZamowienia({
             kanalIndywidualny: ctx.konfiguracja.kanalIndywidualny,
             teraz: ctx.teraz,
             opcjeZw: () => ctx.usluga<() => { zw: boolean }>('zamowienia', 'opcjeZw')(),
-            syncSklep: () => ctx.usluga('zamowienia', 'syncSklep'),
+            wysylkaStatusow: () => ctx.usluga('zamowienia', 'wysylkaStatusow'),
           }),
           // „Przelicz teraz" — po decyzji użytkownika (np. „Ignoruj"), bez czekania na zegar.
           przeliczPowiadomienia: migawka.przeliczTeraz,
@@ -163,6 +187,7 @@ export function createModulZamowienia({
           miniaturyEkranu,
           opcjeTras: opcje,
           syncSklep,
+          wysylkaStatusow,
           gus,
           konfiguracjaGus: gus,
           wczytajListe: (...a: Parameters<ReturnType<typeof createKontekstZamowien>['wczytajListe']>) => {
@@ -181,6 +206,10 @@ export function createModulZamowienia({
           },
         },
         trasy: (app) => {
+          // Zamknięcie aplikacji czeka na wysyłki w locie i nie startuje nowych — baza zamyka się dopiero potem.
+          app.addHook('onClose', async () => {
+            await wysylkaStatusow.zatrzymaj();
+          });
           kontekst = createKontekstZamowien({
             ...ctx.usluga<object>('zamowienia', 'opcjeTras'),
             zdrowie: () => {
@@ -216,6 +245,8 @@ export function createModulZamowienia({
             },
             ...(zWiadomosciami ? { wiadomosci: ctx.usluga('wiadomosci', 'wiadomosci') } : {}),
             nadanie: ctx.usluga('wysylka', 'nadanie'),
+            // Z rejestru, nie z `opcjeTras` — testy podmieniają opcje tras, a kolejkę nadpisują osobno.
+            wysylkaStatusow: ctx.usluga('zamowienia', 'wysylkaStatusow'),
             kurierzy: ctx.usluga('wysylka', 'kurierzy'),
             przesylkiAllegro: ctx.usluga('wysylka', 'przesylkiAllegro'),
             // GUS jak inne usługi — z rejestru (nadpisanie `zamowienia.gus` w testach), nie z kopii opcji.

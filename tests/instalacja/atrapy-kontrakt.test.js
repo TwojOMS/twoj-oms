@@ -875,6 +875,8 @@ describe('komplet metod', () => {
     expect(prawdziwy.filter((m) => !metody(atrapa).includes(m))).toEqual([]);
     expect(ODMOWY_INPOST.filter((m) => !prawdziwy.includes(m))).toEqual([]);
     expect(ODMOWY_INPOST).toContain('nadaj');
+    // Ponowna opłata i anulowanie u kuriera to żądania płatne/nieodwracalne — w piaskownicy tylko odmowa.
+    expect(ODMOWY_INPOST).toEqual(expect.arrayContaining(['oplacPonownie', 'anulujNieoplacona']));
     for (const m of ODMOWY_INPOST) {
       const e = await atrapa[m]().catch((x) => x);
       expect(e?.status, m).toBe(400);

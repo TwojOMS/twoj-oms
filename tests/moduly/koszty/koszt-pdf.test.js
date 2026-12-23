@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path, { join } from 'node:path';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { zbudujKosztPdf } from '../../../src/moduly/koszty/pdf/koszt-pdf.js';
 import { dokumentZXml } from '../../../src/domena/koszt-xml.js';
 

@@ -102,6 +102,10 @@
     </p>
   <% } %>
 <% } %>
+<%# Pasek postępu odesłań statusu do kanałów po zmianie hurtem (`?odeslanie=<partia>`). %>
+<%_ if (locals.odeslaniaBaner) { _%>
+<%- include('_odeslania-baner.ejs', odeslaniaBaner) _%>
+<%_ } _%>
 <%# ⚠️ KOLUMNA BOCZNA JEST W UKLADZIE (layout-oms.ejs). Stala tutaj, wiec
     istniala WYLACZNIE na tym ekranie — karta zamowienia i zakladki zostawaly bez niej.
     Lista podaje `panelStatusow`, uklad go rysuje. %>

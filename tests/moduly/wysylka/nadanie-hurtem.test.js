@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
-import { zapiszZamowienie } from '../../../src/oms/db/zamowienia.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { zapiszZamowienie, pobierzZamowienie } from '../../../src/oms/db/zamowienia.js';
 import { createNadanieHurtem, BUDZET_NADANIA_HURTEM_MS } from '../../../src/moduly/wysylka/services/nadanie-hurtem.js';
+import { createNadanie } from '../../../src/moduly/wysylka/services/nadanie.js';
+import { MODULY } from '../../../src/moduly/lista.ts';
+import { kolejnoscBudowy } from '../../../src/core/sprawdz-moduly.ts';
 
 // Pętla nadania hurtem — kolejno, z budżetem czasu, z drukiem i logiem kwoty pobrania.
 const baza = (n, nad = {}) => ({
@@ -150,5 +156,84 @@ describe('usługa nadania hurtem', () => {
     });
     expect(kolejka).not.toHaveBeenCalled();
     expect(w.udane[0].opis).toBe('przesyłka tworzona u kuriera — dokończ przyciskiem „Sprawdź ponownie” na karcie');
+  });
+});
+
+describe('nadanie hurtem — kurier odrzucił płatność w partii', () => {
+  // Baza pełnymi modułami (kolumny odrzuconej płatności) i prawdziwa usługa nadania z atrapami kurierów.
+  const paczkomat = (n) => baza(n, { metoda_wysylki: 'inpost_paczkomat', punkt_odbioru: 'ABC01N' });
+  const odrzucona = {
+    shipmentId: 3100000001,
+    numerListu: null,
+    wTrakcieTworzenia: false,
+    platnoscOdrzucona: { kod: 'debt_collection', at: '2026-12-17T12:06:34.419+01:00' },
+    etykietaPdf: null,
+    etykietaZpl: null,
+    zplBladOpis: null,
+    surowa: '{"id":3100000001}',
+  };
+
+  it('pierwszy InPost odrzucony → kolejne InPost pominięte bez wierszy i bez kuriera, DPD nadany', async () => {
+    const pelna = openOmsDb(':memory:', { moduly: kolejnoscBudowy(MODULY) });
+    try {
+      const inpost = { nadaj: vi.fn().mockResolvedValue(odrzucona) };
+      const dpd = {
+        nadaj: vi.fn().mockResolvedValue({
+          numerListu: 'L-DPD',
+          etykietaPdf: null,
+          etykietaZpl: null,
+          zplBladOpis: null,
+          surowa: '{}',
+        }),
+      };
+      const nadanie = createNadanie({
+        db: pelna,
+        kurierzy: { dpd, inpost },
+        klienci: { pro: { dodajNotatke: vi.fn().mockResolvedValue({}) } },
+        katalogEtykiet: mkdtempSync(join(tmpdir(), 'oms-hurt-platnosc-')),
+      });
+      const ids = [paczkomat(1), baza(2), paczkomat(3), paczkomat(4)].map((z) => zapiszZamowienie(pelna, 'pro', z, {}));
+      const wiersze = ids.map((id) => ({
+        z: { ...pobierzZamowienie(pelna, id), rodzajFormularza: 'auto' },
+        paczka: PACZKA,
+      }));
+      const [a, b, c, d] = ids;
+
+      const w = await createNadanieHurtem({ db: pelna, nadanie }).nadajWiele(wiersze);
+
+      expect(inpost.nadaj).toHaveBeenCalledTimes(1);
+      expect(dpd.nadaj).toHaveBeenCalledTimes(1);
+      expect(w.udane).toEqual([{ id: b, numer: '2', opis: 'L-DPD' }]);
+      expect(w.nieudane).toEqual([
+        { id: a, numer: '1', powod: 'płatność u kuriera odrzucona: brak środków na koncie' },
+        { id: c, numer: '3', powod: 'nie nadano — płatność u kuriera odrzucona wcześniej w tej partii' },
+        { id: d, numer: '4', powod: 'nie nadano — płatność u kuriera odrzucona wcześniej w tej partii' },
+      ]);
+      const ile = (id) => pelna.prepare('SELECT COUNT(*) AS n FROM przesylki WHERE zamowienie_id = ?').get(id).n;
+      expect([a, b, c, d].map(ile)).toEqual([1, 1, 0, 0]);
+      expect(pelna.prepare('SELECT platnosc_odrzucona FROM przesylki WHERE zamowienie_id = ?').get(a)).toEqual({
+        platnosc_odrzucona: 'debt_collection',
+      });
+    } finally {
+      pelna.close();
+    }
+  });
+
+  it('odrzucenie u jednego kuriera nie wstrzymuje drugiego w tej samej partii', async () => {
+    const pelna = openOmsDb(':memory:', { moduly: kolejnoscBudowy(MODULY) });
+    try {
+      const nadaj = vi
+        .fn()
+        .mockResolvedValueOnce({ numerListu: null, kodOdrzuconejPlatnosci: 'debt_collection', kurier: 'inpost' })
+        .mockResolvedValue({ numerListu: 'L' });
+      const a = zapiszZamowienie(pelna, 'pro', baza(1), {});
+      const b = zapiszZamowienie(pelna, 'pro', baza(2), {});
+      const w = await createNadanieHurtem({ db: pelna, nadanie: { nadaj } }).nadajWiele([wiersz(a), wiersz(b)]);
+      expect(nadaj.mock.calls[0][2].kurieryBezPlatnosci).toBe(nadaj.mock.calls[1][2].kurieryBezPlatnosci);
+      expect([...nadaj.mock.calls[1][2].kurieryBezPlatnosci]).toEqual(['inpost']);
+      expect(w.udane).toEqual([{ id: b, numer: '2', opis: 'L' }]);
+    } finally {
+      pelna.close();
+    }
   });
 });

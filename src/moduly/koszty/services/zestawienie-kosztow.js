@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { bladOperatora } from '../../../domena/bledy.js';
 import { zakresMiesiaca } from '../../../domena/lista-faktur.js';
 import { zlozZestawienieKosztow } from '../../../domena/paczka-dla-biura.js';

@@ -91,7 +91,7 @@ describe('status zwrotny — złoty wynik Pracowni Półcień', () => {
     k.ustawStatusRealizacji.mockRejectedValue(new Error('awaria Półcienia'));
     expect(
       await createSyncSklep({ db, klienci: { [sklep]: k }, klienciKanalow: { [sklep]: k } }).odeslijStatus(id),
-    ).toEqual({ wyslany: null, blad: 'awaria Półcienia' });
+    ).toEqual({ wyslany: null, blad: 'awaria Półcienia', kod: null, retryAfterS: null });
     expect(pobierzZamowienie(db, id).sync_woo_blad).toBe(`status „${status}" nie dojechał ${dokad}: awaria Półcienia`);
     expect(log(id)).toEqual([{ akcja, wynik: 'BŁĄD: awaria Półcienia' }]);
     expect(k.ustawStatus.mock.calls.length + k.ustawStatusRealizacji.mock.calls.length).toBe(1);

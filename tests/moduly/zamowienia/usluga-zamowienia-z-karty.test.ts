@@ -13,6 +13,7 @@ const karta = {
   pozycje: [{ nazwa: 'Abażur', ilosc: 2, cena_brutto: '45.67' }],
 };
 const data = '2026-03-06T09:00:00.000Z';
+const zlec = vi.fn((_ids: number[], _o: { kto: string }) => null);
 const odeslijStatus = vi.fn(async (_id: number) => {});
 let oms: Awaited<ReturnType<typeof zbudujOms>>;
 let usluga: UslugaZamowienZKarty;
@@ -20,6 +21,7 @@ let zegar: Date;
 
 beforeEach(async () => {
   zegar = new Date(data);
+  zlec.mockClear();
   odeslijStatus.mockClear();
   oms = await zbudujOms({
     env: {
@@ -30,7 +32,7 @@ beforeEach(async () => {
       OMS_ETYKIETY_KATALOG: tmpdir(),
     },
     teraz: () => zegar,
-    nadpisania: { 'zamowienia.syncSklep': { odeslijStatus } },
+    nadpisania: { 'zamowienia.wysylkaStatusow': { zlec }, 'zamowienia.syncSklep': { odeslijStatus } },
   });
   usluga = oms.usluga<UslugaZamowienZKarty>('zamowienia', 'zamowieniaZKarty');
 });
@@ -89,13 +91,18 @@ it('zapisuje realizację jednokrotnie, przekazuje status do synchronizacji i roz
   const wyslaneAt = '2026-03-07T09:00:00.000Z';
   zegar = new Date(wyslaneAt);
   expect(await usluga.wRealizacji(id)).toEqual(realizacja);
-  expect(odeslijStatus.mock.calls).toEqual([[id], [id]]);
+  expect(zlec.mock.calls).toEqual([
+    [[id], { kto: 'automat' }],
+    [[id], { kto: 'automat' }],
+  ]);
 
   zapiszFaktyStatusu(oms.db, id, faktyDlaStatusu(pobierzZamowienie(oms.db, id), 'wyslane', { teraz: wyslaneAt }));
   expect(usluga.stanWysylki(id)).toEqual({ id, numer, wyslane: true, wyslaneAt, anulowane: false });
   expect(await usluga.wRealizacji(id)).toMatchObject({ rodzaj: 'odmowa', status: 'wyslane' });
   expect(usluga.stanWysylki(id)?.wyslaneAt).toBe(wyslaneAt);
-  expect(odeslijStatus).toHaveBeenCalledTimes(2);
+  expect(zlec).toHaveBeenCalledTimes(2);
+  // Kanał dostaje status z kolejki w tle, nigdy w trakcie akceptacji.
+  expect(odeslijStatus).not.toHaveBeenCalled();
 });
 
 it('czyta wpłaty po karcie i po numerze w sklepie oraz wylicza datę pokrycia pełnej kwoty', () => {

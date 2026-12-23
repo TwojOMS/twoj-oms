@@ -1,7 +1,7 @@
 // POST /faktury/zestawienie-zaznaczonych — trasa cienka jak GET /faktury/paczka: parsuje body, woła
 // usługę, oddaje bajty. Prawdziwy serwer, usługa na atrapie inFaktu (zero żądań sieciowych), dane zmyślone.
 import { describe, it, expect, vi } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zalozKonto, kontoPoLoginie, ustawUprawnienia } from '../../../src/core/bezpieczenstwo/konta.js';

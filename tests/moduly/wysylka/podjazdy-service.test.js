@@ -526,3 +526,34 @@ it('różne okna w osobnych elementach pokazują terminy paczek i trafną przycz
   expect(podglad.grupy[0].diagnoza.przyczyna).toBe('rozne-okna');
   expect(podglad.grupy[0].diagnoza.paczki.map((p) => p.numerListu)).toEqual(['AD-1', 'AD-2']);
 });
+
+async function zlecenieDoSprawdzenia(zmien) {
+  const { db, ids } = dane();
+  const allegro = klient();
+  let i = 0;
+  const usluga = createPodjazdy({
+    db,
+    allegroDla: () => allegro,
+    moznaZlecac: true,
+    teraz: () => new Date('2026-09-22T12:00:00Z'),
+    uuid: () => `uuid-${++i}`,
+  });
+  const podglad = await usluga.przygotuj({ ids, data: '2026-09-23', adres });
+  const zlecenie = await usluga.zlec({ podgladId: podglad.id, grupaId: podglad.grupy[0].id, termin });
+  zmien(allegro, zlecenie);
+  return (await usluga.sprawdz({ id: zlecenie.id })).nastepne_sprawdzenie_at;
+}
+
+it('IN_PROGRESS bez Retry-After ustawia następne sprawdzenie za 2 s', async () => {
+  const kiedy = await zlecenieDoSprawdzenia((allegro, zlecenie) =>
+    allegro.stanZleceniaPodjazdu.mockResolvedValue({ id: zlecenie.command_id, status: 'IN_PROGRESS' }),
+  );
+  expect(kiedy).toBe('2026-09-22T12:00:02.000Z');
+});
+
+it('błąd odczytu statusu bez Retry-After zostaje przy 600 s', async () => {
+  const kiedy = await zlecenieDoSprawdzenia((allegro) =>
+    allegro.stanZleceniaPodjazdu.mockRejectedValue(new Error('siec')),
+  );
+  expect(kiedy).toBe('2026-09-22T12:10:00.000Z');
+});

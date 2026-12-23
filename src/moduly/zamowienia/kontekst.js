@@ -44,6 +44,8 @@ import {
 } from '../../domena/zwrot.js';
 import { powodBrakuGotowosciNadania } from '../../domena/gotowosc-nadania.js';
 import { etykietaWysylki, czyKanalAllegro, metodaNaPrzycisku } from '../../domena/wysylka.js';
+import { modulZamowienia } from '../../domena/moduly-kanalow.ts';
+import { odeslanieZamowienia } from '../../oms/db/odeslania-statusow.js';
 import { numerKrotki } from '../../domena/numer-krotki.js';
 import { bezpiecznyPowrotNaListe } from '../../domena/filtry-listy.js';
 import { adresKartyZamowienia, adresPowrotuDoWiersza } from '../../domena/adres-karty-zamowienia.js';
@@ -191,6 +193,12 @@ const STATUS_ZGLOSZENIA_KARTY = new Map(
   }),
 );
 
+// Nazwanie kanału w widoku _status-kanalu.ejs — jedno źródło dla całej karty i dla jej odpytywanego fragmentu.
+export const daneStatusuKanalu = (z) => ({
+  kanalAllegro: czyKanalAllegro(z),
+  dopelniacz: modulZamowienia(z).komunikaty.dopelniacz,
+});
+
 export function createKontekstZamowien(opcje) {
   const {
     db,
@@ -202,6 +210,8 @@ export function createKontekstZamowien(opcje) {
     kurierzy = {},
     gus = null,
     syncSklep = null,
+    // Kolejka odesłań statusu do kanałów (services/wysylka-statusow.js); `null` — trasy niczego nie zlecają.
+    wysylkaStatusow = null,
     // ⚠️ WSZYSTKIE MAILE DO KLIENTA Z KARTY (moduly/wiadomosci/services/wiadomosci.js) — sekcja
     // „Wiadomosci" na dole karty i trasa POST /zamowienia/:id/wiadomosc/:temat. `null` (panel
     // bez skonfigurowanej poczty) to tryb POPRAWNY: sekcja sie nie renderuje, a trasa odmawia
@@ -1140,7 +1150,9 @@ export function createKontekstZamowien(opcje) {
       // tyle ze w EJS-ie, gdzie nie siega zaden test jednostkowy. Pasek spraw juz mowi
       // „nie dojechal do Allegro"; bez tej flagi karta twierdzilaby OBOK, ze „Sklep nie przyjal
       // statusu" — czyli jedna karta wskazywalaby dwa rozne miejsca usterki naraz.
-      kanalAllegro: czyKanalAllegro(z),
+      ...daneStatusuKanalu(z),
+      // Odesłanie statusu do kanału z kolejki: wiersz „czeka” albo ostatni zakończony (widok _status-kanalu.ejs).
+      odeslanieStatusu: odeslanieZamowienia(db, z.id),
       // Sklep podłączony kluczem „Odczyt” — karta mówi wprost, że status/notatkę zmienia się w sklepie.
       sklepTylkoOdczyt: syncSklep?.tylkoOdczyt?.(z.sklep) === true ? TYLKO_ODCZYT : null,
       // ⚠️ CZY WOLNO WYSLAC FAKTURE NA KONTO KUPUJACEGO — liczone TU, jedna funkcja domenowa,
@@ -1582,6 +1594,7 @@ export function createKontekstZamowien(opcje) {
     kurierzy,
     gus,
     syncSklep,
+    wysylkaStatusow,
     wiadomosci,
     wiadomosciCzynne,
     przesylkiAllegro,

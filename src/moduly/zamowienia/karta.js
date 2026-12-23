@@ -12,13 +12,15 @@ import {
   zapiszTerminWysylkiRecznego,
 } from '../../oms/db/zamowienia.js';
 import { parsujDateWysylki, recznyTermin } from '../../domena/termin-wysylki.js';
-import { dzienWarszawa } from '../../domena/format-daty.js';
+import { dzienWarszawa, fmtKiedy } from '../../domena/format-daty.js';
+import { odeslanieZamowienia } from '../../oms/db/odeslania-statusow.js';
 import { AKCJA_LOGU as AKCJA_ALLEGRO_PRZESYLKA } from '../wysylka/services/przesylki-allegro.js';
 import { odswiezStatusKuriera, zapiszLubOdpusc } from '../wysylka/services/status-kuriera.js';
 import { wyliczStatus } from '../../domena/status.js';
 import { faktyDlaStatusu, powodOdmowyStatusu } from '../../domena/status-reczny.js';
 import { sprawdzZmianeMetody, metodaZeSklepu, pobranieZeSklepu } from '../../domena/wysylka.js';
 import { umiejetnosciZamowienia } from '../../domena/moduly-kanalow.ts';
+import { daneStatusuKanalu } from './kontekst.js';
 import { powodOdmowyPobraniaGrupy } from '../../domena/scalanie.js';
 import { wartoPytacAllegroONumery } from '../../domena/allegro-numery.js';
 import { join } from 'node:path';
@@ -59,7 +61,7 @@ export function registerKartaRoutes(app, kontekst) {
     proforma,
     kurierzy,
     gus,
-    syncSklep,
+    wysylkaStatusow,
     wiadomosciCzynne,
     przesylkiAllegro,
     stanyKanalow,
@@ -375,7 +377,8 @@ export function registerKartaRoutes(app, kontekst) {
         `status po zmianie: ${etykietyStatusow(db)[osiagniety]}` +
         `${docelowy === 'zwrot' && req.body?.powod ? `; powód zwrotu: ${String(req.body.powod).trim()}` : ''}.`,
     });
-    if (syncSklep) await syncSklep.odeslijStatus(id);
+    // Do kanału status jedzie kolejką w tle — odpowiedź nie czeka na sklep ani Allegro.
+    wysylkaStatusow?.zlec([id], { kto: req.konto?.login ?? ktoKlikal(req) });
     return reply.redirect(adresPowrotuNaKarte(req, id));
   });
   app.post('/zamowienia/:id/wiadomosc/:temat', async (req, reply) => {
@@ -642,8 +645,23 @@ export function registerKartaRoutes(app, kontekst) {
     const id = Number(req.params.id);
     if (!pobierzZamowienie(db, id))
       return ekranOdmowyKarty(reply, 'Nie ma takiego zamówienia', adresPowrotuNaKarte(req, id), 404);
-    if (syncSklep) await syncSklep.odeslijStatus(id);
+    // Ta sama droga co po zmianie statusu: jedno zamówienie nigdy nie leci do kanału dwa razy naraz.
+    wysylkaStatusow?.zlec([id], { kto: req.konto?.login ?? ktoKlikal(req) });
     return reply.redirect(adresPowrotuNaKarte(req, id));
+  });
+  // Fragment stanu odesłania statusu (element #status-kanalu karty) do odpytywania z przeglądarki.
+  // `fragment` nie dostaje zmiennych kontekstu widoków, więc wszystko, czego widok potrzebuje, idzie jawnie.
+  app.get('/zamowienia/:id/odeslanie', async (req, reply) => {
+    const z = pobierzZamowienie(db, Number(req.params.id));
+    if (!z) return reply.code(404).send();
+    return fragment(reply, '_status-kanalu.ejs', {
+      z,
+      odeslanieStatusu: odeslanieZamowienia(db, z.id),
+      ...daneStatusuKanalu(z),
+      fmtKiedy,
+      powrot: powrotKarty(req),
+      fragmentem: true,
+    });
   });
   app.post('/zamowienia/:id/wysylka/metoda', async (req, reply) => {
     const id = Number(req.params.id);

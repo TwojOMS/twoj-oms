@@ -33,19 +33,20 @@ import { normalizujMetode, opcjeMetodPlatnosci } from '../../domena/metody-platn
 import { powiadomieniaKonta } from '../../oms/db/powiadomienia.js';
 import { poTerminie } from '../../oms/db/ostrzezenia.js';
 import { adresKanalu } from '../../domena/kanaly.js';
+import { stanPartii } from '../../oms/db/odeslania-statusow.js';
 import { maDostepDoAdresu } from '../../domena/ekrany.js';
 import { bladPolleraNaEkran } from '../../domena/zdrowie.js';
 import { indeksListy, PRZYCZYNA_POMINIETEGO } from '../../oms/db/indeks-listy.js';
 import ejs from 'ejs';
 import { komunikatDlaOperatora } from '../../domena/bledy.js';
-import { poPolsku } from '../../domena/blad-po-polsku.js';
+import { randomUUID } from 'node:crypto';
 import { bezpiecznaNazwa } from '../../domena/pliki.js';
 import { daneSpecyfikacji } from '../../domena/specyfikacja.js';
 import { listaProduktowZbiorcza } from '../../domena/lista-produktow.js';
 import { drogaErliDlaZamowienia } from '../kanaly/services/kanal-erli.ts';
 import { PRZEWOZNICY } from '../../domena/przewoznik-przesylki.js';
 import { daneZestawienia } from '../../domena/zestawienie-zamowien.js';
-import { fmtDataCzasKrotko, dzienWarszawa } from '../../domena/format-daty.js';
+import { fmtDataCzasKrotko, dzienWarszawa, fmtKiedy } from '../../domena/format-daty.js';
 import { zbudujSpecyfikacjePdf, zbudujSpecyfikacjeWieluPdf } from './pdf/specyfikacja-pdf.js';
 import { zbudujListeProduktowPdf, zbudujZestawieniePdf } from './pdf/wydruki-pdf.js';
 import {
@@ -69,24 +70,8 @@ export const ROZMIAR_STRONY = 100;
 // jako tablica, zaden — wcale. Nigdy `undefined` do `wczytajListe`, bo to znaczy „wszystkie".
 const zaznaczone = (surowe) => [].concat(surowe ?? []);
 
-// Masowa zmiana statusu odsyłała status do sklepu/Allegro zamówienie PO zamówieniu — na demo z atrapą
-// opóźnioną o 2 s 50 zamówień trwało ponad 2 minuty, z czego baza zajmowała ułamek sekundy. Różne zamówienia nie zależą od siebie (każde ma własny cel w kanale), więc idą równolegle; kolejność
-// W OBRĘBIE zamówienia (odczyt Allegro → zapis) zostaje w `odeslijStatus`. Limit mały, żeby nie zalać API sklepu.
-export const ROWNOLEGLE_ODESLANIA = 4;
-
-// Wynik w kolejności wejścia, nie zakończenia — ekran wyniku wypisuje nieudane w kolejności listy.
-async function wykonajZLimitem(elementy, limit, fn) {
-  const wyniki = new Array(elementy.length);
-  let nastepny = 0;
-  const robotnik = async () => {
-    while (nastepny < elementy.length) {
-      const i = nastepny++;
-      wyniki[i] = await fn(elementy[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, elementy.length) }, robotnik));
-  return wyniki;
-}
+// Partia odesłań statusu (adres paska postępu po zmianie hurtem): tylko UUID małymi literami.
+const WZOR_PARTII = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 import { stronaOdmowy } from '../../core/web/odmowa.js';
 export function registerListaRoutes(app, kontekst) {
@@ -99,7 +84,7 @@ export function registerListaRoutes(app, kontekst) {
     proforma,
     kurierzy,
     gus,
-    syncSklep,
+    wysylkaStatusow,
     wiadomosci,
     przesylkiAllegro,
     zdrowie,
@@ -123,6 +108,34 @@ export function registerListaRoutes(app, kontekst) {
     zWynikami,
     magazynDlaKarty,
   } = kontekst;
+  // Dane paska postępu partii — jedna funkcja dla wstawki na liście i fragmentu do odpytywania.
+  // `null` przy złym identyfikatorze albo partii bez wierszy. Przerwy tylko kanałów, które w partii jeszcze czekają.
+  function daneBaneraOdeslan(partia) {
+    if (typeof partia !== 'string' || !WZOR_PARTII.test(partia)) return null;
+    const s = stanPartii(db, partia);
+    if (!s) return null;
+    const pauzy = wysylkaStatusow?.pauzy?.() ?? new Map();
+    const przerwy = s.kanalyCzeka
+      .filter((k) => pauzy.has(k))
+      .map((k) => ({ kanal: adresKanalu(k, config.definicje ?? []), do: pauzy.get(k).toISOString() }));
+    return {
+      partia,
+      razem: s.razem,
+      wyslane: s.wyslane,
+      pominiete: s.pominiete,
+      blad: s.blad,
+      czeka: s.czeka,
+      bledy: s.bledy,
+      wiecej: s.wiecej,
+      przerwy,
+      fmtKiedy,
+    };
+  }
+  app.get('/zamowienia/odeslania/:partia', async (req, reply) => {
+    const dane = daneBaneraOdeslan(req.params.partia);
+    if (!dane) return reply.code(404).send();
+    return fragment(reply, '_odeslania-baner.ejs', dane);
+  });
   app.get('/', async (req, reply) => {
     // ⚠️ LISTA NIE CZYTA CALEJ BAZY. Liczniki zakladek, liczbe wynikow i wybor
     // strony daje indeks listy (oms/db/indeks-listy.js) — odpowiedzi TYCH SAMYCH regul domeny,
@@ -411,6 +424,8 @@ export function registerListaRoutes(app, kontekst) {
     const odnosnikDoKanalow = bazaBezZamowien && maDostepDoAdresu(req.konto, '/ustawienia/integracje');
     return reply.view('lista.ejs', {
       szerokosc: 'tabela',
+      // Pasek postępu odesłań statusu po zmianie hurtem (`?odeslanie=<partia>`); `null` = bez paska.
+      odeslaniaBaner: daneBaneraOdeslan(req.query?.odeslanie),
       zamowienia,
       // Liczba WSZYSTKICH pasujących (nagłówek wyników frazy, licznik filtrów) — nie długość
       // strony. `stronicowanie` = null, gdy wszystko mieści się na jednej stronie.
@@ -526,13 +541,6 @@ export function registerListaRoutes(app, kontekst) {
     const { doZmiany, pominiete } = podzielDoStatusu(wybrane, docelowy);
 
     const nieudane = [];
-    // ⚠️ TRZECIA KATEGORIA, a nie odmiana „pominietych":
-    // status W PANELU zostal zmieniony (i tego nie odwracamy — to zapis faktu stwierdzonego
-    // przez czlowieka), ale NIE DOJECHAL do sklepu/Allegro. Gdy kanal odmawial zapisu,
-    // lista przekierowywala dalej, `sync_woo_blad` byl zapisany przy kazdym zamowieniu, a na
-    // ekranie nie bylo ANI SLOWA. Operator widzial „udalo sie", a kupujacy dalej widzieli
-    // stary status. Regula: pominiete wracaja Z POWODEM i musza byc widoczne.
-    const niedoslane = [];
     const doOdeslania = [];
     for (const z of doZmiany) {
       try {
@@ -558,16 +566,15 @@ export function registerListaRoutes(app, kontekst) {
       });
       doOdeslania.push(z);
     }
-    // `odeslijStatus` NIGDY nie rzuca — powod nieudanej wysylki wraca w `{ blad }`
-    // i az do tej poprawki byl tu wyrzucany do kosza. Zapisy w bazie wyzej poszly juz wszystkie
-    // (synchronicznie), wiec status w panelu nie czeka na sklep zadnego zamowienia.
-    if (syncSklep) {
-      const odeslane = await wykonajZLimitem(doOdeslania, ROWNOLEGLE_ODESLANIA, (z) => syncSklep.odeslijStatus(z.id));
-      doOdeslania.forEach((z, i) => {
-        const blad = odeslane[i]?.blad;
-        if (blad) niedoslane.push({ id: z.id, numer: z.numer, powod: poPolsku(blad) });
-      });
-    }
+    // Do kanałów statusy jadą kolejką w tle (limity na kanał, przerwa po przeciążeniu) — odpowiedź
+    // nie czeka na żaden sklep. Partia łączy zlecenia tej akcji, żeby lista mogła pokazać ich postęp.
+    // `null` = nic nie trafiło do kolejki (brak kanałów albo same zamówienia ręczne) — adres bez partii.
+    const zlecone = doOdeslania.length
+      ? (wysylkaStatusow?.zlec(
+          doOdeslania.map((z) => z.id),
+          { kto: req.konto?.login ?? ktoKlikal(req), partia: randomUUID() },
+        ) ?? null)
+      : null;
 
     // ⚠️ Gdy WSZYSTKO przeszlo, wracamy na liste zwyklym przekierowaniem — bo zmiana statusu
     // jest odwracalna i ekran „udalo sie" byloby kliknieciem wiecej przy kazdej normalnej
@@ -579,23 +586,23 @@ export function registerListaRoutes(app, kontekst) {
     // kazdej partii musi odtworzyc swoj widok recznie. Wartosc jest z formularza, wiec
     // przechodzi przez bariere (`bezpiecznyPowrotNaListe`): sciezka spoza listy zamowien
     // daje gola liste, a nie przekierowanie na obcy serwer.
-    const powrot = bezpiecznyPowrotNaListe(req.body?.powrot, config.definicje, etykietyStatusow(db));
+    const bezpieczny = bezpiecznyPowrotNaListe(req.body?.powrot, config.definicje, etykietyStatusow(db));
+    const powrot = zlecone?.partia
+      ? `${bezpieczny}${bezpieczny.includes('?') ? '&' : '?'}odeslanie=${encodeURIComponent(zlecone.partia)}`
+      : bezpieczny;
     const doPokazania = [...pominiete, ...nieudane];
-    if (!doPokazania.length && !niedoslane.length) return reply.redirect(powrot);
+    if (!doPokazania.length) return reply.redirect(powrot);
     return reply.view('masowe-wynik.ejs', {
       tytul: 'Zmiana statusu',
       // Ekran wyniku odsyla TYM SAMYM adresem — to z niego operator wraca odnosnikiem,
       // gdy cokolwiek zostalo pominiete.
       powrot,
-      // Zamowienie z nieudanym odeslaniem NIE stoi w „Status zmieniony": stoi w swojej
-      // sekcji, ktora mowi OBIE prawdy naraz („zapisane w panelu, ale nie dojechalo").
-      // Wypisane w obu miejscach kazaloby operatorowi zgadywac, ktore zdanie jest wazniejsze.
+      // Los odesłania do kanału pokazuje lista (partia w adresie powrotu), nie ten ekran.
       udane: doZmiany
         .filter((z) => !nieudane.some((n) => n.id === z.id))
-        .filter((z) => !niedoslane.some((n) => n.id === z.id))
         .map((z) => ({ id: z.id, numer: z.numer, opis: etykietyStatusow(db)[docelowy] })),
       pominiete: doPokazania,
-      niedoslane,
+      niedoslane: [],
       etykietaUdanych: 'Status zmieniony',
     });
   });

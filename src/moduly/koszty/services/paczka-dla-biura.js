@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { zakresMiesiaca } from '../../../domena/lista-faktur.js';
 import { bladOperatora } from '../../../domena/bledy.js';
 import { odciskDokumentu } from '../../../domena/archiwum-sprzedazy.js';
@@ -229,15 +229,19 @@ export function createPaczkaDlaBiura({
    * dotykamy TUTAJ, w tej samej klamrze `try`, w ktorej znamy numer.
    *
    * ⚠️ SPRAWDZENIA „ZERO STRON" TU NIE MA CELOWO: pdf-lib dla dokumentu bez stron oddaje
-   * `getPageIndices() === [0]` (zmierzone na 1.17), wiec takiego warunku nie da sie ani
+   * `getPageIndices() === [0]` (zmierzone na 1.17 i na forku 2.11), wiec takiego warunku nie da sie ani
    * wywolac, ani przetestowac — byloby to martwe `if` udajace zabezpieczenie.
    */
   async function wczytaj(bajty, numer) {
     try {
-      // `ignoreEncryption`: program fakturowy (np. inFakt) potrafi oddać PDF z pustym hasłem właściciela (sam zakaz
-      // edycji). Bez tej flagi pdf-lib odmawia scalenia dokumentu, ktory kazda przegladarka
-      // otwiera bez pytania.
-      const doc = await PDFDocument.load(bajty, { ignoreEncryption: true });
+      // Program fakturowy potrafi oddac PDF zaszyfrowany samym haslem wlasciciela (sam zakaz edycji, puste haslo
+      // otwarcia), ktory kazda przegladarka otwiera bez pytania.
+      // `password: ''`: odszyfrowuje taki dokument pustym haslem otwarcia (RC4 i AES). Bez tego tresc stron zostaje
+      // szyfrogramem i strona w paczce wychodzi pusta. PDF z haslem otwarcia rzuca tu blad -> odmowa z numerem.
+      // `ignoreEncryption: true`: wylacza odmowe wczytania zaszyfrowanego dokumentu, ale sama NIE odszyfrowuje
+      // (tresc zostaje szyfrogramem). Przy podanym `password` jest nadmiarowa (zmierzone na forku 2.11) i zostaje
+      // tylko jako jawna deklaracja, ze zaszyfrowane PDF-y sa tu oczekiwane.
+      const doc = await PDFDocument.load(bajty, { ignoreEncryption: true, password: '' });
       doc.getPageIndices();
       return doc;
     } catch (e) {

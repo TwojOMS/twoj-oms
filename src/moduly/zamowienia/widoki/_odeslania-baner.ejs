@@ -1,0 +1,41 @@
+<%#
+  Stan partii odesłań statusu do kanałów (lista po zmianie hurtem). Ten sam widok rysuje lista i fragment
+  `GET /zamowienia/odeslania/:partia`, którym skrypt odeslania-statusow.js podmienia element `#odeslania-statusow`.
+  Wysyłka bez problemów idzie po cichu w tle (ukryty znacznik z `data-czeka`) — pasek pojawia się wyłącznie przy
+  błędzie albo przerwie kanału. Powody błędów przychodzą z kanału — zawsze escapowane.
+  Skrypt stoi ZA elementem z `id`, nie w nim — podmiana elementu nie może go zabrać.
+-%>
+<%_ if (czeka > 0) { _%>
+<%_ if (blad === 0 && przerwy.length === 0) { _%>
+<div id="odeslania-statusow" data-odeslanie-adres="/zamowienia/odeslania/<%= partia %>" data-czeka="1" hidden></div>
+<%_ } else { _%>
+<div class="pasek-uwaga" id="odeslania-statusow" data-odeslanie-adres="/zamowienia/odeslania/<%= partia %>" data-czeka="1">Problem z wysyłką statusów do kanałów<% if (blad > 0) { %>: nie wysłano <%= blad %><% } %><% for (const p of przerwy) { %> · <%= p.kanal %>: przerwa do <%= fmtKiedy(p.do) %><% } %>
+<%_ if (blad > 0) { _%>
+  <ul class="lista-wyniku">
+<%_ for (const b of bledy) { _%>
+    <li><a class="link-numer" href="/zamowienia/<%= b.zamowienie_id %>"><%= b.numer %></a> — <%= b.wynik ?? '' %></li>
+<%_ } _%>
+<%_ if (wiecej > 0) { _%>
+    <li>i <%= wiecej %> więcej</li>
+<%_ } _%>
+  </ul>
+<%_ } _%>
+</div>
+<%_ } _%>
+<%_ if (typeof zasob === 'function') { _%>
+<script type="module" src="<%= zasob('odeslania-statusow.js') %>"></script>
+<%_ } _%>
+<%_ } else if (blad > 0) { _%>
+<div class="pasek-uwaga" id="odeslania-statusow">Statusy w kanałach: nie wysłano <%= blad %><% if (wyslane > 0) { %> · wysłano <%= wyslane %><% } %><% if (pominiete > 0) { %> · bez zmian <%= pominiete %><% } %>
+  <ul class="lista-wyniku">
+<%_ for (const b of bledy) { _%>
+    <li><a class="link-numer" href="/zamowienia/<%= b.zamowienie_id %>"><%= b.numer %></a> — <%= b.wynik ?? '' %></li>
+<%_ } _%>
+<%_ if (wiecej > 0) { _%>
+    <li>i <%= wiecej %> więcej</li>
+<%_ } _%>
+  </ul>
+</div>
+<%_ } else { _%>
+<div id="odeslania-statusow" hidden></div>
+<%_ } _%>

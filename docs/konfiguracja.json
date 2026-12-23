@@ -3333,7 +3333,7 @@
         {
           "id": "AST-073",
           "path": "src/moduly/wysylka/modul.ts",
-          "line": 125,
+          "line": 127,
           "expression": "env.OMS_ETYKIETY_DIR",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -3341,7 +3341,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/modul.ts:125"
+        "src/moduly/wysylka/modul.ts:127"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3364,7 +3364,7 @@
         {
           "id": "AST-074",
           "path": "src/moduly/wysylka/modul.ts",
-          "line": 125,
+          "line": 127,
           "expression": "env.OMS_ETYKIETY_KATALOG",
           "kind": "statyczny",
           "via": "bezpośrednio"
@@ -3372,7 +3372,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/modul.ts:125"
+        "src/moduly/wysylka/modul.ts:127"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3395,7 +3395,7 @@
         {
           "id": "AST-072",
           "path": "src/moduly/wysylka/modul.ts",
-          "line": 107,
+          "line": 109,
           "expression": "env[klucz]",
           "kind": "dynamiczny",
           "via": "zamknięta mapa helpera"
@@ -3403,7 +3403,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/modul.ts:107"
+        "src/moduly/wysylka/modul.ts:109"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -3425,7 +3425,7 @@
         {
           "id": "AST-072",
           "path": "src/moduly/wysylka/modul.ts",
-          "line": 107,
+          "line": 109,
           "expression": "env[klucz]",
           "kind": "dynamiczny",
           "via": "zamknięta mapa helpera"
@@ -3433,7 +3433,7 @@
       ],
       "wywolaniaPosrednie": [],
       "sciezkaOdczytu": [
-        "src/moduly/wysylka/modul.ts:107"
+        "src/moduly/wysylka/modul.ts:109"
       ],
       "aktywacja": "włączenie właściciela w kompozycji",
       "wlaczoneWMainNaPinie": true,
@@ -5615,7 +5615,7 @@
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 107,
+      "line": 109,
       "expression": "env[klucz]",
       "names": [
         "OMS_PRZESYLKI_ODSTEP_MS",
@@ -6686,7 +6686,7 @@
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 33,
+      "line": 34,
       "expression": "env[klucz]",
       "key": null,
       "id": "AST-072",
@@ -6700,7 +6700,7 @@
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 43,
+      "line": 44,
       "expression": "env.OMS_ETYKIETY_DIR",
       "key": "OMS_ETYKIETY_DIR",
       "id": "AST-073",
@@ -6713,7 +6713,7 @@
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 43,
+      "line": 44,
       "expression": "env.OMS_ETYKIETY_KATALOG",
       "key": "OMS_ETYKIETY_KATALOG",
       "id": "AST-074",
@@ -7516,14 +7516,14 @@
     },
     {
       "path": "src/moduly/zamowienia/modul.ts",
-      "line": 63,
+      "line": 67,
       "expression": "env",
       "callee": "efektywnyTryb",
       "call": "efektywnyTryb(env)"
     },
     {
       "path": "src/moduly/zamowienia/modul.ts",
-      "line": 67,
+      "line": 71,
       "expression": "env",
       "callee": "konfiguracjaZamowien",
       "call": "konfiguracjaZamowien(env)"
@@ -7971,28 +7971,28 @@
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 126,
+      "line": 128,
       "expression": "env",
       "callee": "wczytajKurierow",
       "call": "wczytajKurierow(env)"
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 131,
+      "line": 133,
       "expression": "env",
       "callee": "efektywnyTryb",
       "call": "efektywnyTryb(env)"
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 132,
+      "line": 134,
       "expression": "env",
       "callee": "odstep",
       "call": "odstep(env, 'OMS_PRZESYLKI_ODSTEP_MS', 3600000)"
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "line": 133,
+      "line": 135,
       "expression": "env",
       "callee": "odstep",
       "call": "odstep(env, 'OMS_PODJAZDY_ODSTEP_MS', 600000)"
@@ -8358,7 +8358,7 @@
     },
     {
       "path": "src/moduly/wysylka/kurierzy.ts",
-      "sha256": "ad6fb20d8a78248b66eeed6873745f9a1e9cf2841c8bae3590c524fc37bda42c",
+      "sha256": "ec3aaa1c2a48fea984934816c1c444e7da711e9516e630c63a94d8eb92805233",
       "normalizacja": "LF"
     },
     {
@@ -8368,7 +8368,7 @@
     },
     {
       "path": "src/moduly/wysylka/modul.ts",
-      "sha256": "7d616394dd2514eb5bfe13d91e9bf66fbe95a07469bf0fc047b24c76fc1c3e8f",
+      "sha256": "364437c3e3cf9353264ac8d1496816868aec805f9f2c8582157f95e0b6db44a1",
       "normalizacja": "LF"
     },
     {
@@ -8719,7 +8719,7 @@
       },
       {
         "path": "src/moduly/wysylka/kurierzy.ts",
-        "sha256": "ad6fb20d8a78248b66eeed6873745f9a1e9cf2841c8bae3590c524fc37bda42c",
+        "sha256": "ec3aaa1c2a48fea984934816c1c444e7da711e9516e630c63a94d8eb92805233",
         "odczyty": [
           {
             "expression": "env[klucz]",
@@ -8749,7 +8749,7 @@
       },
       {
         "path": "src/moduly/wysylka/modul.ts",
-        "sha256": "7d616394dd2514eb5bfe13d91e9bf66fbe95a07469bf0fc047b24c76fc1c3e8f",
+        "sha256": "364437c3e3cf9353264ac8d1496816868aec805f9f2c8582157f95e0b6db44a1",
         "odczyty": [
           {
             "expression": "env[klucz]",
@@ -8864,7 +8864,7 @@
       },
       {
         "path": "src/moduly/wysylka/modul.ts",
-        "sha256": "7d616394dd2514eb5bfe13d91e9bf66fbe95a07469bf0fc047b24c76fc1c3e8f",
+        "sha256": "364437c3e3cf9353264ac8d1496816868aec805f9f2c8582157f95e0b6db44a1",
         "expression": "wczytajKurierow(env)"
       },
       {
@@ -9510,25 +9510,25 @@
       {
         "nazwa": "OMS_ETYKIETY_DIR",
         "sciezkaOdczytu": [
-          "src/moduly/wysylka/modul.ts:43"
+          "src/moduly/wysylka/modul.ts:44"
         ]
       },
       {
         "nazwa": "OMS_ETYKIETY_KATALOG",
         "sciezkaOdczytu": [
-          "src/moduly/wysylka/modul.ts:43"
+          "src/moduly/wysylka/modul.ts:44"
         ]
       },
       {
         "nazwa": "OMS_PRZESYLKI_ODSTEP_MS",
         "sciezkaOdczytu": [
-          "src/moduly/wysylka/modul.ts:33"
+          "src/moduly/wysylka/modul.ts:34"
         ]
       },
       {
         "nazwa": "OMS_PODJAZDY_ODSTEP_MS",
         "sciezkaOdczytu": [
-          "src/moduly/wysylka/modul.ts:33"
+          "src/moduly/wysylka/modul.ts:34"
         ]
       },
       {

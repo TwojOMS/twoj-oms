@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import ts from 'typescript';
+import { createFileSystem } from 'typescript/fs';
+import ts from './skladnia-ts.mjs';
 
 // Git checkout line endings differ between Windows and container builds.
 export const hash = (text) => createHash('sha256').update(String(text).replaceAll('\r\n', '\n')).digest('hex');
@@ -44,24 +45,30 @@ export function scanSources(sources, manifest) {
     for (const read of file.odczyty)
       if (!read.names.length || read.names.some((n) => !allNames.has(n)))
         throw Error('Niemapowane nazwy dynamicznego czytnika');
-  const options = { allowJs: true, noResolve: false, noLib: true, target: ts.ScriptTarget.Latest };
+  const options = {
+    allowJs: true,
+    noLib: true,
+    types: [],
+    target: ts.ScriptTarget.Latest,
+    module: ts.ModuleKind.ESNext,
+  };
   const virtual = new Map([...sources].map(([f, text]) => ['/' + f, text]));
-  const host = ts.createCompilerHost(options);
-  host.getCurrentDirectory = () => '/';
-  host.getSourceFile = (f, t) => (virtual.has(f) ? ts.createSourceFile(f, virtual.get(f), t, true) : undefined);
-  host.fileExists = (f) => virtual.has(f);
-  host.readFile = (f) => virtual.get(f);
-  host.resolveModuleNames = (names, containing) =>
-    names.map((name) => {
+  // Only relative imports between scanned files; packages and absent files stay unresolved.
+  const moduleResolver = ts.polaczenie().createModuleResolver(options, {
+    resolveModuleName(name, containingDirectory) {
       if (!name.startsWith('.')) return undefined;
-      const base = path.posix.normalize(path.posix.join(path.posix.dirname(containing), name));
+      const base = path.posix.normalize(path.posix.join(containingDirectory, name));
       const resolved = [base, base + '.ts', base + '.js', base + '/index.ts', base + '/index.js'].find((f) =>
         virtual.has(f),
       );
       return resolved ? { resolvedFileName: resolved } : undefined;
-    });
-  const program = ts.createProgram([...virtual.keys()], options, host),
-    checker = program.getTypeChecker();
+    },
+  });
+  const snapshot = ts.polaczenie().createSnapshot({
+    fileSystem: createFileSystem([...virtual]),
+    createPrograms: [{ rootFiles: [...virtual.keys()], compilerOptions: options, options: { moduleResolver } }],
+  });
+  const { program, checker } = snapshot.getProjects()[0];
   const aliases = new Map(),
     tainted = new Set(),
     taintedPatterns = new Set(),
@@ -129,7 +136,7 @@ export function scanSources(sources, manifest) {
     }
     return false;
   };
-  const files = program.getSourceFiles();
+  const files = program.getSourceFileNames().map((f) => program.getSourceFile(f));
   for (const sf of files)
     walk(sf, (n) => {
       if ((ts.isVariableDeclaration(n) || ts.isParameter(n)) && ts.isIdentifier(n.name) && n.initializer)
@@ -214,7 +221,7 @@ export function scanSources(sources, manifest) {
     });
     const fail = (n, reason) => errors.push({ ...location(n), reason });
     const approved = manifest.straznik?.plikiDynamiczne?.find((p) => p.path === fileName && p.sha256 === digest);
-    if (sf.parseDiagnostics.length) fail(sf, 'Błąd parsera');
+    if (program.getSyntacticDiagnostics(sf.fileName).length) fail(sf, 'Błąd parsera');
     walk(sf, (n) => {
       if (ts.isPropertyAssignment(n) && root(n.initializer) && prop(n.name) !== 'env')
         fail(n, 'Env zapisane w nieprzeanalizowanym kontenerze');

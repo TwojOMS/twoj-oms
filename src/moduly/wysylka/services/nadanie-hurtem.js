@@ -2,6 +2,7 @@ import { dopiszLog } from '../../../oms/db/zamowienia.js';
 import { adresOdbiorcy } from '../../../domena/adres-odbiorcy.js';
 import { czyPobranie, kwotaPobrania } from '../../../domena/wysylka.js';
 import { komunikatDlaOperatora } from '../../../domena/bledy.js';
+import { opisOdrzuceniaPlatnosci } from '../../../domena/platnosc-kuriera.js';
 import { wstawEtykieteDoKolejki } from './kolejka-po-nadaniu.js';
 
 /**
@@ -33,6 +34,9 @@ export function createNadanieHurtem({ db, nadanie, teraz = () => Date.now(), kol
     const udane = [];
     const nieudane = [];
     const nietkniete = [];
+    // Kurierzy, którzy w tej partii odrzucili płatność: każda następna paczka u nich skończyłaby
+    // się kolejną nieopłaconą przesyłką, więc usługa nadania odmawia jej przed kurierem.
+    const kurieryBezPlatnosci = new Set();
     for (let i = 0; i < lista.length; i += 1) {
       const { z, paczka } = lista[i];
       // Pierwsza próba ZAWSZE (`i > 0`): partia, która nie zrobiła nic, jest gorsza niż
@@ -63,7 +67,18 @@ export function createNadanieHurtem({ db, nadanie, teraz = () => Date.now(), kol
           komentarz: 'nadanie zbiorcze z listy zamówień',
           adres: adresOdbiorcy(z),
           drukowac,
+          kurieryBezPlatnosci,
         });
+        // Przesyłka istnieje u kuriera, ale nieopłacona — to porażka, nie „w trakcie”.
+        if (w?.kodOdrzuconejPlatnosci) {
+          kurieryBezPlatnosci.add(w.kurier);
+          nieudane.push({
+            id: z.id,
+            numer: z.numer,
+            powod: `płatność u kuriera odrzucona: ${opisOdrzuceniaPlatnosci(w.kodOdrzuconejPlatnosci)}`,
+          });
+          continue;
+        }
         // InPost bywa asynchroniczny: przesyłka JEST, numeru jeszcze nie ma. To nie porażka,
         // ale też nie numer — i nie ma jeszcze etykiety, którą dałoby się wstawić do kolejki.
         if (!w?.numerListu) {

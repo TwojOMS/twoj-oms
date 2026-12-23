@@ -4,7 +4,7 @@
 // Dane zmyślone; inFakt na atrapie, TwojeFaktury w trybie próby — żadne żądanie nie wychodzi do sieci.
 import { describe, it, expect, vi } from 'vitest';
 import { tmpdir } from 'node:os';
-import { PDFDocument, PDFName, PDFArray, PDFDict, PDFString, PDFHexString } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFArray, PDFDict, PDFString, PDFHexString } from '@cantoo/pdf-lib';
 import PDFKit from 'pdfkit';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { modulRdzen } from '../../../src/moduly/rdzen/modul.ts';

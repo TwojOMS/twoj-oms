@@ -29,6 +29,8 @@ export const OCZEKIWANE_ZEGARY = [
   ['automatyzacje', 60000],
   // Ponawianie statusu po błędzie przejściowym Allegro/sklepu (co 15 min).
   ['ponawianieStatusow', 900000],
+  // Wysyłka statusów do kanałów z kolejki (co 2 s).
+  ['wysylkaStatusow', 2000],
   // Odczyt zgłoszeń zwrotu z kanałów (co 15 min, także zaraz po starcie).
   ['pollerZwrotow', 900000],
   // Migawka powiadomień (co minutę, plus raz zaraz po starcie).

@@ -89,7 +89,11 @@
               <% }); %>
             </ul>
             <% if (g.wynik) { %>
-              <p>Podjazd: <%= opisStanu(g.wynik.stan) %><% if (zUmowyDpd(g) && g.wynik.pickup_id) { %> · numer zlecenia DPD: <%= g.wynik.pickup_id %><% } %> · <a href="/przesylki/podjazdy/<%= g.wynik.id %>">sprawdź zlecenie</a></p>
+              <% if (!zUmowyDpd(g) && ['zarezerwowany', 'oczekuje'].includes(g.wynik.stan)) { %>
+                <p data-podjazd-odswiez="<%= g.wynik.id %>" data-podjazd-tryb="podglad">Podjazd: <span class="podjazdy-stan" data-podjazd-stan><span class="wir" aria-hidden="true"></span><span data-podjazd-tekst>Wysłano do Allegro — oczekiwanie na potwierdzenie</span></span> · <a href="/przesylki/podjazdy/<%= g.wynik.id %>">sprawdź zlecenie</a></p>
+              <% } else { %>
+                <p<% if (g.wynik.stan === 'potwierdzony') { %> class="stan-ok"<% } else if (g.wynik.stan === 'odrzucony') { %> class="stan-zle"<% } %>>Podjazd: <%= opisStanu(g.wynik.stan) %><% if (zUmowyDpd(g) && g.wynik.pickup_id) { %> · numer zlecenia DPD: <%= g.wynik.pickup_id %><% } %> · <a href="/przesylki/podjazdy/<%= g.wynik.id %>">sprawdź zlecenie</a></p>
+              <% } %>
             <% } else if (!g.terminy.length && zUmowyDpd(g)) { %>
               <p>Brak godzin odbioru DPD na wybrany dzień.</p>
             <% } else if (!g.terminy.length) { %>
@@ -170,7 +174,17 @@
       <% }); %>
     <% } %>
     <% if (faza === 'wynik') { %>
-      <p>Stan: <strong><%= opisStanu(wynik.stan) %></strong></p>
+      <% var oczekujacy = !zUmowyDpd(wynik) && ['zarezerwowany', 'oczekuje'].includes(wynik.stan); %>
+      <div<% if (oczekujacy) { %> data-podjazd-odswiez="<%= wynik.id %>" data-podjazd-tryb="wynik"<% } %>>
+      <% if (oczekujacy) { %>
+        <p>Stan: <strong class="podjazdy-stan" data-podjazd-stan><span class="wir" aria-hidden="true"></span><span data-podjazd-tekst>Wysłano do Allegro — oczekiwanie na potwierdzenie</span></strong></p>
+      <% } else if (wynik.stan === 'potwierdzony') { %>
+        <p>Stan: <strong class="stan-ok">Potwierdzony</strong></p>
+      <% } else if (wynik.stan === 'odrzucony') { %>
+        <p>Stan: <strong class="stan-zle">Odrzucony</strong></p>
+      <% } else { %>
+        <p>Stan: <strong><%= opisStanu(wynik.stan) %></strong></p>
+      <% } %>
       <% if (zUmowyDpd(wynik)) { %>
         <%# DPD nie udostępnia odczytu zamówienia kuriera — bez ponownego sprawdzania. %>
         <p>Przewoźnik: DPD — umowa własna</p>
@@ -181,19 +195,25 @@
           <dl><dt>Zlecenie w OMS</dt><dd><%= wynik.command_id %></dd></dl>
         </details>
       <% } else { %>
-        <% if (wynik.pickup_carrier) { %><p>Odbierze: <%= nazwaKuriera(wynik.pickup_carrier) %></p><% } %>
-        <% if (wynik.blad_opis) { %><p class="stan-zle"><%= wynik.blad_opis %></p><% } %>
+        <p data-podjazd-kurier<% if (!wynik.pickup_carrier) { %> hidden<% } %>><% if (wynik.pickup_carrier) { %>Odbierze: <%= nazwaKuriera(wynik.pickup_carrier) %><% } %></p>
+        <p class="stan-zle" data-podjazd-blad<% if (!wynik.blad_opis) { %> hidden<% } %>><%= wynik.blad_opis || '' %></p>
         <details class="podjazdy-szczegoly">
           <summary>Szczegóły techniczne</summary>
-          <dl>
+          <dl data-podjazd-szczegoly-lista>
             <dt>Komenda Allegro</dt><dd><%= wynik.command_id %></dd>
             <% if (wynik.pickup_id) { %><dt>ID podjazdu</dt><dd><%= wynik.pickup_id %></dd><% } %>
             <% if (wynik.carrier_pickup_id) { %><dt>ID u przewoźnika</dt><dd><%= wynik.carrier_pickup_id %></dd><% } %>
           </dl>
         </details>
-        <p><a class="btn btn--cichy" href="/przesylki/podjazdy/<%= wynik.id %>">Sprawdź ponownie</a></p>
+        <% if (wynik.stan !== 'potwierdzony' && wynik.stan !== 'odrzucony') { %>
+          <p data-podjazd-ponow><a class="btn btn--cichy" href="/przesylki/podjazdy/<%= wynik.id %>">Sprawdź ponownie</a></p>
+        <% } %>
       <% } %>
+      </div>
     <% } %>
   </div>
 </div>
 </section>
+<% var odswiezanie = (faza === 'podglad' && grupy.some(function(g) { return g.wynik && !zUmowyDpd(g) && ['zarezerwowany', 'oczekuje'].includes(g.wynik.stan); }))
+  || (faza === 'wynik' && !zUmowyDpd(wynik) && ['zarezerwowany', 'oczekuje'].includes(wynik.stan)); %>
+<% if (odswiezanie) { %><script type="module" src="<%= zasob('podjazdy-odswiezanie.js') %>"></script><% } %>

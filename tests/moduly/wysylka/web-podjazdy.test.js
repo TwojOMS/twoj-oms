@@ -211,7 +211,7 @@ it('po zleceniu jednej grupy wraca do podglądu z wynikiem i pozostałym formula
   const ekran = await app.inject({ method: 'GET', url: zlec.headers.location, headers: auth });
   expect(ekran.statusCode).toBe(200);
   expect(ekran.body).toContain('Allegro Kurier DPD');
-  expect(ekran.body).toContain('Podjazd: Czeka na potwierdzenie');
+  expect(ekran.body).toContain('Wysłano do Allegro — oczekiwanie na potwierdzenie');
   expect(ekran.body).toContain('Allegro One Kurier');
   expect(ekran.body.match(/action="\/przesylki\/podjazdy\/zlec"/g)).toHaveLength(1);
   await app.close();
@@ -621,4 +621,145 @@ it('wynik podjazdu: stan po polsku, identyfikatory w szczegółach technicznych'
   );
   expect(r.body).not.toContain('Potwierdzenie podjazdu nie jest jeszcze potwierdzeniem');
   await app.close();
+});
+
+const GRUPA_PODGLADU = {
+  id: 'g1',
+  kanal: 'allegro_swietlik',
+  etykieta: 'Allegro One Kurier',
+  kurierOdbierajacy: 'ALLEGRO_ONE_KURIER',
+  moznaZlecac: false,
+  przesylki: [{ numerListu: 'AO-9' }],
+  terminy: [{ date: '2026-09-23', minTime: '13:00', maxTime: '17:00' }],
+};
+const podgladZ = (grupa) => ({
+  id: 'podglad-9',
+  data: '2026-09-23',
+  adres: ADRES_LAMP,
+  wygasaAt: '2026-09-23T12:00:00Z',
+  wygasl: false,
+  grupy: [{ ...GRUPA_PODGLADU, ...grupa }],
+});
+async function ekranPodgladu(grupa) {
+  const podjazdy = { pobierzPodglad: vi.fn(() => podgladZ(grupa)) };
+  const app = serwerLamp(openOmsDb(), podjazdy);
+  const r = await app.inject({ method: 'GET', url: '/przesylki/podjazdy/podglad/podglad-9', headers: auth });
+  await app.close();
+  expect(r.statusCode).toBe(200);
+  return r.body;
+}
+
+it('stan podjazdu: JSON z wynikiem sprawdzenia, 404 dla złego ID i 401 bez uwierzytelnienia', async () => {
+  const podjazdy = {
+    sprawdz: vi.fn(async ({ id }) => {
+      if (id === 77) throw new Error('Nieznane zlecenie podjazdu.');
+      return {
+        id,
+        stan: 'potwierdzony',
+        pickup_id: 'odbior-1',
+        carrier_pickup_id: 'przewoznik-1',
+        pickup_carrier: 'ALLEGRO_ONE_KURIER',
+        blad_opis: null,
+      };
+    }),
+  };
+  const app = serwerLamp(openOmsDb(), podjazdy);
+  const ok = await app.inject({ method: 'GET', url: '/przesylki/podjazdy/5/stan', headers: auth });
+  expect(ok.statusCode).toBe(200);
+  expect(podjazdy.sprawdz).toHaveBeenCalledWith({ id: 5 });
+  expect(ok.json()).toEqual({
+    id: 5,
+    stan: 'potwierdzony',
+    opisStanu: 'Potwierdzony',
+    koncowy: true,
+    pickupId: 'odbior-1',
+    carrierPickupId: 'przewoznik-1',
+    pickupCarrier: 'ALLEGRO_ONE_KURIER',
+    nazwaKuriera: 'Allegro One Kurier',
+    bladOpis: null,
+  });
+  expect((await app.inject({ method: 'GET', url: '/przesylki/podjazdy/abc/stan', headers: auth })).statusCode).toBe(
+    404,
+  );
+  expect((await app.inject({ method: 'GET', url: '/przesylki/podjazdy/0/stan', headers: auth })).statusCode).toBe(404);
+  const brak = await app.inject({ method: 'GET', url: '/przesylki/podjazdy/77/stan', headers: auth });
+  expect(brak.statusCode).toBe(404);
+  expect(brak.json()).toEqual({ blad: 'Nieznane zlecenie podjazdu.' });
+  expect((await app.inject({ method: 'GET', url: '/przesylki/podjazdy/5/stan' })).statusCode).toBe(401);
+  await app.close();
+});
+
+it('stan podjazdu: oczekujący nie jest końcowy, inny błąd to 400', async () => {
+  const podjazdy = {
+    sprawdz: vi
+      .fn()
+      .mockResolvedValueOnce({ id: 6, stan: 'oczekuje' })
+      .mockRejectedValueOnce(new Error('Konto Allegro jest niedostępne.')),
+  };
+  const app = serwerLamp(openOmsDb(), podjazdy);
+  const a = await app.inject({ method: 'GET', url: '/przesylki/podjazdy/6/stan', headers: auth });
+  expect(a.json()).toMatchObject({ stan: 'oczekuje', koncowy: false, nazwaKuriera: null, pickupId: null });
+  const b = await app.inject({ method: 'GET', url: '/przesylki/podjazdy/6/stan', headers: auth });
+  expect(b.statusCode).toBe(400);
+  expect(b.json()).toEqual({ blad: 'Konto Allegro jest niedostępne.' });
+  await app.close();
+});
+
+it('podgląd: oczekujący podjazd Allegro odświeża się sam, pozostałe grupy bez odświeżania', async () => {
+  const oczekuje = await ekranPodgladu({ wynik: { id: 7, stan: 'oczekuje' } });
+  expect(oczekuje).toContain('data-podjazd-odswiez="7"');
+  expect(oczekuje).toContain('data-podjazd-tryb="podglad"');
+  expect(oczekuje).toContain('<span class="wir"');
+  expect(oczekuje).toContain('Wysłano do Allegro — oczekiwanie na potwierdzenie');
+  expect(oczekuje).toContain('podjazdy-odswiezanie.js');
+  expect(oczekuje).toMatch(/<script type="module" src="[^"]*podjazdy-odswiezanie\.js[^"]*"><\/script>/);
+  const dpd = await ekranPodgladu({ rodzaj: 'dpd_umowa', wynik: { id: 8, stan: 'oczekuje', pickup_id: 'D-1' } });
+  const potwierdzony = await ekranPodgladu({ wynik: { id: 9, stan: 'potwierdzony' } });
+  for (const html of [dpd, potwierdzony]) {
+    expect(html).not.toContain('data-podjazd-odswiez');
+    expect(html).not.toContain('class="wir"');
+    expect(html).not.toContain('podjazdy-odswiezanie.js');
+  }
+  expect(potwierdzony).toContain('stan-ok');
+  const odrzucony = await ekranPodgladu({ wynik: { id: 10, stan: 'odrzucony' } });
+  expect(odrzucony).toContain('stan-zle');
+  expect(odrzucony).not.toContain('data-podjazd-odswiez');
+});
+
+async function ekranWyniku(wynik) {
+  const app = serwerLamp(openOmsDb(), { sprawdz: vi.fn(async () => ({ command_id: 'komenda-1', ...wynik })) });
+  const r = await app.inject({ method: 'GET', url: `/przesylki/podjazdy/${wynik.id}`, headers: auth });
+  await app.close();
+  expect(r.statusCode).toBe(200);
+  return r.body;
+}
+
+it('wynik: oczekujący ma wskaźnik i „Sprawdź ponownie”, końcowe stany ich nie mają', async () => {
+  const oczekuje = await ekranWyniku({ id: 3, stan: 'oczekuje' });
+  expect(oczekuje).toContain('data-podjazd-odswiez="3"');
+  expect(oczekuje).toContain('data-podjazd-tryb="wynik"');
+  expect(oczekuje).toContain('<span class="wir"');
+  expect(oczekuje).toContain('Sprawdź ponownie');
+  expect(oczekuje).toContain('data-podjazd-szczegoly-lista');
+  expect(oczekuje).toContain('podjazdy-odswiezanie.js');
+  expect(oczekuje).toMatch(/<script type="module" src="[^"]*podjazdy-odswiezanie\.js[^"]*"><\/script>/);
+  const potwierdzony = await ekranWyniku({ id: 4, stan: 'potwierdzony', pickup_id: 'odbior-1' });
+  const odrzucony = await ekranWyniku({ id: 5, stan: 'odrzucony', blad_opis: 'Allegro odrzuciło zlecenie.' });
+  for (const html of [potwierdzony, odrzucony]) {
+    expect(html).not.toContain('data-podjazd-odswiez');
+    expect(html).not.toContain('class="wir"');
+    expect(html).not.toContain('Sprawdź ponownie');
+    expect(html).not.toContain('podjazdy-odswiezanie.js');
+  }
+  expect(potwierdzony).toContain('<strong class="stan-ok">Potwierdzony</strong>');
+  expect(odrzucony).toContain('<strong class="stan-zle">Odrzucony</strong>');
+  const nieznany = await ekranWyniku({ id: 6, stan: 'nieznany' });
+  expect(nieznany).toContain('Sprawdź ponownie');
+  expect(nieznany).not.toContain('data-podjazd-odswiez');
+});
+
+it('wynik: DPD z umową własną nie odświeża się ani nie ma „Sprawdź ponownie”', async () => {
+  const html = await ekranWyniku({ id: 11, stan: 'oczekuje', przewoznik: 'dpd_umowa', pickup_id: 'D-1' });
+  expect(html).not.toContain('data-podjazd-odswiez');
+  expect(html).not.toContain('Sprawdź ponownie');
 });

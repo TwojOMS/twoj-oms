@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Socket } from 'node:net';
 import dns from 'node:dns/promises';
 import { tmpdir } from 'node:os';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { zbudujOms } from '../../src/oms/bootstrap.ts';
 import { zapiszZamowienie } from '../../src/oms/db/zamowienia.js';
 

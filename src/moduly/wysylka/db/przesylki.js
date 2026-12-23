@@ -7,6 +7,7 @@ import {
   numerZAllegro,
 } from '../../../domena/przesylka-stan.js';
 import { panelKuriera } from '../../../domena/moduly-kurierow.ts';
+import { zapiszLubOdpusc } from './zapisz-lub-odpusc.js';
 
 const teraz = () => new Date().toISOString();
 
@@ -80,6 +81,10 @@ function opisKolizji(zywa) {
       'Przesyłka do tego zamówienia JUŻ ISTNIEJE u kuriera — czeka tylko na numer listu. ' +
       'Nie nadawaj jej drugi raz: kliknij „Sprawdź ponownie" przy paczce na karcie zamówienia.'
     );
+  }
+  // Przesyłka istnieje u kuriera, tylko nieopłacona: nowe nadanie utworzyłoby drugą.
+  if (stan === 'platnosc_odrzucona') {
+    return `Przesyłka do tego zamówienia istnieje u kuriera z odrzuconą płatnością (identyfikator ${zywa.id_przesylki_kuriera}).`;
   }
   if (stan === 'do_wyjasnienia') {
     return (
@@ -271,6 +276,44 @@ export function oznaczTworzonaUKuriera(db, id, { idPrzesylkiKuriera, opis = null
     "UPDATE przesylki SET status = 'w_trakcie', id_przesylki_kuriera = ?, blad_opis = ?, odpowiedz_surowa = ?," +
       ' adres_uzyty = COALESCE(?, adres_uzyty) WHERE id = ?',
   ).run(naIdentyfikator(idPrzesylkiKuriera), opis, surowa, adresUzyty, id);
+  // Kolumny dokłada migracja modułu wysyłki; na bazie samego rdzenia brak kolumny nie przerywa zapisu.
+  zapiszLubOdpusc(() =>
+    db
+      .prepare(
+        'UPDATE przesylki SET platnosc_odrzucona = NULL, platnosc_odrzucona_at = NULL WHERE id = ? AND platnosc_odrzucona IS NOT NULL',
+      )
+      .run(id),
+  );
+}
+
+// Kurier przyjął przesyłkę, ale odrzucił jej opłatę. Status zostaje 'w_trakcie', więc wiersz
+// trzyma miejsce w indeksie częściowym — przesyłka istnieje u kuriera i nie wolno nadać drugiej.
+/**
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {number} id
+ * @param {{ idPrzesylkiKuriera?: string | number | null, kod: string, at?: string | null, opis?: string | null,
+ *   surowa?: string | null, adresUzyty?: string | null }} dane
+ */
+export function oznaczPlatnoscOdrzucona(
+  db,
+  id,
+  { idPrzesylkiKuriera, kod, at = null, opis = null, surowa = null, adresUzyty = null },
+) {
+  db.prepare(
+    "UPDATE przesylki SET status = 'w_trakcie', id_przesylki_kuriera = ?, platnosc_odrzucona = ?," +
+      ' platnosc_odrzucona_at = ?, blad_opis = ?, odpowiedz_surowa = ?, adres_uzyty = COALESCE(?, adres_uzyty)' +
+      ' WHERE id = ?',
+  ).run(naIdentyfikator(idPrzesylkiKuriera), kod, at, opis, surowa, adresUzyty, id);
+}
+
+// Nieudana próba opłaty lub anulowania: stan przesyłki bez zmian, zostaje tylko opis próby.
+/**
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {number} id
+ * @param {string} opis
+ */
+export function zapiszProbeOplaty(db, id, opis) {
+  db.prepare('UPDATE przesylki SET blad_opis = ? WHERE id = ?').run(opis, id);
 }
 
 // Blad zwalnia miejsce pod ponowienie — inaczej zamowienie zostaloby bez paczki na zawsze.
@@ -458,6 +501,7 @@ export function odblokujPrzesylke(db, przesylkaId, { numerListu = null, opis } =
           'tej samej przesyłki, zamiast tworzyć drugą.',
       );
     }
+    if (stan === 'platnosc_odrzucona') throw bladOperatora(opisKolizji(p));
     if (stan === 'do_wyjasnienia') {
       throw bladOperatora(
         `Ta przesyłka jest już opisana jako „do wyjaśnienia" (list ${p.numer_listu}) — odblokowywać nie ma czego. ` +
@@ -671,6 +715,8 @@ export function createZapytania(db) {
     zakonczPrzesylke: (...args) => zakonczPrzesylke(db, ...args),
     zapiszIdPrzesylkiKuriera: (...args) => zapiszIdPrzesylkiKuriera(db, ...args),
     oznaczTworzonaUKuriera: (...args) => oznaczTworzonaUKuriera(db, ...args),
+    oznaczPlatnoscOdrzucona: (...args) => oznaczPlatnoscOdrzucona(db, ...args),
+    zapiszProbeOplaty: (...args) => zapiszProbeOplaty(db, ...args),
     oznaczBlad: (...args) => oznaczBlad(db, ...args),
     oznaczDoWyjasnienia: (...args) => oznaczDoWyjasnienia(db, ...args),
     zapiszBladSync: (...args) => zapiszBladSync(db, ...args),

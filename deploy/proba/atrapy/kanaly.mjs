@@ -153,6 +153,9 @@ function kategorieWoo(produkty) {
   return [...wg.values(), ...KATEGORIE_WOO_DODATKOWE.map((k) => ({ ...k }))].sort((a, b) => a.id - b.id);
 }
 
+/** Czas, po którym atrapa sklepu Woo potwierdza zapis statusu w piaskownicy i demo (widać postęp odesłania). */
+export const OPOZNIENIE_STATUSU_WOO_ATRAPY_MS = 1500;
+
 /** Atrapa klienta Woo (createWooClient) jednego sklepu. */
 export function createAtrapaWoo({
   db,
@@ -160,8 +163,11 @@ export function createAtrapaWoo({
   log = (...t) => console.log(...t),
   env = process.env,
   uprawnienia = 'zapis',
+  opoznienieStatusuMs = 0,
+  co429 = 0,
 }) {
   wymagajTrybuProby(env, 'atrapa sklepu Woo');
+  let wywolanUstawStatus = 0;
   const tylkoOdczyt = uprawnienia === 'odczyt';
   const wolnyKatalog = env.ATRAPA_WOO_WOLNY_KATALOG === 'tak';
   db.exec(SCHEMAT);
@@ -321,6 +327,10 @@ export function createAtrapaWoo({
       return { id: Date.now(), note: tresc, customer_note: false, date_created_gmt: new Date().toISOString() };
     },
     async ustawStatus(id, status) {
+      wywolanUstawStatus += 1;
+      if (opoznienieStatusuMs > 0) await odczekaj(opoznienieStatusuMs);
+      if (co429 > 0 && wywolanUstawStatus % co429 === 0)
+        throw bladOperatora('Sklep odpowiedział 429: za dużo żądań', { status: 429, retryAfterS: 3 });
       ślad(`status zamówienia ${id} → ${status}`);
       return { id: Number(id), status };
     },
@@ -1116,7 +1126,13 @@ export function createAtrapaAllegro({
  * Komplet atrap kanałów demo: klienci dla `nadpisania` (kanaly.klienciSklepow / kanaly.klienciKanalow) i konfiguracja
  * kanałów taka, jaką moduł kanałów zbudowałby z kluczami (bez nich `config.sklepy` jest pusty, a magazyn odmawia kanałów).
  */
-export function zbudujAtrapyKanalow({ db, config, log, env = process.env }) {
+export function zbudujAtrapyKanalow({
+  db,
+  config,
+  log,
+  env = process.env,
+  opoznienieStatusuWooMs = OPOZNIENIE_STATUSU_WOO_ATRAPY_MS,
+}) {
   wymagajTrybuProby(env, 'atrapy kanałów');
   const sklepy = KANALY.filter((k) => k.typ === 'woo').map((k) => k.klucz);
   const konta = KONTA_ALLEGRO_DEMO;
@@ -1137,7 +1153,12 @@ export function zbudujAtrapyKanalow({ db, config, log, env = process.env }) {
         refreshWygasaAt: '2099-02-01T00:00:00Z',
       });
     }
-  const klienciSklepow = Object.fromEntries(sklepy.map((kanal) => [kanal, createAtrapaWoo({ db, kanal, log, env })]));
+  const klienciSklepow = Object.fromEntries(
+    sklepy.map((kanal) => [
+      kanal,
+      createAtrapaWoo({ db, kanal, log, env, opoznienieStatusuMs: opoznienieStatusuWooMs }),
+    ]),
+  );
   const klienciKanalow = Object.fromEntries(
     konta.map((kanal) => [kanal, createAtrapaAllegro({ db, kanal, log, env })]),
   );

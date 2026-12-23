@@ -16,16 +16,16 @@
     "sprawdz": "npm run typy && npm run format:sprawdz && node scripts/straznik-migracji.mjs && node scripts/straznik-konfiguracji.mjs && node scripts/straznik-kanalow.mjs && node scripts/straznik-kurierow.mjs && node scripts/straznik-sekretow.mjs && npm test"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
     "@fastify/basic-auth": "6.3.1",
     "@fastify/formbody": "9.0.2",
-    "@fastify/multipart": "10.1.9",
+    "@fastify/multipart": "10.1.10",
     "@fastify/static": "11.0.0",
     "@fastify/view": "12.0.1",
     "ejs": "7.0.2",
-    "fastify": "5.12.8",
-    "nodemailer": "10.6.3",
-    "pdf-lib": "1.17.1",
-    "pdfkit": "0.19.1"
+    "fastify": "5.12.10",
+    "nodemailer": "10.6.8",
+    "pdfkit": "0.21.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -33,7 +33,7 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "prettier": "3.9.10",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

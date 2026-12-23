@@ -173,6 +173,7 @@ describe('dane zachowują dzisiejsze tablice', () => {
         nadanieAsynchroniczne: true,
         sledzenie: 'wlasne',
         etykieta: { zpl: true, zplPrzyNadaniu: true },
+        platnoscZSalda: true,
       },
       allegro_wza: {
         pobranie: 'umowa',

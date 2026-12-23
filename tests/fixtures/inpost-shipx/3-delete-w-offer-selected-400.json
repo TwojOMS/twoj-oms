@@ -1,0 +1,10 @@
+{
+  "status": 400,
+  "error": "invalid_action",
+  "message": "shipment_status_incorrect",
+  "details": {
+    "action": "cancel",
+    "shipment_status": "offer_selected",
+    "shipment_id": 3100000001
+  }
+}

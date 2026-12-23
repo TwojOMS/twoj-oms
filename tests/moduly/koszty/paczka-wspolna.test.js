@@ -10,7 +10,7 @@ import {
   PDFString,
   PDFHexString,
   decodePDFRawStream,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { createModulKoszty } from '../../../src/moduly/koszty/modul.ts';
 import { createPaczkaDlaBiura } from '../../../src/moduly/koszty/services/paczka-dla-biura.js';

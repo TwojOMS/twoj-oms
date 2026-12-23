@@ -12,6 +12,10 @@ import type { MapaKurierow } from './kurierzy.ts';
 export type KurierNadania = Omit<Kurier, 'sprawdzPrzesylke' | 'statusPrzesylki'> & {
   sprawdzPrzesylke?: (id: string, zamowienie?: Pick<ZamowienieDoWysylki, 'sklep'>) => Promise<WynikNadania>;
   statusPrzesylki?: (numer: string, kontekst?: { kanal?: string; carrier?: string }) => Promise<unknown>;
+  /** Ponowny zakup przesyłki z odrzuconą płatnością (po zapisanym identyfikatorze). */
+  oplacPonownie?: (id: string, zamowienie?: Pick<ZamowienieDoWysylki, 'sklep'> | null) => Promise<WynikNadania>;
+  /** Usunięcie nieopłaconej przesyłki u kuriera. */
+  anulujNieoplacona?: (id: string) => Promise<{ anulowana: true; status: string }>;
   bezSledzenia?: boolean;
 };
 export type KurierSledzenia = {
@@ -42,6 +46,8 @@ export type OpcjePaczkiNadania = {
   drukowac?: boolean;
   /** Niedopłata, którą operator potwierdził na ekranie (kwota pobrania poniżej niej). */
   potwierdzonaNiedoplata?: string | null;
+  /** Nadanie zbiorcze: kurierzy, którzy w tej partii odrzucili płatność — kolejna paczka u nich jest pomijana. */
+  kurieryBezPlatnosci?: ReadonlySet<string>;
 };
 /** Metadane wyjątków rzucanych przez rzeczywiste adaptery kurierskie. */
 export type BladNadania = Error & {
@@ -49,6 +55,10 @@ export type BladNadania = Error & {
   numerListu?: string | null;
   shipmentId?: string | number | null;
   surowa?: string | null;
+  /** Paczka pominięta w partii, bo ten kurier odrzucił już płatność. */
+  pominietyPlatnosc?: boolean;
+  /** Błąd po zakupie przesyłki — opłata mogła przejść. */
+  poZakupie?: boolean;
 };
 export type ZapisPrzesylki = {
   numerListu?: string | null;

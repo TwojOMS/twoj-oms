@@ -18,7 +18,8 @@
 const czas = (z) => Date.parse(z?.occurredAt ?? '');
 
 /**
- * @param allegroDla `(kanal) => klient Allegro tego konta albo null`
+ * @param {{ allegroDla: (kanal: string) => { pobierzSledzenie(carrier: string, numerListu: string): Promise<unknown> } | null }} opcje
+ *   `allegroDla(kanal)` — klient Allegro tego konta albo null
  *
  * ⚠️ KONTO WYBIERA SIE PO KANALE ZAMOWIENIA, tak samo jak w createAllegroWzaClient.
  * Kanaly to OSOBNE konta Allegro (np. `allegro_a` i `allegro_b`), a zasob

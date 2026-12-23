@@ -19,6 +19,7 @@ import { MODULY_KURIEROW, type KluczKurieraNadania } from '../../../src/domena/m
 import { odmowaWProbie } from '../../../src/moduly/wysylka/modul.ts';
 import { wczytajKurierow, zbudujKurierow } from '../../../src/moduly/wysylka/kurierzy.ts';
 import { zplPrzyNadaniu } from '../../../src/moduly/wysylka/services/nadanie.js';
+import type { UmiejetnosciKuriera } from '../../../src/core/kontrakty.ts';
 
 const nadawca = {
   nazwa: 'Pracownia Półcień',
@@ -91,6 +92,18 @@ describe('FABRYKI_KURIEROW', () => {
     it('umowa „wlasna” ⇔ sprawdzPolaczenie (konfigurator sprawdza połączenie)', () => {
       expect(typeof adapter(k).sprawdzPolaczenie === 'function').toBe(opis.umowa === 'wlasna');
     });
+    it('platnoscZSalda ⇔ oplacPonownie i anulujNieoplacona', () => {
+      const a = adapter(k);
+      const zSalda = (opis.umiejetnosci as UmiejetnosciKuriera).platnoscZSalda === true;
+      expect(typeof a.oplacPonownie === 'function').toBe(zSalda);
+      expect(typeof a.anulujNieoplacona === 'function').toBe(zSalda);
+    });
+  });
+
+  it('płatność z salda umie wyłącznie InPost', () => {
+    expect(
+      kurierzyNadania.filter((k) => (MODULY_KURIEROW[k].umiejetnosci as UmiejetnosciKuriera).platnoscZSalda === true),
+    ).toEqual(['inpost']);
   });
 });
 
@@ -103,6 +116,12 @@ describe('odmowaWProbie(opis)', () => {
     const opis = MODULY_KURIEROW[k];
     it('ma dokładnie te nazwy metod co adapter (R3: bez sprawdzPrzesylke u DPD)', () => {
       expect(metody(odmowaWProbie(opis)({}) as Record<string, unknown>)).toEqual(metody(adapter(k)));
+    });
+    it('ponowna opłata i anulowanie nieopłaconej — tylko u kuriera z płatnością z salda', () => {
+      const o = odmowaWProbie(opis)({}) as Record<string, unknown>;
+      const zSalda = k === 'inpost';
+      expect(typeof o.oplacPonownie === 'function').toBe(zSalda);
+      expect(typeof o.anulujNieoplacona === 'function').toBe(zSalda);
     });
     it('każda metoda odrzuca tekstem z opisu i statusem 400', async () => {
       const o = odmowaWProbie(opis)({}) as Record<string, () => Promise<unknown>>;

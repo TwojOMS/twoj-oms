@@ -9,6 +9,8 @@ import {
   oznaczDoWyjasnienia,
   zapiszBladSync,
   oznaczTworzonaUKuriera,
+  oznaczPlatnoscOdrzucona,
+  zapiszProbeOplaty,
   pobierzPrzesylke,
   zapiszIdPrzesylkiKuriera,
 } from '../db/przesylki.js';
@@ -37,7 +39,7 @@ import {
 import { zl } from '../../../domena/kwoty.js';
 import { odczytajKwotePobrania } from '../../../domena/pobranie-nadania.js';
 import { umowyPobraniaFirmy } from '../db/umowy-pobrania.js';
-import { MODULY_KURIEROW, modulKuriera, metodaKuriera } from '../../../domena/moduly-kurierow.ts';
+import { MODULY_KURIEROW, modulKuriera, metodaKuriera, modulKurieraLubNull } from '../../../domena/moduly-kurierow.ts';
 import { stanPrzesylki } from '../../../domena/przesylka-stan.js';
 // ⚠️ OSOBNY `import` OBOK RE-EKSPORTU NIZEJ I TO NIE JEST DUBLOWANIE. `export { X } from '...'`
 // NIE wprowadza `X` do zasiegu modulu, a `createNadanie` uzywa tej stalej jako wartosci
@@ -240,6 +242,7 @@ export function createNadanie({
       pobranieNaTejPaczce = kolejnosc === 1,
       drukowac = false,
       potwierdzonaNiedoplata,
+      kurieryBezPlatnosci = new Set(),
     } = {},
   ) {
     /** @type {import('../nadanie-typy.ts').ZamowienieNadania | null} */
@@ -301,6 +304,13 @@ export function createNadanie({
 
     // Odmowa PRZED dotknieciem kuriera: nieznana metoda nie ma prawa wygenerowac listu.
     const { nazwa, klient } = wybierzKuriera(metodaUzyta, kurierzy);
+    // Nadanie zbiorcze: ten kurier odrzucił już w tej partii płatność, więc kolejne paczki
+    // skończyłyby tak samo — każda jako nieopłacona przesyłka u kuriera. Bez wiersza, bez kuriera.
+    if (kurieryBezPlatnosci.has(nazwa)) {
+      throw bladOperatora('nie nadano — płatność u kuriera odrzucona wcześniej w tej partii', {
+        pominietyPlatnosc: true,
+      });
+    }
     // ⚠️ ZAMIENNIK ZA POBRANIEM (paczka N > 1, zaznaczone pobranie na tej
     // paczce) — decyduje KURIER, nie formularz: wolno tylko kurierowi z `pobranieNaDosylce`
     // (DPD, InPost) i — przy 'adapter' — z wlaczona umowa firmy. Zamiennik to zawsze pobranie
@@ -559,12 +569,32 @@ export function createNadanie({
     // panel dotknie dysku. Klient DPD identyfikatora nie ma i ta linia go nie dotyczy.
     if (wynik.shipmentId) zapiszIdPrzesylkiKuriera(db, przesylka.id, wynik.shipmentId);
 
+    // Przesyłka istnieje u kuriera, ale nieopłacona — wiersz trzyma miejsce (drugiej nie wolno
+    // nadać), a wyjściem są „Opłać ponownie” i „Anuluj u kuriera” na karcie.
+    if (wynik.platnoscOdrzucona) {
+      const { kod, at } = wynik.platnoscOdrzucona;
+      oznaczPlatnoscOdrzucona(db, przesylka.id, {
+        idPrzesylkiKuriera: wynik.shipmentId,
+        kod,
+        at,
+        surowa: wynik.surowa ?? null,
+        adresUzyty: JSON.stringify(adresUzyty),
+      });
+      dopiszLog(db, zamowienieId, {
+        akcja: 'nadanie',
+        wynik: `PŁATNOŚĆ ODRZUCONA (przesyłka ${wynik.shipmentId}): ${kod}`,
+      });
+      return { numerListu: null, kodOdrzuconejPlatnosci: kod, idPrzesylkiKuriera: wynik.shipmentId, kurier: nazwa };
+    }
+
     // ⚠️ PRZESYLKA JEST, NUMERU JESZCZE NIE MA (InPost — tworzenie bywa asynchroniczne).
     // To NIE jest awaria i nie wolno jej tak zglaszac: nadanie sie UDALO, brakuje wylacznie
     // numeru, ktory kurier przyzna sam za chwile. Wiersz zostaje 'w_trakcie' z zapisanym
     // identyfikatorem — karta pokazuje wtedy „przesylka tworzona u kuriera" i przycisk
     // „Sprawdz ponownie", ktory te sama przesylke DOKONCZY (sprawdzPonownie nizej).
-    if (wynik.wTrakcieTworzenia) {
+    // Ta sama droga, gdy kurier oddał identyfikator bez numeru i bez żadnego znacznika:
+    // `dokonczNadanie` zapisałoby wtedy wiersz „nadana” z pustym numerem listu.
+    if (wynik.wTrakcieTworzenia || (wynik.shipmentId && !wynik.numerListu)) {
       oznaczTworzonaUKuriera(db, przesylka.id, {
         idPrzesylkiKuriera: wynik.shipmentId,
         surowa: wynik.surowa ?? null,
@@ -663,10 +693,28 @@ export function createNadanie({
       throw e;
     }
 
+    // Kurier odrzucił płatność tej przesyłki — dalsze sprawdzanie nic nie da; wyjściem są
+    // „Opłać ponownie” i „Anuluj u kuriera”. Adres zostaje ten z wiersza.
+    if (wynik.platnoscOdrzucona) {
+      const { kod, at } = wynik.platnoscOdrzucona;
+      oznaczPlatnoscOdrzucona(db, p.id, {
+        idPrzesylkiKuriera: p.id_przesylki_kuriera,
+        kod,
+        at,
+        surowa: wynik.surowa ?? null,
+      });
+      dopiszLog(db, p.zamowienie_id, {
+        akcja: 'nadanie.sprawdzenie',
+        wynik: `PŁATNOŚĆ ODRZUCONA (przesyłka ${p.id_przesylki_kuriera}): ${kod}`,
+      });
+      return { numerListu: null, kodOdrzuconejPlatnosci: kod };
+    }
+
     // Kurier wciąż nie przyznał numeru. Nic się nie stało — zapisujemy tylko świeżą
     // odpowiedź i kasujemy poprzedni opis błędu (jeśli był), żeby karta nie straszyła
-    // awarią, której już nie ma.
-    if (wynik.wTrakcieTworzenia) {
+    // awarią, której już nie ma. Ta sama droga dla wyniku bez numeru i bez znacznika — jak w `nadaj`:
+    // `dokonczNadanie` zapisałoby wiersz „nadana” z pustym numerem listu.
+    if (wynik.wTrakcieTworzenia || !wynik.numerListu) {
       oznaczTworzonaUKuriera(db, p.id, {
         idPrzesylkiKuriera: p.id_przesylki_kuriera,
         surowa: wynik.surowa ?? null,
@@ -691,6 +739,149 @@ export function createNadanie({
     return { numerListu: wynik.numerListu };
   }
 
+  // Przesyłki, na których trwa właśnie opłata albo anulowanie u kuriera. Jeden zbiór dla obu
+  // operacji: dwa kliknięcia naraz nie mogą ani zapłacić dwa razy, ani anulować w trakcie zakupu.
+  /** @type {Set<number>} */
+  const operacjeWToku = new Set();
+
+  /**
+   * Wspólny początek „Opłać ponownie” i „Anuluj u kuriera”: przesyłka z odrzuconą płatnością
+   * (a przy opłacie — zamówienie nieanulowane).
+   * @param {number} przesylkaId
+   * @param {{ oplata: boolean }} rodzaj
+   */
+  function przesylkaZOdrzuconaPlatnoscia(przesylkaId, { oplata }) {
+    const p = pobierzPrzesylke(db, przesylkaId);
+    if (!p) throw bladOperatora('Nie ma takiej przesyłki.');
+    const z = pobierzZamowienie(db, p.zamowienie_id);
+    if (oplata && z?.anulowane) throw bladOperatora('Zamówienie jest anulowane — nie wolno go nadać.');
+    if (stanPrzesylki(p) !== 'platnosc_odrzucona') throw bladOperatora('Ta przesyłka nie ma odrzuconej płatności.');
+    return { p, z };
+  }
+
+  /**
+   * @param {{ kurier: string }} p
+   * @param {string} czynnosc
+   */
+  const kurierNieObsluguje = (p, czynnosc) =>
+    bladOperatora(`Kurier ${modulKurieraLubNull(p.kurier)?.nazwa ?? 'kuriera'} nie obsługuje ${czynnosc}.`);
+
+  /** @param {number} id */
+  function zajmijPrzesylke(id) {
+    if (operacjeWToku.has(id)) throw bladOperatora('Operacja na tej przesyłce już trwa.');
+    operacjeWToku.add(id);
+  }
+
+  /**
+   * „OPŁAĆ PONOWNIE” — ponowny zakup przesyłki, która u kuriera istnieje z odrzuconą płatnością.
+   * Nie tworzy nowej przesyłki: klient działa wyłącznie na zapisanym identyfikatorze.
+   */
+  /** @param {number} przesylkaId */
+  async function oplacPonownie(przesylkaId) {
+    const { p, z } = przesylkaZOdrzuconaPlatnoscia(przesylkaId, { oplata: true });
+    const klient = kurierzy?.[p.kurier];
+    if (!klient || !('oplacPonownie' in klient) || typeof klient.oplacPonownie !== 'function') {
+      throw kurierNieObsluguje(p, 'ponownej opłaty');
+    }
+    zajmijPrzesylke(p.id);
+    try {
+      dopiszLog(db, p.zamowienie_id, {
+        akcja: 'nadanie.oplata',
+        wynik: `ponowna opłata przesyłki ${p.id_przesylki_kuriera}`,
+      });
+      let wynik;
+      try {
+        wynik = await klient.oplacPonownie(p.id_przesylki_kuriera, z);
+      } catch (przyczyna) {
+        const e = /** @type {import('../nadanie-typy.ts').BladNadania} */ (przyczyna);
+        if (e.numerListu) {
+          // Numer listu przyznany, padło coś dalej — jak w sprawdzPonownie: numer jest cenniejszy niż PDF.
+          oznaczDoWyjasnienia(db, p.id, {
+            numerListu: e.numerListu,
+            opis: e.message,
+            surowa: e.surowa ?? null,
+            adresUzyty: p.adres_uzyty ?? null,
+            idPrzesylkiKuriera: p.id_przesylki_kuriera,
+          });
+        } else if (e.poZakupie) {
+          // Zakup mógł przejść — wiersz wraca na „Sprawdź ponownie” zamiast proponować drugą opłatę.
+          oznaczTworzonaUKuriera(db, p.id, {
+            idPrzesylkiKuriera: p.id_przesylki_kuriera,
+            opis: e.message,
+            surowa: e.surowa ?? null,
+          });
+        } else {
+          zapiszProbeOplaty(db, p.id, e.message);
+        }
+        dopiszLog(db, p.zamowienie_id, { akcja: 'nadanie.oplata', wynik: `BŁĄD: ${e.message}` });
+        throw e;
+      }
+
+      if (wynik.platnoscOdrzucona) {
+        const { kod, at } = wynik.platnoscOdrzucona;
+        oznaczPlatnoscOdrzucona(db, p.id, {
+          idPrzesylkiKuriera: p.id_przesylki_kuriera,
+          kod,
+          at,
+          surowa: wynik.surowa ?? null,
+        });
+        dopiszLog(db, p.zamowienie_id, { akcja: 'nadanie.oplata', wynik: `PŁATNOŚĆ ODRZUCONA: ${kod}` });
+        return { numerListu: null, kodOdrzuconejPlatnosci: kod };
+      }
+      if (wynik.wTrakcieTworzenia || !wynik.numerListu) {
+        oznaczTworzonaUKuriera(db, p.id, {
+          idPrzesylkiKuriera: p.id_przesylki_kuriera,
+          surowa: wynik.surowa ?? null,
+        });
+        dopiszLog(db, p.zamowienie_id, { akcja: 'nadanie.oplata', wynik: 'OPŁACONA, czeka na numer' });
+        return { numerListu: null, wTrakcieTworzenia: true };
+      }
+      dopiszLog(db, p.zamowienie_id, { akcja: 'nadanie.oplata', wynik: `OK (list ${wynik.numerListu})` });
+      // Adres z wiersza — paczka jedzie tam, dokąd ją nadano, jak w sprawdzPonownie.
+      await dokonczNadanie({
+        z: /** @type {import('../nadanie-typy.ts').ZamowienieNadania} */ (z),
+        przesylkaId: p.id,
+        kurier: p.kurier,
+        wynik,
+        adresUzytyJson: p.adres_uzyty ?? null,
+      });
+      return { numerListu: wynik.numerListu };
+    } finally {
+      operacjeWToku.delete(p.id);
+    }
+  }
+
+  /**
+   * „ANULUJ U KURIERA” — usunięcie nieopłaconej przesyłki u kuriera. Po sukcesie wiersz
+   * przechodzi w 'blad', co zwalnia miejsce pod nowe nadanie. Anulowane zamówienie wolno anulować.
+   */
+  /** @param {number} przesylkaId */
+  async function anulujUKuriera(przesylkaId) {
+    const { p } = przesylkaZOdrzuconaPlatnoscia(przesylkaId, { oplata: false });
+    const klient = kurierzy?.[p.kurier];
+    if (!klient || !('anulujNieoplacona' in klient) || typeof klient.anulujNieoplacona !== 'function') {
+      throw kurierNieObsluguje(p, 'anulowania nieopłaconej przesyłki');
+    }
+    zajmijPrzesylke(p.id);
+    try {
+      let wynik;
+      try {
+        wynik = await klient.anulujNieoplacona(p.id_przesylki_kuriera);
+      } catch (przyczyna) {
+        const e = /** @type {import('../nadanie-typy.ts').BladNadania} */ (przyczyna);
+        zapiszProbeOplaty(db, p.id, e.message);
+        dopiszLog(db, p.zamowienie_id, { akcja: 'nadanie.anulowanie', wynik: `BŁĄD: ${e.message}` });
+        throw e;
+      }
+      const opis = `anulowana u kuriera (przesyłka ${p.id_przesylki_kuriera}, status ${wynik.status})`;
+      oznaczBlad(db, p.id, opis);
+      dopiszLog(db, p.zamowienie_id, { akcja: 'nadanie.anulowanie', wynik: opis });
+      return wynik;
+    } finally {
+      operacjeWToku.delete(p.id);
+    }
+  }
+
   // paczkaDomyslna wystawiona na zewnatrz, zeby ekran nadania (GET /zamowienia/:id/nadaj)
   // mogl nia wypelnic formularz — TA SAMA stala, nie druga kopia w widoku.
   // Przycisk „Spróbuj ponownie” przy nieudanej notatce — tu, bo tylko nadanie ma klientów sklepów.
@@ -698,5 +889,14 @@ export function createNadanie({
     ponowNotatkeNadania({ db, klienci, klienciKanalow }, przesylkaId);
 
   const anulujNumerKanalu = (/** @type {number} */ id) => przekazNumerKanalu({ db, klienci, klienciKanalow }, id, true);
-  return { nadaj, sprawdzPonownie, ponowNotatke, anulujNumerKanalu, paczkaDomyslna, gotowe: () => true };
+  return {
+    nadaj,
+    sprawdzPonownie,
+    oplacPonownie,
+    anulujUKuriera,
+    ponowNotatke,
+    anulujNumerKanalu,
+    paczkaDomyslna,
+    gotowe: () => true,
+  };
 }

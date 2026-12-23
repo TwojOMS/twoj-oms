@@ -85,8 +85,8 @@ afterEach(async () => {
 async function uruchom(o: { bezProform?: boolean; katalog?: string } = {}) {
   const katalog = o.katalog ?? mkdtempSync(join(tmpdir(), 'oms-prz031-'));
   const siec = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Sieć zewnętrzna zabroniona w teście'));
-  const sync = { odeslijStatus: vi.fn(async () => undefined) };
-  const nadpisania: Record<string, unknown> = { 'zamowienia.syncSklep': sync };
+  const sync = { zlec: vi.fn((_ids: number[], _o: { kto: string }) => null) };
+  const nadpisania: Record<string, unknown> = { 'zamowienia.wysylkaStatusow': sync };
   // Dopuszczone zleceniem: nadpisanie istniejącej usługi na null wyłącznie dla gałęzi 503.
   if (o.bezProform) nadpisania['faktury.proforma'] = null;
   const z = await zbudujOms({ env: envBazowe(katalog), teraz: ZEGAR, nadpisania });
@@ -528,22 +528,22 @@ describe('proformy — realna usługa, realny PDF, numeracja', () => {
   });
 });
 
-describe('oznaczWRealizacji — idempotencja, odmowy, delegacja syncSklep', () => {
-  it('indywidualne → w realizacji; powtórka nie zmienia czasu ani logu; delegacja do syncSklep', async () => {
+describe('oznaczWRealizacji — idempotencja, odmowy, delegacja do kolejki odesłań', () => {
+  it('indywidualne → w realizacji; powtórka nie zmienia czasu ani logu; delegacja do kolejki odesłań', async () => {
     const { db, oms, sync } = await uruchom();
     const { id, numer } = zalozZKarty(db);
     const w1 = await oms.oznaczWRealizacji(id);
     expect(w1).toEqual({ zmienione: true, numer, status: 'w_realizacji' });
     const czas = Z.pobierzZamowienie(db, id).w_realizacji_at;
     expect(czas).toBeTruthy();
-    expect(sync.odeslijStatus).toHaveBeenCalledWith(id);
+    expect(sync.zlec).toHaveBeenCalledWith([id], { kto: 'automat' });
     const w2 = await oms.oznaczWRealizacji(id);
     expect(w2).toEqual({ zmienione: true, numer, status: 'w_realizacji' });
     expect(Z.pobierzZamowienie(db, id).w_realizacji_at).toBe(czas);
     const logi = db.prepare("SELECT wynik FROM log WHERE zamowienie_id = ? AND akcja = 'status.automat'").all(id);
     expect(logi).toHaveLength(1);
     expect(logi[0].wynik).toMatch(/zaakceptował projekt/);
-    expect(sync.odeslijStatus).toHaveBeenCalledTimes(2);
+    expect(sync.zlec).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -563,7 +563,7 @@ describe('oznaczWRealizacji — idempotencja, odmowy, delegacja syncSklep', () =
       const po = Z.pobierzZamowienie(db, id);
       expect(po.w_realizacji_at).toBe(przed.w_realizacji_at);
       expect(po.wyslane_at).toBe(przed.wyslane_at);
-      expect(sync.odeslijStatus).not.toHaveBeenCalled();
+      expect(sync.zlec).not.toHaveBeenCalled();
       const logi = db.prepare("SELECT wynik FROM log WHERE zamowienie_id = ? AND akcja = 'status.automat'").all(id);
       expect(logi.map((l: any) => l.wynik).join('\n')).toMatch(/ODMOWA/);
     },
@@ -580,7 +580,7 @@ describe('oznaczWRealizacji — idempotencja, odmowy, delegacja syncSklep', () =
       origin: baseUrl,
     });
     zPowodem(r, /Nie ma takiego zamówienia/);
-    expect(sync.odeslijStatus).not.toHaveBeenCalled();
+    expect(sync.zlec).not.toHaveBeenCalled();
   });
 });
 
@@ -644,7 +644,7 @@ describe('autoryzacja, CSRF i uprawnienie api', () => {
     expect(liczbaZamowien(db)).toBe(1);
     expect(PF.proformyZamowienia(db, id)).toHaveLength(0);
     expect(Z.pobierzZamowienie(db, id).w_realizacji_at).toBeFalsy();
-    expect(sync.odeslijStatus).not.toHaveBeenCalled();
+    expect(sync.zlec).not.toHaveBeenCalled();
     await expect(oms.createFromCard(cialoKarty('karta-csrf'))).resolves.toMatchObject({ konflikt: false });
     expect(liczbaZamowien(db)).toBe(2);
   });

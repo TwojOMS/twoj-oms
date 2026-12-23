@@ -46,8 +46,15 @@ async function zestaw(v1, { proformy = true, kanal = true } = {}) {
       })
     : null;
   const syncSklep = { odeslijStatus: vi.fn(async () => {}) };
-  const { app } = nowyPanel({ db, proforma, syncSklep, env: { OMS_KANAL_INDYWIDUALNY: kanal ? '1' : '0' } });
-  const z = { app, db, katalog, dokumenty, syncSklep };
+  const wysylkaStatusow = { zlec: vi.fn(() => null) };
+  const { app } = nowyPanel({
+    db,
+    proforma,
+    syncSklep,
+    nadpisania: { 'zamowienia.wysylkaStatusow': wysylkaStatusow },
+    env: { OMS_KANAL_INDYWIDUALNY: kanal ? '1' : '0' },
+  });
+  const z = { app, db, katalog, dokumenty, syncSklep, wysylkaStatusow };
   zestawy.push(z);
   await app.ready();
   const kontoId = zalozKonto(db, { login: 'tester', imie: 'Tester', haslo: 'h', admin: true, rola: 'administrator' });
@@ -121,7 +128,8 @@ it('w realizacji: identyczny skutek, idempotencja i wywołanie usługi synchroni
     expect(r.json().wRealizacjiAt).toBeTruthy();
     const drugi = await z.wolaj(`/zamowienia/${ids[i]}/w-realizacji`, {});
     expect(drugi.json()).toEqual(r.json());
-    expect(z.syncSklep.odeslijStatus).toHaveBeenCalledWith(ids[i]);
+    expect(z.wysylkaStatusow.zlec).toHaveBeenCalledWith([ids[i]], { kto: 'automat' });
+    expect(z.syncSklep.odeslijStatus).not.toHaveBeenCalled();
     wyniki.push(bezZmiennych(r.json()));
   }
   expect(wyniki[1]).toEqual(wyniki[0]);

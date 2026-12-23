@@ -120,6 +120,15 @@ flowchart TD
     `src/moduly/zamowienia/migracje/0001-indeks-listy.ts`); `odswiez` przelicza brudne zamówienia regułami
     `src/domena/klasyfikacja-listy.js`, `strona` i `liczniki` odpowiadają z indeksu.
 
+### Droga statusu do kanału
+
+Zmiana statusu w panelu zapisuje się w OMS od razu, a odesłanie do kanału (sklep, Allegro, ERLI) dzieje się w tle:
+żądanie dopisuje wiersz do kolejki `odeslania_statusow` i nie czeka na odpowiedź kanału. Usługa
+`src/moduly/zamowienia/services/wysylka-statusow.js` wykonuje wiersze z limitem równoległych wywołań na kanał. Gdy kanał
+odpowie 429, 503 albo 508, robi przerwę (z czasem z `Retry-After`, jeśli kanał go poda), a wiersz wraca do kolejki z
+późniejszym `nastepna_proba_at`. Po restarcie niewysłane wiersze czekają w bazie i są wykonywane dalej; przerwa kanału
+żyje tylko w pamięci procesu, więc po restarcie najwyżej jedna odpowiedź 429 ustawia ją od nowa.
+
 ### Ekran listy
 
 14. `src/moduly/zamowienia/modul.ts` — moduł `zamowienia`; w `trasy` tworzy kontekst `createKontekstZamowien`

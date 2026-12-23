@@ -251,23 +251,28 @@ describe('trasy karty — odeslanie statusu do sklepu', () => {
     await app.ready();
   });
   const wyslij = (url, payload) => app.inject({ method: 'POST', url, headers: naglowek, payload });
+  // Odesłanie do kanału idzie kolejką w tle — asercje stanu kanału dopiero po jej przebiegu.
+  const przebieg = async (a = app) => (await a.usluga('zamowienia', 'wysylkaStatusow')).przebieg();
 
   it('zmiana statusu na „Wyslane" przestawia zamowienie w sklepie na „completed"', async () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(4601), {});
     const r = await wyslij(`/zamowienia/${id}/status`, { status: 'wyslane' });
     expect(r.statusCode).toBe(302);
+    await przebieg();
     expect(woo.ustawStatus).toHaveBeenCalledWith(4601, 'completed');
   });
 
   it('zmiana na „W realizacji" sklepu NIE dotyka', async () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(4602), {});
     await wyslij(`/zamowienia/${id}/status`, { status: 'w_realizacji' });
+    await przebieg();
     expect(woo.ustawStatus).not.toHaveBeenCalled();
   });
 
   it('rejestracja paczki nadanej POZA panelem tez przestawia sklep (ustawia wyslane_at)', async () => {
     const id = zapiszZamowienie(db, 'pro', zmapowane(4603), {});
     await wyslij(`/zamowienia/${id}/przesylki/reczna`, { numer_listu: '0000123456789A' });
+    await przebieg();
     expect(woo.ustawStatus).toHaveBeenCalledWith(4603, 'completed');
   });
 
@@ -286,6 +291,7 @@ describe('trasy karty — odeslanie statusu do sklepu', () => {
     });
     expect(r.statusCode).toBe(302);
     expect(pobierzZamowienie(db2, id).wyslane_at).toBeTruthy();
+    await przebieg(app2);
 
     const karta = await app2.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
     expect(karta.body).toContain('Sklep nie przyjął statusu');
@@ -300,6 +306,7 @@ describe('trasy karty — odeslanie statusu do sklepu', () => {
 
     const r = await wyslij(`/zamowienia/${id}/sync-sklep`, {});
     expect(r.statusCode).toBe(302);
+    await przebieg();
     expect(woo.ustawStatus).toHaveBeenCalledWith(4605, 'completed');
     expect(pobierzZamowienie(db, id).sync_woo_blad).toBeNull();
   });
@@ -461,6 +468,8 @@ describe('trasy — zamówienie z Allegro nie wiesza sprawy nie do załatwienia'
     await app.ready();
   });
   const wyslij = (url, payload) => app.inject({ method: 'POST', url, headers: naglowek, payload });
+  // Odesłanie idzie kolejką w tle — bez przebiegu asercja „nie wysłano” przechodziłaby pusto.
+  const przebieg = async () => (await app.usluga('zamowienia', 'wysylkaStatusow')).przebieg();
   const zKanalu = (zrodloId) =>
     zapiszZamowienie(
       db,
@@ -477,6 +486,7 @@ describe('trasy — zamówienie z Allegro nie wiesza sprawy nie do załatwienia'
     const id = zKanalu(100300400);
     const r = await wyslij(`/zamowienia/${id}/status`, { status: 'wyslane' });
     expect(r.statusCode).toBe(302);
+    await przebieg();
     expect(pobierzZamowienie(db, id).wyslane_at).toBeTruthy();
     expect(woo.ustawStatus).not.toHaveBeenCalled();
     expect(pobierzZamowienie(db, id).sync_woo_blad).toBeNull();
@@ -485,6 +495,7 @@ describe('trasy — zamówienie z Allegro nie wiesza sprawy nie do załatwienia'
   it('karta zamówienia z Allegro nie pokazuje paska „Sklep nie przyjął statusu"', async () => {
     const id = zKanalu(100300401);
     await wyslij(`/zamowienia/${id}/status`, { status: 'wyslane' });
+    await przebieg();
     const karta = await app.inject({ method: 'GET', url: `/zamowienia/${id}`, headers: naglowek });
     expect(karta.body).not.toContain('Sklep nie przyjął statusu');
   });
@@ -499,6 +510,7 @@ describe('trasy — zamówienie z Allegro nie wiesza sprawy nie do załatwienia'
     const r = await wyslij('/zamowienia/masowe/status', { id: [String(kanal), String(sklep)], status: 'wyslane' });
 
     expect(r.statusCode).toBe(302);
+    await przebieg();
     expect(woo.ustawStatus).toHaveBeenCalledTimes(1);
     expect(woo.ustawStatus).toHaveBeenCalledWith(4801, 'completed');
     expect(pobierzZamowienie(db, kanal).wyslane_at).toBeTruthy();
@@ -511,6 +523,7 @@ describe('trasy — zamówienie z Allegro nie wiesza sprawy nie do załatwienia'
     const id = zKanalu(100300403);
     const r = await wyslij(`/zamowienia/${id}/przesylki/reczna`, { numer_listu: '0000123456789A' });
     expect(r.statusCode).toBe(302);
+    await przebieg();
     expect(woo.ustawStatus).not.toHaveBeenCalled();
     expect(pobierzZamowienie(db, id).sync_woo_blad).toBeNull();
   });
@@ -520,6 +533,7 @@ describe('trasy — zamówienie z Allegro nie wiesza sprawy nie do załatwienia'
     db.prepare("UPDATE zamowienia SET wyslane_at = '2026-08-03T10:00:00' WHERE id = ?").run(id);
     const r = await wyslij(`/zamowienia/${id}/sync-sklep`, {});
     expect(r.statusCode).toBe(302);
+    await przebieg();
     expect(woo.ustawStatus).not.toHaveBeenCalled();
     expect(pobierzZamowienie(db, id).sync_woo_blad).toBeNull();
   });
@@ -607,5 +621,99 @@ describe('opis miejsca w logu i w śladzie błędu', () => {
     });
     await createSyncSklep({ db, klienci: {}, klienciKanalow: { allegro_swietlik: zly } }).odeslijStatus(id);
     expect(pobierzZamowienie(db, id).sync_woo_blad).toContain('nie dojechał do Allegro');
+  });
+});
+
+describe('wynik odesłania niesie kod HTTP i przerwę dla kolejki', () => {
+  let db;
+  beforeEach(() => {
+    db = openOmsDb(':memory:');
+  });
+
+  const zeSklepu = (id) => {
+    const wewn = zapiszZamowienie(db, 'pro', zmapowane(id), {});
+    db.prepare("UPDATE zamowienia SET wyslane_at = '2026-07-31T10:00:00' WHERE id = ?").run(wewn);
+    return wewn;
+  };
+  const zKanalu = (zrodloId) => {
+    const wewn = zapiszZamowienie(
+      db,
+      'allegro_polcien',
+      zmapowane(zrodloId, {
+        zrodlo_id: String(zrodloId),
+        metoda_wysylki: 'allegro_dpd',
+        status_woo: 'READY_FOR_PROCESSING',
+      }),
+      {},
+    );
+    db.prepare("UPDATE zamowienia SET wyslane_at = '2026-08-05T12:00:00' WHERE id = ?").run(wewn);
+    return wewn;
+  };
+  const blad = (tresc, pola) => Object.assign(new Error(tresc), pola);
+
+  it('Allegro: 429 z `retryAfterS 9` przy zapisie → kod 429, przerwa 9 s', async () => {
+    const id = zKanalu('CF-931');
+    const kanal = {
+      pobierzStanRealizacji: vi.fn(async () => 'PROCESSING'),
+      ustawStatusRealizacji: vi.fn(async () => {
+        throw blad('Allegro: HTTP 429 przy /order/checkout-forms/CF-931/fulfillment', { status: 429, retryAfterS: 9 });
+      }),
+    };
+    const wynik = await createSyncSklep({ db, klienci: {}, klienciKanalow: { allegro_polcien: kanal } }).odeslijStatus(
+      id,
+    );
+    expect(wynik).toEqual({
+      wyslany: null,
+      blad: 'Allegro: HTTP 429 przy /order/checkout-forms/CF-931/fulfillment',
+      kod: 429,
+      retryAfterS: 9,
+    });
+  });
+
+  it('Allegro: 503 przy odczycie stanu → kod 503, przerwa z nagłówka', async () => {
+    const id = zKanalu('CF-932');
+    const kanal = {
+      pobierzStanRealizacji: vi.fn(async () => {
+        throw blad('Allegro: HTTP 503 przy /order/checkout-forms/CF-932/fulfillment', { status: 503, retryAfterS: 4 });
+      }),
+      ustawStatusRealizacji: vi.fn(),
+    };
+    const wynik = await createSyncSklep({ db, klienci: {}, klienciKanalow: { allegro_polcien: kanal } }).odeslijStatus(
+      id,
+    );
+    expect(wynik).toMatchObject({ wyslany: null, kod: 503, retryAfterS: 4 });
+    expect(kanal.ustawStatusRealizacji).not.toHaveBeenCalled();
+  });
+
+  it('`retryAfterMs 2500` (ERLI) → przerwa 3 s', async () => {
+    const id = zeSklepu(4931);
+    const woo = {
+      ustawStatus: vi.fn(async () => {
+        throw blad('ERLI: limit żądań (429).', { status: 429, kod: 'ERLI_429', retryAfterMs: 2500 });
+      }),
+    };
+    const wynik = await createSyncSklep({ db, klienci: { pro: woo } }).odeslijStatus(id);
+    expect(wynik).toEqual({ wyslany: null, blad: 'ERLI: limit żądań (429).', kod: 429, retryAfterS: 3 });
+  });
+
+  it('błąd bez kodu i bez przerwy → `kod` i `retryAfterS` puste', async () => {
+    const id = zeSklepu(4932);
+    const woo = { ustawStatus: vi.fn().mockRejectedValue(new Error('Sklep nieosiągalny: sklep.invalid: błąd sieci')) };
+    const wynik = await createSyncSklep({ db, klienci: { pro: woo } }).odeslijStatus(id);
+    expect(wynik).toEqual({
+      wyslany: null,
+      blad: 'Sklep nieosiągalny: sklep.invalid: błąd sieci',
+      kod: null,
+      retryAfterS: null,
+    });
+  });
+
+  it('sukces — bez pól `kod` i `retryAfterS`', async () => {
+    const id = zeSklepu(4933);
+    const wynik = await createSyncSklep({
+      db,
+      klienci: { pro: { ustawStatus: vi.fn().mockResolvedValue({}) } },
+    }).odeslijStatus(id);
+    expect(wynik).toEqual({ wyslany: 'completed' });
   });
 });

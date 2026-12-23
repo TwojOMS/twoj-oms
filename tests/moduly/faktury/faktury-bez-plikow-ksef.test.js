@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { PDFDocument, PDFName, PDFDict } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { modulRdzen } from '../../../src/moduly/rdzen/modul.ts';
 import { createModulFaktury } from '../../../src/moduly/faktury/modul.ts';

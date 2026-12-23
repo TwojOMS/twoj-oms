@@ -12,6 +12,10 @@ const pliki = execFileSync('git', ['ls-files'], { cwd: KORZEN, encoding: 'utf8' 
   .split('\n')
   .filter((p) => /(^|\/)Dockerfile[^/]*$/.test(p));
 const PRZYPIETY = /^FROM node:24-bookworm-slim@sha256:([0-9a-f]{64})$/;
+// Skrót indeksu wieloarchitekturowego (amd64 + arm64) i NODE_VERSION z konfiguracji tego obrazu.
+// Zmiana obrazu bazowego = zmiana obu wartości tutaj i w każdym Dockerfile naraz.
+const SKROT = '57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202';
+const WERSJA = '24.24.0';
 
 describe('obraz bazowy Node', () => {
   // Lista plików pochodzi z git ls-files, więc nowy Dockerfile trafia pod strażnika sam.
@@ -33,10 +37,11 @@ describe('obraz bazowy Node', () => {
         skroty.add(m[1]);
       }
     }
-    expect([...skroty]).toHaveLength(1);
+    expect([...skroty]).toEqual([SKROT]);
   });
 
   it('komentarz w obrazie klienta podaje wersję Node przypiętego skrótu', () => {
     expect(dockerfile('deploy/klient/Dockerfile')).toMatch(/^# Wersja obrazu bazowego: Node 24\.\d+\.\d+\.$/m);
+    expect(dockerfile('deploy/klient/Dockerfile')).toContain(`# Wersja obrazu bazowego: Node ${WERSJA}.\n`);
   });
 });

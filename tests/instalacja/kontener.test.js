@@ -158,6 +158,28 @@ describe('compose i obraz klienta', () => {
     }
     expect(d).toContain('COPY deploy/klient/kopia.mjs ./deploy/klient/kopia.mjs');
   });
+
+  // Obraz instaluje `npm ci --omit=dev` z locka — wersje z poprawkami bezpieczeństwa muszą być w nim przypięte.
+  it('lock obrazu: zależności runtime w wersjach z poprawkami, semver bez ReDoS', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
+    const oczekiwane = {
+      fastify: '5.12.10',
+      '@fastify/multipart': '10.1.10',
+      nodemailer: '10.6.8',
+    };
+    for (const [nazwa, wersja] of Object.entries(oczekiwane)) {
+      expect(pkg.dependencies[nazwa], nazwa).toBe(wersja);
+      expect(lock.packages[`node_modules/${nazwa}`].version, nazwa).toBe(wersja);
+    }
+    const liczby = (w) => w.split('.').map(Number);
+    const semvery = Object.entries(lock.packages).filter(([p]) => /(^|\/)node_modules\/semver$/.test(p));
+    expect(semvery.length).toBeGreaterThan(0);
+    for (const [p, { version }] of semvery) {
+      const [a, b, c] = liczby(version);
+      expect(a > 7 || (a === 7 && (b > 8 || (b === 8 && c >= 6))), `${p}@${version}`).toBe(true);
+    }
+  });
 });
 
 describe('pierwszy start w kontenerze (instalacja-kontener.mjs)', () => {

@@ -1,18 +1,17 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zapiszZamowienie, pobierzZamowienie } from '../../../src/oms/db/zamowienia.js';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 import { createSyncSklep } from '../../../src/moduly/zamowienia/services/sync-sklep.js';
-import { ROWNOLEGLE_ODESLANIA } from '../../../src/moduly/zamowienia/lista.js';
 
-// Przy atrapie opóźnionej o 2 s sekwencyjne odsyłanie statusów dla kilkudziesięciu zamówień trwa minuty.
-// Akcja masowa odsyła statusy z limitem współbieżności — różne zamówienia nie zależą od siebie,
-// a w obrębie JEDNEGO zamówienia kolejność (odczyt Allegro → zapis) zostaje ta sama, bo robi ją `odeslijStatus`.
+// Akcja masowa zapisuje status w panelu i tylko ZLECA odesłanie do kanałów (kolejka w tle).
+// Odpowiedź nie czeka na sklep: klient sklepu jest tu wstrzymany do ręcznego zwolnienia, a żądanie
+// ma wrócić, zanim ktokolwiek go zwolni.
 
 const config = { auth: { user: 'adam', pass: 'x' } };
 const naglowek = { authorization: 'Basic ' + Buffer.from('adam:x').toString('base64'), origin: 'http://localhost' };
 const poller = { stan: () => ({ ostatni_przebieg_at: null, ostatni_blad: null }) };
-const spij = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 const zmapowane = (id, nad = {}) => ({
   zrodlo_id: id,
@@ -40,129 +39,117 @@ const zmapowane = (id, nad = {}) => ({
   ...nad,
 });
 
-// Klient z licznikiem: ile wywołań trwa NARAZ i w jakiej kolejności zaczynały się i kończyły.
-function licznik() {
-  const s = { teraz: 0, maks: 0, zdarzenia: [] };
-  const owin =
-    (nazwa, fn, ms = 40) =>
-    async (...a) => {
-      s.teraz++;
-      s.maks = Math.max(s.maks, s.teraz);
-      s.zdarzenia.push(`${nazwa}:${a[0]}:start`);
-      try {
-        await spij(ms);
-        return await fn(...a);
-      } finally {
-        s.teraz--;
-        s.zdarzenia.push(`${nazwa}:${a[0]}:koniec`);
-      }
-    };
-  return { s, owin };
-}
+/** Ściga obietnicę z zegarem: wygrywa żądanie albo napis „zegar”. */
+const zdazy = (obietnica, ms = 2000) => {
+  let t;
+  return Promise.race([obietnica, new Promise((ok) => (t = setTimeout(() => ok('zegar'), ms)))]).finally(() =>
+    clearTimeout(t),
+  );
+};
 
-describe('akcja masowa „Zmień status” — odesłanie do sklepu/Allegro z limitem współbieżności', () => {
-  let db, app, woo, allegro, l;
-  const zbuduj = async () => {
-    app = buildOmsServer({
-      db,
-      config,
-      poller,
-      syncSklep: createSyncSklep({ db, klienci: { sklep_a: woo }, klienciKanalow: { allegro_a: allegro } }),
-    });
-    await app.ready();
-  };
-  beforeEach(() => {
+describe('akcja masowa „Zmień status” — status w panelu od razu, do kanałów kolejką w tle', () => {
+  let db, app, woo, zwolnij, rozwiazane;
+  beforeEach(async () => {
     db = openOmsDb(':memory:');
-    l = licznik();
-    woo = { ustawStatus: vi.fn(l.owin('woo', async (id, status) => ({ id, status }))) };
-    const stan = new Map();
-    allegro = {
-      pobierzStanRealizacji: vi.fn(l.owin('get', async (id) => stan.get(String(id)) ?? 'PROCESSING')),
-      ustawStatusRealizacji: vi.fn(
-        l.owin('put', async (id, st) => {
-          stan.set(String(id), st);
-          return null;
-        }),
-      ),
+    rozwiazane = 0;
+    const blokada = new Promise((ok) => {
+      zwolnij = ok;
+    });
+    woo = {
+      ustawStatus: vi.fn(async (id, status) => {
+        await blokada;
+        rozwiazane++;
+        return { id, status };
+      }),
     };
+    app = buildOmsServer({ db, config, poller, syncSklep: createSyncSklep({ db, klienci: { sklep_a: woo } }) });
+    await app.ready();
+  });
+  afterEach(async () => {
+    zwolnij();
+    await app.close();
   });
   const wyslij = (payload) =>
     app.inject({ method: 'POST', url: '/zamowienia/masowe/status', headers: naglowek, payload });
-  const zeSklepu = (n) => Array.from({ length: n }, (_, i) => zapiszZamowienie(db, 'sklep_a', zmapowane(5000 + i), {}));
+  const zeSklepu = (n, nad = {}) =>
+    Array.from({ length: n }, (_, i) => zapiszZamowienie(db, 'sklep_a', zmapowane(5000 + i, nad), {}));
+  const wiersze = () => db.prepare('SELECT zamowienie_id, partia, stan, kto FROM odeslania_statusow').all();
+  const przebieg = async () => (await app.usluga('zamowienia', 'wysylkaStatusow')).przebieg();
 
-  it('limit jest mały (3–4): nie zalewa API sklepu ani Allegro', () => {
-    expect(ROWNOLEGLE_ODESLANIA).toBeGreaterThanOrEqual(3);
-    expect(ROWNOLEGLE_ODESLANIA).toBeLessThanOrEqual(4);
-  });
+  it('30 zamówień: 302 z partią, zanim sklep odpowie; po zwolnieniu wszystkie wysłane', async () => {
+    const ids = zeSklepu(30);
 
-  it('12 zamówień ze sklepu: wysyłki idą równolegle, ale nigdy więcej niż limit naraz — i każde dojeżdża', async () => {
-    await zbuduj();
-    const ids = zeSklepu(12);
-    const t = performance.now();
-    const r = await wyslij({ id: ids.map(String), status: 'wyslane' });
-    const ms = performance.now() - t;
+    const r = await zdazy(wyslij({ id: ids.map(String), status: 'wyslane' }));
 
+    expect(r).not.toBe('zegar');
+    expect(woo.ustawStatus.mock.calls.length).toBeLessThanOrEqual(8);
+    expect(rozwiazane).toBe(0);
     expect(r.statusCode).toBe(302);
-    expect(woo.ustawStatus).toHaveBeenCalledTimes(12);
-    // Liczby wprost, nie stała z kodu: na starym kodzie test ma paść na „1 naraz”, a nie na braku eksportu.
-    expect(l.s.maks).toBeGreaterThanOrEqual(3);
-    expect(l.s.maks).toBeLessThanOrEqual(4);
-    // Po kolei: 12 × 40 ms = 480 ms samego czekania na sklep. Z limitem 4: 3 rundy ≈ 120 ms (+ baza i serwer).
-    expect(ms).toBeLessThan(12 * 40 * 0.75);
-    for (const id of ids) expect(pobierzZamowienie(db, id).sync_woo_blad).toBeNull();
+    expect(r.headers.location).toMatch(new RegExp(`^/\\?odeslanie=${UUID}$`));
+    const partia = r.headers.location.split('odeslanie=')[1];
+    const w = wiersze();
+    expect(w).toHaveLength(30);
+    expect(w.every((x) => x.partia === partia && x.stan === 'czeka' && x.kto === 'adam')).toBe(true);
+    for (const id of ids) expect(pobierzZamowienie(db, id).wyslane_at).toBeTruthy();
+
+    zwolnij();
+    await przebieg();
+    expect(wiersze().filter((x) => x.stan === 'wyslane')).toHaveLength(30);
+    expect(woo.ustawStatus).toHaveBeenCalledTimes(30);
   });
 
-  // Kolejność na ekranie wyniku = kolejność listy (od najnowszego, tu: 5006 przed 5002), tak jak przy wysyłce po kolei.
-  // 5006 odpada WOLNO, 5002 od razu — wynik zbierany „kto pierwszy skończył” odwróciłby tę kolejność.
-  it('błąd jednego zamówienia nie zatrzymuje reszty, a ekran wyniku wypisuje nieudane w kolejności listy', async () => {
-    await zbuduj();
-    const ids = zeSklepu(8);
-    const zle = new Set([5002, 5006]);
-    woo.ustawStatus.mockImplementation(async (id, status) => {
-      await spij(id === 5006 ? 150 : 5);
-      if (zle.has(id)) throw new Error(`sklep odrzucił ${id}`);
-      return { id, status };
-    });
+  it('powrót z filtrami dostaje partię po „&”', async () => {
+    const ids = zeSklepu(2);
+    const r = await zdazy(wyslij({ id: ids.map(String), status: 'wyslane', powrot: '/?strona=2' }));
+    expect(r).not.toBe('zegar');
+    expect(r.statusCode).toBe(302);
+    expect(r.headers.location).toMatch(new RegExp(`^/\\?strona=2&odeslanie=${UUID}$`));
+  });
 
-    const r = await wyslij({ id: ids.map(String), status: 'wyslane' });
+  it('z pominiętymi: ekran wyniku, link „← Zamówienia” prowadzi z partią, zapisane w „Status zmieniony”', async () => {
+    const ids = zeSklepu(3);
+    const anulowane = zapiszZamowienie(db, 'sklep_a', zmapowane(6000, { anulowane: 1, status_woo: 'cancelled' }), {});
 
+    const r = await zdazy(wyslij({ id: [...ids, anulowane].map(String), status: 'wyslane' }));
+
+    expect(r).not.toBe('zegar');
     expect(r.statusCode).toBe(200);
-    expect(woo.ustawStatus).toHaveBeenCalledTimes(8);
-    expect(r.body).toContain('N-5002');
-    expect(r.body).toContain('N-5006');
-    expect(r.body.indexOf('sklep odrzucił 5006')).toBeGreaterThan(-1);
-    expect(r.body.indexOf('sklep odrzucił 5006')).toBeLessThan(r.body.indexOf('sklep odrzucił 5002'));
-    for (const id of ids) {
-      const z = pobierzZamowienie(db, id);
-      expect(z.wyslane_at).toBeTruthy(); // status w panelu zapisany zawsze
-      expect(Boolean(z.sync_woo_blad)).toBe(zle.has(Number(z.zrodlo_id)));
-    }
+    expect(r.body).toMatch(new RegExp(`<a href="/\\?odeslanie=${UUID}">← Zamówienia</a>`));
+    expect(r.body).toContain('Status zmieniony — 3');
+    expect(r.body).toContain('Pominięte — 1');
+    expect(r.body).not.toContain('NIE dojechał');
+    expect(wiersze()).toHaveLength(3);
   });
 
-  it('Allegro: w obrębie jednego zamówienia odczyt stanu zawsze kończy się PRZED zapisem — także przy równoległości', async () => {
-    await zbuduj();
-    const ids = Array.from({ length: 6 }, (_, i) =>
-      zapiszZamowienie(
-        db,
-        'allegro_a',
-        zmapowane(9000 + i, {
-          zrodlo_id: String(9000 + i),
-          metoda_wysylki: 'allegro_dpd',
-          status_woo: 'READY_FOR_PROCESSING',
-        }),
-        {},
-      ),
-    );
+  it('nic do odesłania (same pominięte) — powrót bez partii, zero wierszy', async () => {
+    const anulowane = zapiszZamowienie(db, 'sklep_a', zmapowane(6001, { anulowane: 1, status_woo: 'cancelled' }), {});
+    const r = await wyslij({ id: [String(anulowane)], status: 'wyslane' });
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toContain('<a href="/">← Zamówienia</a>');
+    expect(wiersze()).toHaveLength(0);
+  });
+});
 
-    const r = await wyslij({ id: ids.map(String), status: 'wyslane' });
-
+describe('akcja masowa bez kanałów — powrót bez partii', () => {
+  it('kolejka nie przyjmuje zlecenia, więc adres zostaje jak dziś', async () => {
+    const db = openOmsDb(':memory:');
+    const app = buildOmsServer({
+      db,
+      config,
+      poller,
+      syncSklep: createSyncSklep({ db, klienci: {}, czynny: () => false }),
+    });
+    await app.ready();
+    const id = zapiszZamowienie(db, 'sklep_a', zmapowane(7000), {});
+    const r = await app.inject({
+      method: 'POST',
+      url: '/zamowienia/masowe/status',
+      headers: naglowek,
+      payload: { id: [String(id)], status: 'wyslane' },
+    });
     expect(r.statusCode).toBe(302);
-    expect(allegro.ustawStatusRealizacji).toHaveBeenCalledTimes(6);
-    expect(l.s.maks).toBeGreaterThan(1);
-    expect(l.s.maks).toBeLessThanOrEqual(4);
-    for (let i = 0; i < 6; i++) {
-      const id = String(9000 + i);
-      expect(l.s.zdarzenia.indexOf(`get:${id}:koniec`)).toBeLessThan(l.s.zdarzenia.indexOf(`put:${id}:start`));
-    }
+    expect(r.headers.location).toBe('/');
+    expect(db.prepare('SELECT COUNT(*) AS n FROM odeslania_statusow').get().n).toBe(0);
+    await app.close();
   });
 });

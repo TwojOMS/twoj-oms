@@ -109,6 +109,9 @@ export type UmiejetnosciKuriera = {
   nadanieAsynchroniczne: boolean;
   sledzenie: 'brak' | 'wlasne' | 'przez_przewoznika';
   etykieta: { zpl: boolean; zplPrzyNadaniu: boolean };
+  // Adapter umie ponowić odrzuconą płatność przesyłki (saldo konta u kuriera) i anulować nieopłaconą przesyłkę
+  // (`oplacPonownie`, `anulujNieoplacona`). Brak = nie.
+  platnoscZSalda?: boolean;
 };
 export type MetodaKuriera = {
   klucz: string;
@@ -163,6 +166,8 @@ export type WynikNadania = {
   readonly etykietaPdf?: Buffer | null;
   readonly etykietaZpl?: Buffer | string | null;
   readonly surowa?: string | null;
+  // Kurier odrzucił płatność przesyłki (np. brak środków na koncie) — przesyłka istnieje, bez numeru listu.
+  readonly platnoscOdrzucona?: Readonly<{ kod: string; at: string | null }> | null;
 };
 
 /** Blok billing/shipping odczytany z JSON kanału przez db/zamowienia.js. */

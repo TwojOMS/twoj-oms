@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import ts from 'typescript';
+import ts from '../../scripts/skladnia-ts.mjs';
 
 function pliki(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((d) =>

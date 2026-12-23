@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { nowyPanel, get, BASIC } from '../pomoc/panel-konta-testowe.js';
 
@@ -11,6 +11,19 @@ function pliki(katalog) {
   });
 }
 const layout = () => czytaj('src/public/oms-uklad.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const wszystkieArkusze = () => [
+  ...readdirSync('src/public')
+    .filter((n) => n.endsWith('.css'))
+    .map((n) => `src/public/${n}`),
+  ...readdirSync('src/moduly', { withFileTypes: true }).flatMap((d) => {
+    const zasoby = join('src/moduly', d.name, 'zasoby');
+    return d.isDirectory() && existsSync(zasoby)
+      ? readdirSync(zasoby)
+          .filter((n) => n.endsWith('.css'))
+          .map((n) => join(zasoby, n))
+      : [];
+  }),
+];
 const regula = (css, selektor) => {
   const blok = css.match(
     new RegExp(`^\\s*${selektor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]+)\\}`, 'm'),
@@ -69,7 +82,12 @@ describe('jeden system przycisków', () => {
     },
   );
   it('tło grozy ustawiają tylko reguły bazowa i :hover — żaden motyw ani kontekst jej nie nadpisuje', () => {
-    const obce = [...layout().matchAll(/([^{}]+)\{([^}]*)\}/g)]
+    const obce = [
+      ...wszystkieArkusze()
+        .map((p) => czytaj(p).replace(/\/\*[\s\S]*?\*\//g, ''))
+        .join('\n')
+        .matchAll(/([^{}]+)\{([^}]*)\}/g),
+    ]
       .filter(([, sel, cialo]) => /\.btn--groza\b/.test(sel) && /\bbackground(?:-color)?\s*:/.test(cialo))
       .map(([, sel]) => sel.trim())
       .filter((sel) => !['.btn--groza', '.btn--groza:hover'].includes(sel));

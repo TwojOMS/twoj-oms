@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import ts from 'typescript';
+import ts from './skladnia-ts.mjs';
 
 const rozszerzenia = ['.js', '.ts', '.mjs', '.cjs'];
 const celeCore = new Set(['moduly', 'oms', 'integracje']);

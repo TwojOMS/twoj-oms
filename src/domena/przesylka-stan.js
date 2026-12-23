@@ -25,6 +25,8 @@ export const PROG_ZAWIESZONEGO_NADANIA_MS = 5 * 60 * 1000;
 // 'w_trakcie' — wywolanie DPD naprawde trwa; czekamy.
 // 'tworzona_u_kuriera' — przesylka U KURIERA JUZ ISTNIEJE (mamy jej identyfikator), ale
 //                        numeru listu jeszcze nie dostala. Wyjscie: „Sprawdz ponownie".
+// 'platnosc_odrzucona' — przesylka u kuriera istnieje, kurier odrzucil jej platnosc.
+//                        Wyjscie: „Oplac ponownie" albo „Anuluj u kuriera".
 // 'zawieszona' — wiersz osierocony (restart procesu w trakcie wywolania).
 // 'do_wyjasnienia' — DPD przydzielilo numer listu, ale nadanie nie doszlo do konca.
 // 'nadana' — jest numer listu, paczka istnieje.
@@ -42,6 +44,9 @@ export function stanPrzesylki(p, teraz = Date.now()) {
   // na 'blad', czyli ZWALNIA miejsce w indeksie czesciowym. Tutaj wiemy na pewno, ze
   // przesylka istnieje, wiec to samo wyjscie oznaczaloby DRUGA paczke —
   // a InPost, w odroznieniu od DPD, nie odsieje jej po referencji.
+  // Przesylka istnieje, ale kurier odrzucil jej platnosc: numeru nie bedzie bez ponownej oplaty
+  // albo anulowania — „Sprawdz ponownie" niczego tu nie zmieni. Przed linia „tworzona u kuriera".
+  if (p.id_przesylki_kuriera && !p.numer_listu && p.platnosc_odrzucona) return 'platnosc_odrzucona';
   if (p.id_przesylki_kuriera && !p.numer_listu) return 'tworzona_u_kuriera';
   const start = Date.parse(p.utworzona_at ?? '');
   // Nieczytelna data NIE jest dowodem, ze wywolanie trwa. Uznanie jej za „trwa" dawaloby
@@ -163,6 +168,7 @@ export function sprawyPrzesylki(p, teraz = Date.now()) {
   // zamowienie zeszloby z listy roboczej i lezalo z paczka bez numeru listu i bez etykiety,
   // dopoki ktos przypadkiem nie otworzylby karty. Zdejmuje ja „Sprawdz ponownie".
   if (stan === 'tworzona_u_kuriera') sprawy.push('przesyłka tworzona u kuriera');
+  if (stan === 'platnosc_odrzucona') sprawy.push('płatność u kuriera odrzucona');
   if (stan === 'do_wyjasnienia') sprawy.push('nadanie do wyjaśnienia');
   if (p.sync_woo_blad) sprawy.push('sklep niezsynchronizowany');
   if (stan === 'nadana' && zwrotErli(p) && !przesylkaUkryta(p)) sprawy.push('zwrot przesyłki');
@@ -254,7 +260,8 @@ export function zamowienieWymagaCzlowieka(przesylki, teraz = Date.now()) {
 // sama sytuacja co 'nadana'. Ta przesylka nie ma jeszcze ANI numeru listu, ANI etykiety,
 // wiec dokladanie do niej kolejnej znaczyloby dwie paczki, z ktorych jednej nie da sie
 // nawet nakleic. Najpierw „Sprawdz ponownie", potem ewentualna dosylka.
-export const STANY_BLOKUJACE_KOLEJNA = ['w_trakcie', 'tworzona_u_kuriera', 'zawieszona'];
+// 'platnosc_odrzucona' blokuje z tego samego powodu: przesylka istnieje, numeru i etykiety nie ma.
+export const STANY_BLOKUJACE_KOLEJNA = ['w_trakcie', 'tworzona_u_kuriera', 'platnosc_odrzucona', 'zawieszona'];
 
 export function mozliwaKolejnaPaczka(przesylki, teraz = Date.now()) {
   return !(przesylki ?? []).some((p) => STANY_BLOKUJACE_KOLEJNA.includes(stanPrzesylki(p, teraz)));

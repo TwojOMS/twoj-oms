@@ -37,12 +37,12 @@
 .pol-inicjal { display:flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:var(--powierzchnia-2); color:var(--tekst); font-size:20px; font-weight:600; }
 .ust-filtry{display:flex;align-items:end;gap:1rem;flex-wrap:wrap;margin:1.5rem 0}.ust-filtry label{display:flex;flex-direction:column;gap:.4rem}.ust-filtry .ust-checkbox{flex-direction:row;align-items:center;align-self:center}.ust-filtry input[type=search]{min-width:220px}
 .ust-filtry input[type=search],.ust-filtry select{font:inherit;min-height:38px;padding:.4rem .6rem;border:1px solid var(--ramka-pola);border-radius:5px;background:var(--powierzchnia);color:var(--tekst)}
-.ust-katalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem;margin-bottom:2rem}.ust-karta-integracji{border:1px solid var(--ramka);border-radius:8px;padding:1.3rem;display:flex;flex-direction:column;align-items:start;gap:.6rem;background:var(--powierzchnia)}.ust-karta-integracji h3,.ust-karta-integracji p{margin:0}.ust-karta-integracji p{min-height:2.5em}.ust-karta-integracji .btn{margin-top:auto}.ust-logo-marki{width:116px;height:54px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:6px;padding:8px;box-sizing:border-box}.ust-logo-marki img{max-width:100%;max-height:100%;object-fit:contain}
+.ust-katalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem;margin-bottom:2rem}.ust-karta-integracji{border:1px solid var(--ramka);border-radius:8px;padding:1.3rem;display:flex;flex-direction:column;align-items:start;gap:.6rem;background:var(--powierzchnia)}.ust-karta-integracji h3,.ust-karta-integracji p{margin:0}.ust-karta-integracji p{min-height:2.5em}.ust-karta-integracji .btn{margin-top:auto}.ust-logo-marki{width:116px;height:54px;display:flex;align-items:center;justify-content:center;background:var(--marka-bialy);border-radius:6px;padding:8px;box-sizing:border-box}.ust-logo-marki img{max-width:100%;max-height:100%;object-fit:contain}
 /* Usługi planowane wyciszone, akcje karty: „Dodaj” + zwykły link „Zarządzaj”. */
 .ust-karta-integracji--planowana{background:transparent;border-style:dashed}.ust-karta-integracji--planowana .ust-logo-marki{opacity:.55}.ust-karta-integracji--planowana h3,.ust-karta-integracji--planowana p{color:var(--st-szary-tekst)}
 .ust-znacznik--wkrotce{background:var(--st-szary-tlo);color:var(--st-szary-tekst);font-weight:600;border-radius:999px;padding:.15rem .6rem}
 .ust-karta-akcje{margin-top:auto;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.ust-link{font-size:.9rem}
-.ust-znacznik{display:inline-block;font-size:.76rem;padding:.22rem .5rem;border-radius:4px;background:color-mix(in srgb,currentColor 8%,transparent)}.ust-stan-dziala{color:#27855c}.ust-stan-uwaga{color:#a56a10}.ust-polaczenie{display:grid;grid-template-columns:116px 1fr;gap:1.3rem;padding:1.5rem 0;border-bottom:1px solid var(--ramka)}.ust-polaczenie h2{margin:0;font-size:1.05rem}.ust-polaczenie p{margin:.5rem 0}.ust-kopie-stany{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.ust-znacznik{display:inline-block;font-size:.76rem;padding:.22rem .5rem;border-radius:4px;background:color-mix(in srgb,currentColor 8%,transparent)}.ust-polaczenie{display:grid;grid-template-columns:116px 1fr;gap:1.3rem;padding:1.5rem 0;border-bottom:1px solid var(--ramka)}.ust-polaczenie h2{margin:0;font-size:1.05rem}.ust-polaczenie p{margin:.5rem 0}.ust-kopie-stany{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .oms-settings-content input,.oms-settings-content textarea,.oms-settings-content select{max-width:100%;box-sizing:border-box}.oms-settings-content :focus-visible{outline:3px solid var(--link);outline-offset:3px}
 @media(max-width:700px){.ust-zakladki{gap:.2rem 1rem}.ust-zakladki a{font-size:.85rem}.ust-kopie-stany{grid-template-columns:1fr}.ust-polaczenie{grid-template-columns:1fr;gap:.8rem}.ust-filtry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;align-items:end}.ust-filtry>label:first-child{grid-column:1}.ust-filtry>button{grid-column:2;grid-row:1}.ust-filtry>label:nth-of-type(2),.ust-filtry>.ust-checkbox{grid-column:1/-1}.ust-filtry input[type=search]{min-width:0;width:100%}.ust-filtry select{width:100%}.ust-katalog{grid-template-columns:1fr}.oms-settings-content .ust-sekcja{padding:1rem}.ust-formularz{grid-template-columns:minmax(0,1fr)}}
 /* Osobna kolumna działów, logo pozostaje w menu głównym. */
@@ -151,7 +151,7 @@ a.pol-licznik:hover { color: var(--tekst); text-decoration: underline; }
 .pol-wiersz--blad { box-shadow: inset 3px 0 0 var(--blad-tekst); }
 .pol-wiersz--wstrzymane .pol-logo img { filter: grayscale(1); opacity: .7; }
 
-.pol-logo { width: 40px; height: 40px; border-radius: 6px; background: #fff; border: 1px solid var(--ramka); display: flex; align-items: center; justify-content: center; overflow: hidden; align-self: start; }
+.pol-logo { width: 40px; height: 40px; border-radius: 6px; background: var(--marka-bialy); border: 1px solid var(--ramka); display: flex; align-items: center; justify-content: center; overflow: hidden; align-self: start; }
 .pol-logo img { width: 30px; height: 30px; object-fit: contain; }
 
 .pol-opis { min-width: 0; }
@@ -267,22 +267,3 @@ a.pol-licznik:hover { color: var(--tekst); text-decoration: underline; }
   .ust-automat-wymiary { grid-column: 1 / -1; }
   .ust-automat-akcje { grid-column: 1 / -1; justify-content: flex-start; }
 }
-
-/* Parametry kart: jednostka tylko przy liczbie, wartości tylko przy liście. Bez obsługi :has() widać wszystkie pola,
-   a serwer i tak pomija te, które do typu nie pasują. */
-.ust-parametr-formularz:has([name=typ][value=liczba]:not(:checked)) .ust-tylko-liczba,
-.ust-parametr-formularz:has([name=typ][value=lista]:not(:checked)) .ust-tylko-lista{display:none}
-.ust-parametr-formularz fieldset{margin:0;padding:.6rem .8rem .7rem;border:1px solid var(--ramka);border-radius:4px}
-.ust-parametr-formularz legend{padding:0 .3rem;font-size:.88rem}
-.ust-parametr-formularz :is(input[type=radio],input[type=checkbox]){width:auto;min-height:0;margin:0 .35rem 0 0;padding:0}
-.ust-parametr-typ{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;align-items:center}
-.ust-parametr-typ>label{display:inline-flex;align-items:center;min-height:44px;font-size:.92rem}
-.ust-parametr-typ>.ust-pomoc{flex-basis:100%}
-.ust-parametr-zmiana-wartosci{display:flex;flex-wrap:wrap;gap:.5rem .7rem;align-items:center}
-.ust-parametr-zmiana-wartosci :is(select,input){width:auto;min-width:10rem;flex:1 1 10rem}
-.ust-parametr-zmiana-wartosci>.ust-pomoc{flex-basis:100%}
-.ust-parametr-formularz .ust-pelna>label{display:inline-flex;align-items:center;min-height:44px;font-size:.92rem}
-.ust-parametr-kolejnosc{display:flex;gap:.3rem;margin:0}
-.ust-parametr-akcje{white-space:nowrap}
-.ust-parametr-akcje a+a{margin-left:.8rem}
-#ust-parametry>.ust-akcje{margin-top:1rem}

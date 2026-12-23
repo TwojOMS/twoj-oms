@@ -1,11 +1,11 @@
 /* Ekran roboczy dla Przesyłek i Faktur. Zmienne --prz-* to aliasy palety obu motywów z oms-uklad.css. */
 .prz065-tabele {
-  --prz-surface: var(--oms-surface, var(--powierzchnia));
-  --prz-surface-muted: var(--oms-surface-muted, var(--powierzchnia-2));
-  --prz-border: var(--oms-border, var(--ramka));
-  --prz-text: var(--oms-text, var(--tekst));
-  --prz-muted: var(--oms-muted, var(--tekst-przygaszony));
-  --prz-accent: var(--oms-accent, var(--marka));
+  --prz-surface: var(--powierzchnia);
+  --prz-surface-muted: var(--powierzchnia-2);
+  --prz-border: var(--ramka);
+  --prz-text: var(--tekst);
+  --prz-muted: var(--tekst-przygaszony);
+  --prz-accent: var(--marka);
   color: var(--prz-text);
   padding: 0 0 34px;
 }
@@ -98,11 +98,11 @@
 .prz065-tabela .drobne, .prz065-tabela .wiersz-szczegoly, .prz065-tabela .ksef-numer { color: var(--prz-muted); font-size:0.92rem; line-height: 1.45; }
 .prz065-tabela .liczba { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .prz065-status { color: var(--prz-text); font-size:1rem; font-weight: 650; }
-.prz065-tabela .stan-zle, .prz065-tabela .termin-po, .prz065-tabela .termin-dzis { color: var(--blad-tekst, #a53e32); font-weight: 650; }
+.prz065-tabela .stan-zle, .prz065-tabela .termin-po, .prz065-tabela .termin-dzis { color: var(--blad-tekst); font-weight: 650; }
 .prz065-tabela .znacznik { background: transparent; border: 0; border-radius: 0; padding: 0; }
 .prz065-tabela .znacznik--ok { color: var(--ok-tekst); }
 .prz065-tabela .znacznik--uwaga { color: var(--uwaga-tekst); }
-.prz065-tabela .znacznik--blad { color: var(--blad-tekst, #a53e32); }
+.prz065-tabela .znacznik--blad { color: var(--blad-tekst); }
 .prz065-tabela .znacznik--cichy { color: var(--prz-muted); }
 .prz065-tabela .wiersz-razem td { background: var(--prz-surface-muted); font-weight: 700; }
 /* Lista zwrotów: pozycje nie zwężają się do jednego słowa, daty w jednej linii. */
@@ -110,7 +110,7 @@
 .zwroty-tabela .zwroty-data { white-space: nowrap; }
 .prz065-tabele .belka-masowa { border-color: var(--prz-border); margin: 16px 0 0; }
 
-.prz065-naleznosci { border-left: 3px solid var(--uwaga-kreska, #c69a42); }
+.prz065-naleznosci { border-left: 3px solid var(--uwaga-kreska); }
 .prz065-naleznosci .panel-glowa { border-bottom-color: var(--prz-border); }
 .prz065-faktury .panel-cialo > .wyjasnienie { color: var(--prz-muted); font-size:1rem; line-height: 1.5; }
 .prz065-faktury .filtry + .pasek-info, .prz065-faktury .filtry + .pasek-blokada { margin-top: 14px; }
@@ -152,7 +152,6 @@
   padding: 8px 10px;
 }
 .prz065-faktury .belka-masowa .belka-etykieta-masowa { color: var(--prz-muted); font-size:1rem; font-weight: 600; }
-.prz065-faktury .belka-masowa .btn--groza { background: var(--prz-accent); border-color: var(--prz-accent); color: var(--na-marce, #fff); }
 .prz065-faktury .belka-masowa .cicho { color: var(--prz-muted); font-size:0.92rem; }
 /* Menu „Pobierz” stoi przy prawym końcu belki — otwiera się w lewo, do wnętrza karty (od lewej krawędzi
    przycisku wychodziło przy 1280 px poza kartę). Na telefonie belka jest kolumną — tam znów od lewej, z zawijaniem. */
@@ -326,3 +325,5 @@
 .prz065-podjazdy .podjazdy-szczegoly { color: var(--prz-muted); margin: 12px 0; }
 .prz065-podjazdy .podjazdy-szczegoly dl { display: grid; gap: 4px 14px; grid-template-columns: max-content 1fr; margin: 8px 0 0; }
 .prz065-podjazdy .podjazdy-szczegoly dd { margin: 0; overflow-wrap: anywhere; }
+.prz065-podjazdy .podjazdy-stan { display: inline-flex; align-items: center; gap: 0.2rem; }
+.prz065-podjazdy .podjazdy-stan .wir { width: 0.85em; height: 0.85em; margin-right: 0.2em; flex-shrink: 0; }

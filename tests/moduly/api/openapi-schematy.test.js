@@ -64,7 +64,7 @@ beforeAll(async () => {
   app = buildOmsServer({
     db,
     proforma,
-    syncSklep: { odeslijStatus: vi.fn(async () => {}) },
+    nadpisania: { 'zamowienia.wysylkaStatusow': { zlec: vi.fn(() => null) } },
     config: { auth: { user: 'operator', pass: 'fixture' } },
     magazyn: { start: vi.fn(), stan: () => ({ trwa: false, kanaly: [] }) },
   });

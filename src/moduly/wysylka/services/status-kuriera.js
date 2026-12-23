@@ -15,11 +15,14 @@
 // (wpis przy kazdym otwarciu karty utopilby prawdziwe awarie).
 
 import { wyczyscBladStatusu, zapiszStatusDpd, zapiszProbeStatusuDpd, zapiszOdbiorPrzesylki } from '../db/przesylki.js';
+import { zapiszLubOdpusc } from '../db/zapisz-lub-odpusc.js';
 import { dopiszLog } from '../../../oms/db/zamowienia.js';
 import { zapiszPrzejecie } from '../db/podjazdy.js';
 import { sledzeniePrzesylki } from '../../../domena/sledzenie-przesylki.js';
 import { dowodPrzejecia } from '../../../domena/przejecie-przesylki.js';
 import { dowodOdbioru, chwilaDowoduUKuriera } from '../../../domena/dowod-odbioru.js';
+
+export { zapiszLubOdpusc };
 
 const teraz = () => new Date().toISOString();
 
@@ -60,19 +63,6 @@ export function probaPrzesylkiWymagana(p, terazMs = Date.now()) {
   }
   return terazMs - od > odstep;
 }
-
-// KAZDY zapis przy odswiezaniu oslaniamy OSOBNO. Zmierzone na bazie oddajacej SQLITE_FULL:
-// nieoslonietym zapisem karta przestawala sie otwierac DOKLADNIE wtedy, gdy ktos probowal
-// diagnozowac awarie. Nieudany zapis nie ma tu ratunku (log padnie z tego samego powodu),
-// wiec go odpuszczamy — nieodswiezony stan jest niepomiernie znosniejszy niz HTTP 500.
-export const zapiszLubOdpusc = (operacja) => {
-  try {
-    operacja();
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /**
  * Odswieza status kuriera JEDNEJ przesylki. Wolana osobno dla kazdej paczki — dlawik tez

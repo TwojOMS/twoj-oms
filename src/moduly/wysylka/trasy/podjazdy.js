@@ -259,6 +259,29 @@ export function registerPodjazdyRoutes(app, { db, podjazdy, adresDomyslny, defin
     }
   });
 
+  // Stan zlecenia jako JSON dla widoku, który sam odświeża oczekujący podjazd.
+  app.get('/przesylki/podjazdy/:id/stan', async (req, reply) => {
+    if (!podjazdy) return reply.code(503).send({ blad: 'Konta Allegro są niedostępne.' });
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return reply.code(404).send({ blad: 'Nieznane zlecenie podjazdu.' });
+    try {
+      const wynik = await podjazdy.sprawdz({ id });
+      return reply.send({
+        id: wynik.id,
+        stan: wynik.stan,
+        opisStanu: opisStanu(wynik.stan),
+        koncowy: wynik.stan === 'potwierdzony' || wynik.stan === 'odrzucony',
+        pickupId: wynik.pickup_id ?? null,
+        carrierPickupId: wynik.carrier_pickup_id ?? null,
+        pickupCarrier: wynik.pickup_carrier ?? null,
+        nazwaKuriera: wynik.pickup_carrier ? nazwaKuriera(wynik.pickup_carrier) : null,
+        bladOpis: wynik.blad_opis ?? null,
+      });
+    } catch (error) {
+      return reply.code(error.message === 'Nieznane zlecenie podjazdu.' ? 404 : 400).send({ blad: error.message });
+    }
+  });
+
   app.get('/przesylki/podjazdy/:id', async (req, reply) => {
     if (!podjazdy) return bezKont(reply);
     try {

@@ -77,6 +77,8 @@ export const MODULY_KURIEROW = {
       nadanieAsynchroniczne: true,
       sledzenie: 'wlasne',
       etykieta: { zpl: true, zplPrzyNadaniu: true },
+      // Konto przedpłacone: płatność przesyłki bywa odrzucona; adapter ponawia ją i anuluje nieopłaconą.
+      platnoscZSalda: true,
     },
     pobieranieEtykiety: true,
     kluczeEnv: ['INPOST_TOKEN'],

@@ -122,10 +122,14 @@ export function createWooClient({
     // Komunikat NIE zawiera ck/cs — sekret nie ma prawa trafic do logu.
     if (res.status === 401) throw new Error(`Sklep odrzucił klucz REST: ${powod}`);
     if (!res.ok) {
-      throw Object.assign(new Error(`Sklep odpowiedział ${res.status}: ${powod}`), {
+      const blad = Object.assign(new Error(`Sklep odpowiedział ${res.status}: ${powod}`), {
         status: res.status,
         code: dane?.code,
       });
+      // Przerwa podana przez sklep (np. przy 429) — wskazówka dla kolejki odesłań; tutaj nie czekamy.
+      const retryAfter = res.headers?.get?.('Retry-After');
+      if (/^[1-9]\d*$/.test(String(retryAfter ?? ''))) blad.retryAfterS = Number(retryAfter);
+      throw blad;
     }
     return { dane, res };
   }

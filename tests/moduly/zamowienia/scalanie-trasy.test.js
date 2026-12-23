@@ -68,6 +68,8 @@ const zbuduj = async (dodatki = {}) => {
 };
 const post = (url, payload) => app.inject({ method: 'POST', url, headers: naglowek, payload });
 const get = (url) => app.inject({ method: 'GET', url, headers: naglowek });
+// Status do sklepu jedzie kolejką w tle — przed sprawdzeniem kanału czekamy na jej przebieg.
+const przebieg = async () => (await app.usluga('zamowienia', 'wysylkaStatusow')).przebieg();
 const zam = (id, nad = {}, sklep = 'sklep_a') => zapiszZamowienie(db, sklep, zmapowane(id, nad), {});
 const kolumna = (id, k) => db.prepare(`SELECT ${k} FROM zamowienia WHERE id = ?`).get(id)[k];
 
@@ -495,6 +497,7 @@ describe('status, nadanie i przeniesienie „wysłane”', () => {
     expect(r.statusCode).toBe(302);
     expect(kolumna(a, 'wyslane_at')).toBeTruthy();
     expect(kolumna(b, 'wyslane_at')).toBe(kolumna(a, 'wyslane_at'));
+    await przebieg();
     expect(woo.ustawStatus.mock.calls.map((c) => c[0]).sort()).toEqual([1, 2]);
     // Cofnięcie — analogicznie.
     await post(`/zamowienia/${a}/status`, { status: 'w_realizacji' });
@@ -512,6 +515,7 @@ describe('status, nadanie i przeniesienie „wysłane”', () => {
     expect(kolumna(b, 'wyslane_at')).toBeNull();
     await post('/zamowienia/masowe/status', { id: [String(a)], status: 'wyslane' });
     expect(kolumna(b, 'wyslane_at')).toBeTruthy();
+    await przebieg();
     expect(woo.ustawStatus).toHaveBeenCalledWith(2, 'completed');
   });
 
@@ -524,6 +528,7 @@ describe('status, nadanie i przeniesienie „wysłane”', () => {
     const r = await post(`/zamowienia/${a}/przesylki/reczna`, { numer_listu: '1234567890123' });
     expect(r.statusCode, r.body).toBe(302);
     expect(kolumna(b, 'wyslane_at')).toBe(kolumna(a, 'wyslane_at'));
+    await przebieg();
     expect(woo.ustawStatus).toHaveBeenCalledWith(2, 'completed');
   });
 
@@ -535,9 +540,11 @@ describe('status, nadanie i przeniesienie „wysłane”', () => {
       if (id === 2) throw new Error('sklep nie odpowiada');
     });
     await post(`/zamowienia/${a}/status`, { status: 'wyslane' });
+    await przebieg();
     expect(kolumna(a, 'sync_woo_blad')).toMatch(/^dołączone S-2: .*sklep nie odpowiada/);
     woo.ustawStatus.mockImplementation(async () => null);
     await post(`/zamowienia/${a}/sync-sklep`, {});
+    await przebieg();
     expect(kolumna(a, 'sync_woo_blad')).toBeNull();
   });
 

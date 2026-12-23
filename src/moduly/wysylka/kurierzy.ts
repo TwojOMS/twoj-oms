@@ -145,6 +145,8 @@ type KlientInpost = {
   statusPrzesylki?: (numer: string) => Promise<unknown>;
   pobierzEtykiete?: (...a: any[]) => Promise<unknown>;
   sprawdzPolaczenie?: () => Promise<unknown>;
+  oplacPonownie?: NonNullable<KurierNadania['oplacPonownie']>;
+  anulujNieoplacona?: NonNullable<KurierNadania['anulujNieoplacona']>;
 };
 
 /**
@@ -210,6 +212,19 @@ export function kurierInpostZUstawien({
     pobierzEtykiete: async (...a: any[]) => biezacy().klient.pobierzEtykiete!(...a),
     statusPrzesylki: async (numer: string) => biezacy().klient.statusPrzesylki!(numer),
     sprawdzPolaczenie: async () => biezacy().klient.sprawdzPolaczenie!(),
+    // Klient bez tych metod (np. atrapa w piaskownicy) daje odmowę dla operatora, nie TypeError.
+    oplacPonownie: async (id: string, z?: Parameters<NonNullable<KurierNadania['oplacPonownie']>>[1]) => {
+      const k = biezacy().klient;
+      if (typeof k.oplacPonownie !== 'function') throw bladOperatora('Kurier InPost nie obsługuje ponownej opłaty.');
+      return k.oplacPonownie(id, z);
+    },
+    anulujNieoplacona: async (id: string) => {
+      const k = biezacy().klient;
+      if (typeof k.anulujNieoplacona !== 'function') {
+        throw bladOperatora('Kurier InPost nie obsługuje anulowania nieopłaconej przesyłki.');
+      }
+      return k.anulujNieoplacona(id);
+    },
   };
 }
 

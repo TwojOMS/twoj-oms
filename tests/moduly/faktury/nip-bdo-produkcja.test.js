@@ -24,11 +24,13 @@ const ADRES_ENV = {
 const PLIK = { OMS_SPRZEDAWCA_NIP: '1234563218', OMS_SPRZEDAWCA_BDO: '000000001' };
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
-// Zmierzone na cb74544 (przed zmianą) — patrz nagłówek.
+// Zmierzone na cb74544 (przed zmianą) — patrz nagłówek. Proforma przemierzona po przejściu na pdfkit 0.21.0:
+// jedyna różnica treści to położenie wyśrodkowanego tytułu (x 163.747423 → 163.747427 pt, zaokrąglenie szerokości
+// tekstu w nowym fontkit); na pdfkit 0.19.1 ten sam kod daje dawny skrót b68714ae…
 const OCZEKIWANE = {
   specyfikacja: 'db1fc9653f8226b6e09303a1bd420ad7a6198732ac07fb288e0141eb1078e2c0',
   wywoz: '047e7619ed82390e0110c2ebd5bcc73bc0d5250997d02740bc3c388de6ada045',
-  proforma: 'b68714aeeefe907ec4f0789393c6c796c4b1be22d6afa3f44004182ec60ee886',
+  proforma: '6992fb5265529575c124a8cd42c41d663c11d5aa2ea5f3989fb5855d747ddfba',
 };
 
 let katalog;

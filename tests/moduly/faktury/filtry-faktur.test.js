@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { buildOmsServer } from '../../pomoc/serwer-testowy-oms.ts';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { createFakturyWidok } from '../../../src/moduly/faktury/services/faktury-widok.js';

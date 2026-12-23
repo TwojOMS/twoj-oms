@@ -1,0 +1,29 @@
+<%#
+  Stan odesłania statusu do kanału na karcie zamówienia. Ten sam widok rysuje karta (całością) i fragment
+  `GET /zamowienia/:id/odeslanie`, którym skrypt odeslania-statusow.js podmienia element `#status-kanalu`.
+  Kolejność: wysyłka w toku (ukryte odpytywanie w tle) → ślad błędu z „Wyślij ponownie” → (tylko fragment) krótkie zielone potwierdzenie → nic.
+  Skrypt stoi ZA elementem z `id`, nie w nim — podmiana elementu nie może go zabrać.
+-%>
+<%_ const odeslanie = locals.odeslanieStatusu ?? null; _%>
+<%_ if (odeslanie && odeslanie.stan === 'czeka') { _%>
+<div id="status-kanalu" data-odeslanie-adres="/zamowienia/<%= z.id %>/odeslanie?powrot=<%= encodeURIComponent(powrot ?? '') %>" data-czeka="1" hidden></div>
+<%_ if (typeof zasob === 'function') { _%>
+<script type="module" src="<%= zasob('odeslania-statusow.js') %>"></script>
+<%_ } _%>
+<%_ } else if (z.sync_woo_blad) { _%>
+<%# Rozjazd ze sklepem: status zapisany w panelu, ale sklep go nie przyjal. Przycisk -%>
+<%# ponawia SAMO odeslanie — niczego w panelu nie zmienia (POST /sync-sklep). -%>
+<div id="status-kanalu">
+    <form class="sync-blad" method="post" action="/zamowienia/<%= z.id %>/sync-sklep">
+      <input type="hidden" name="powrot" value="<%= powrot %>">
+      <%# Brzmienie po KANALE, nie na sztywno: „Sklep nie przyjął statusu" przy zamówieniu %>
+      <%# z Allegro wysyła operatora szukać usterki w WooCommerce, gdzie tego zamówienia nie ma. %>
+      <span class="sync-blad-tekst" title="<%= z.sync_woo_blad %>"><%= kanalAllegro ? 'Allegro nie przyjęło statusu' : 'Sklep nie przyjął statusu' %></span>
+      <button class="btn btn--maly">Wyślij ponownie</button>
+    </form>
+</div>
+<%_ } else if (locals.fragmentem && odeslanie && odeslanie.stan === 'wyslane') { _%>
+<p class="pasek-ok" id="status-kanalu" data-znika-ms="3500">Status wysłany do <%= dopelniacz %>.</p>
+<%_ } else if (locals.fragmentem) { _%>
+<div id="status-kanalu"></div>
+<%_ } _%>

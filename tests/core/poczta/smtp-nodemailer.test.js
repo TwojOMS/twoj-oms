@@ -45,7 +45,12 @@ async function atrapaSerwera() {
           koperta.from = linia.slice(10).trim();
           pisz('250 ok');
         } else if (komenda.startsWith('RCPT TO:')) {
-          koperta.to.push(linia.slice(8).trim());
+          const adres = linia.slice(8).trim();
+          if (adres.toLowerCase().endsWith('@odrzuc.invalid>')) {
+            pisz('550 5.1.2 domena nie istnieje');
+            continue;
+          }
+          koperta.to.push(adres);
           pisz('250 ok');
         } else if (komenda === 'DATA') {
           dane = '';
@@ -105,6 +110,21 @@ describe('prawdziwy nodemailer na atrapie serwera SMTP', () => {
     expect(list.tresc).toMatch(/^Subject: =\?UTF-8\?/m);
     expect(list.tresc).toContain('filename=faktura-1042.pdf');
     expect(list.tresc).toContain('Content-Type: text/html');
+  });
+
+  // Atrapa nie ogłasza PIPELINING, więc nodemailer czeka na odpowiedź każdego RCPT TO osobno.
+  it('odmowa jedynego RCPT TO (bez PIPELINING) daje kod EENVELOPE i komendę, bez tekstu serwera', async () => {
+    const { mailer, listy } = await mailerNaAtrapie();
+    const blad = await mailer.sendMail({ to: 'klientka@odrzuc.invalid', subject: 's', text: 't' }).then(
+      () => null,
+      (e) => e,
+    );
+    expect(blad).toBeInstanceOf(Error);
+    expect(blad.code).toBe('EENVELOPE');
+    expect(blad.command).toBe('RCPT TO');
+    expect('response' in blad).toBe(false);
+    expect(blad.message).not.toContain('domena nie istnieje');
+    expect(listy).toHaveLength(0);
   });
 
   // Na nodemailer 10.1.2 oba poniższe listy szły do obcy@zly.invalid zamiast do jan@ (sprawdzone na VM 210, 26.10).

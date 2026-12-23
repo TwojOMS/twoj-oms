@@ -91,7 +91,7 @@ function panelKuriera(metoda) {
 
 export function registerNadanieRoutes(
   app,
-  { db, nadanie, kurierzy = {}, wczytajListe, miniaturyEkranu, config, syncSklep, programFaktur = null },
+  { db, nadanie, kurierzy = {}, wczytajListe, miniaturyEkranu, config, wysylkaStatusow, programFaktur = null },
 ) {
   // „zw” tylko przy programie wbudowanym — netto pozycji jak na karcie (kontekst.js).
   const opcjeZw = opcjeZwProgramu(programFaktur?.opis);
@@ -427,8 +427,8 @@ export function registerNadanieRoutes(
     });
     // Ta droga USTAWIA `wyslane_at`, wiec status w sklepie ma pojsc za nia tak samo, jak po
     // recznej zmianie statusu. Nadanie z panelu (ktore `wyslane_at` NIE ustawia) dalej sklepu
-    // nie dotyka — i to jest cala roznica, o ktora chodzilo.
-    if (syncSklep) await syncSklep.odeslijStatus(id);
+    // nie dotyka — i to jest cala roznica, o ktora chodzilo. Do kanalu jedzie kolejka w tle.
+    wysylkaStatusow?.zlec([id], { kto: req.konto?.login ?? ktoKlikal(req) });
     return reply.redirect(adresPowrotuNaKarte(req, id));
   });
 

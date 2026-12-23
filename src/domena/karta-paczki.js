@@ -13,7 +13,8 @@ import { etapPrzesylki, etykietaEtapu, dniKalendarzowe } from './etap-przesylki.
 import { fmtKiedy, dzienWarszawa, fmtDataCzasKrotko } from './format-daty.js';
 import { przewoznikPaczki } from './przewoznik-przesylki.js';
 import { adresOdbiorcy } from './adres-odbiorcy.js';
-import { metodaKuriera } from './moduly-kurierow.ts';
+import { metodaKuriera, modulKurieraLubNull } from './moduly-kurierow.ts';
+import { opisOdrzuceniaPlatnosci } from './platnosc-kuriera.js';
 
 // „Paczkomat X” tylko przy metodzie paczkomatowej z rejestru kurierów (formularz `paczkomat`) i przy
 // paczkomacie zamówionym na Allegro; inny punkt (ORLEN, DHL BOX, One Box) to „Punkt odbioru X”.
@@ -24,11 +25,12 @@ const czyPaczkomat = (metoda) => metoda === 'allegro_paczkomat' || metodaKuriera
 const NAZWY_STANOW = {
   w_trakcie: 'Nadanie trwa',
   tworzona_u_kuriera: 'Tworzona u kuriera',
+  platnosc_odrzucona: 'Płatność odrzucona',
   zawieszona: 'Nadanie zawieszone',
   do_wyjasnienia: 'Do wyjaśnienia',
   blad: 'Błąd nadania',
 };
-const STANY_ZLE = new Set(['zawieszona', 'do_wyjasnienia', 'blad']);
+const STANY_ZLE = new Set(['zawieszona', 'do_wyjasnienia', 'blad', 'platnosc_odrzucona']);
 
 /**
  * Jeden status paczki: przy nadanej — etap z opisu kuriera („W drodze (dziś)”, „Doręczona”…),
@@ -135,6 +137,18 @@ export function stopkaPaczki(p, kol, teraz = new Date()) {
   return czesci;
 }
 
+/** Odrzucona płatność: kurier, powód, identyfikator przesyłki u kuriera i chwila odrzucenia; w innych stanach `null`. */
+export function platnoscPaczki(p, stan, teraz = new Date()) {
+  if (stan !== 'platnosc_odrzucona') return null;
+  const nazwa = modulKurieraLubNull(p?.kurier)?.nazwa ?? 'kuriera';
+  const kiedy = p?.platnosc_odrzucona_at ? fmtKiedy(p.platnosc_odrzucona_at, teraz) : '';
+  return (
+    `PŁATNOŚĆ ODRZUCONA PRZEZ ${nazwa.toUpperCase()} — ${opisOdrzuceniaPlatnosci(p?.platnosc_odrzucona)}` +
+    ` · przesyłka ${p?.id_przesylki_kuriera}` +
+    (kiedy ? ` · ${kiedy}` : '')
+  );
+}
+
 /** Wszystko, co karta paczki pokazuje (poza akcjami i ostrzeżeniami, które zostają w widoku). */
 export function kartaPaczki({ p, z, stan, kol, teraz = new Date() }) {
   const plakietka = plakietkaPaczki(p, z);
@@ -144,5 +158,6 @@ export function kartaPaczki({ p, z, stan, kol, teraz = new Date() }) {
     zdarzenie: p?.numer_listu ? zdarzeniePaczki(p, teraz) : null,
     adres: adresPaczki(p, z),
     stopka: p?.numer_listu ? stopkaPaczki(p, kol, teraz) : [],
+    platnosc: platnoscPaczki(p, stan, teraz),
   };
 }

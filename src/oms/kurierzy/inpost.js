@@ -142,6 +142,103 @@ function splaszcz(wartosc) {
   return String(wartosc);
 }
 
+// Stany, w których ShipX pozwala edytować przesyłkę (`PUT`) — i jedyne, w których przesyłka może czekać
+// na opłatę. Poza nimi panel niczego nie kupuje ani nie anuluje.
+const STANY_DO_OPLATY = new Set(['created', 'offers_prepared', 'offer_selected']);
+const STANY_ANULOWANE = new Set(['canceled', 'cancelled']);
+
+/**
+ * Odrzucona płatność przesyłki ShipX: `{ kod, at }` albo `null`.
+ *
+ * Konto przedpłacone płaci przy zakupie oferty; brak środków nie jest błędem HTTP, tylko transakcją
+ * `failure` na przesyłce, która zostaje bez numeru listu (`offer_selected`). Rozstrzyga OSTATNIA transakcja
+ * (po czasie utworzenia, remis — późniejsza w tablicy): późniejszy `success` znaczy „opłacona albo zakup
+ * w toku”. `pominiete` to identyfikatory transakcji sprzed ponownej opłaty — przez chwilę po zakupie
+ * ShipX pokazuje tylko starą porażkę i nie wolno jej wziąć za nową.
+ */
+export function platnoscOdrzucona(dane, pominiete = new Set()) {
+  if (dane?.tracking_number) return null;
+  const transakcje = (Array.isArray(dane?.transactions) ? dane.transactions : []).filter(
+    (t) => !pominiete.has(String(t?.id)),
+  );
+  if (!transakcje.length) return null;
+  // Sukcesu bez daty nie da się ustawić w czasie, a opłata mogła już przejść — wygrywa z każdą porażką,
+  // żeby panel nie zaproponował drugiego zakupu.
+  if (transakcje.some((t) => t?.status === 'success' && Number.isNaN(Date.parse(t?.created_at)))) return null;
+  // Porównanie z największą ZNANĄ datą: transakcja bez daty wygrywa tylko, gdy żadna wcześniejsza daty nie ma.
+  let ostatnia = transakcje[0];
+  let najpozniej = Date.parse(ostatnia?.created_at);
+  for (const t of transakcje.slice(1)) {
+    const czas = Date.parse(t?.created_at);
+    const wygrywa = Number.isNaN(czas) ? Number.isNaN(najpozniej) : !(czas < najpozniej);
+    if (!wygrywa) continue;
+    ostatnia = t;
+    if (!Number.isNaN(czas)) najpozniej = czas;
+  }
+  if (ostatnia?.status !== 'failure') return null;
+  // Pusty kod (także same spacje) dałby w domenie stan „tworzona u kuriera” zamiast odrzuconej płatności.
+  const napis = (w) => (w == null ? '' : String(w).trim());
+  return {
+    kod: napis(ostatnia.details?.error) || napis(ostatnia.details?.message) || 'nieznany',
+    at: ostatnia.updated_at ?? ostatnia.created_at ?? null,
+  };
+}
+
+const niepuste = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && String(v).trim() !== ''));
+
+/**
+ * Ciało `PUT /shipments/{id}` z odczytu przesyłki — wyłącznie pola, które panel wysyła przy tworzeniu.
+ * `custom_attributes` NIE przechodzi w całości: ShipX dopisuje tam własne pola (np. kod nadania), których
+ * żądanie edycji nie może odesłać. `usluga` pusta = bez klucza `service` (przeliczenie przed anulowaniem).
+ */
+export function cialoPrzeliczenia(dane, usluga) {
+  const atrybuty = dane?.custom_attributes ?? {};
+  const sposob = dane?.sending_method ?? 'any_point';
+  const odbiorca = dane?.receiver ?? {};
+  const nadawca = dane?.sender ?? {};
+  const adres = nadawca.address ?? {};
+  return {
+    ...(usluga ? { service: usluga } : {}),
+    reference: dane?.reference,
+    sending_method: sposob,
+    custom_attributes: {
+      target_point: atrybuty.target_point,
+      sending_method: atrybuty.sending_method ?? sposob,
+      ...(atrybuty.dropoff_point ? { dropoff_point: atrybuty.dropoff_point } : {}),
+    },
+    receiver: niepuste({
+      first_name: odbiorca.first_name,
+      last_name: odbiorca.last_name,
+      email: odbiorca.email,
+      phone: odbiorca.phone,
+      company_name: odbiorca.company_name,
+    }),
+    sender: {
+      company_name: nadawca.company_name,
+      first_name: nadawca.first_name,
+      last_name: nadawca.last_name,
+      email: nadawca.email,
+      phone: nadawca.phone,
+      address: {
+        line1: adres.line1,
+        line2: adres.line2,
+        city: adres.city,
+        post_code: adres.post_code,
+        country_code: adres.country_code,
+      },
+    },
+    parcels: (Array.isArray(dane?.parcels) ? dane.parcels : []).map((p) => ({
+      template: p.template,
+      weight: p.weight,
+    })),
+    insurance: dane?.insurance,
+    ...(dane?.cod?.amount != null ? { cod: { amount: dane.cod.amount, currency: dane.cod.currency ?? 'PLN' } } : {}),
+    ...(Array.isArray(dane?.additional_services) && dane.additional_services.length
+      ? { additional_services: dane.additional_services }
+      : {}),
+  };
+}
+
 /** @param {import('../../integracje/opcje.ts').OpcjeInpost} opcje */
 export function createInpostClient({
   url,
@@ -496,9 +593,29 @@ export function createInpostClient({
    * Wyodrębnione z nadaj(), bo przycisk „Sprawdź ponownie” potrzebuje DOKŁADNIE tego:
    * przesyłka u kuriera juz istnieje, brakuje tylko numeru.
    */
-  async function sprawdzPrzesylke(shipmentId, pierwsza = null) {
+  async function sprawdzPrzesylke(shipmentId, pierwsza = null, { pominieteTransakcje = new Set() } = {}) {
     const odpowiedzi = pierwsza ? [pierwsza.tekst] : [];
     let numer = numerZOdpowiedzi(pierwsza?.dane);
+
+    // ⚠️ ODRZUCONA PŁATNOŚĆ KOŃCZY ODPYTYWANIE. Przesyłka bez środków na koncie zostaje bez numeru na zawsze —
+    // czekanie całego okna kończyłoby się „tworzona u kuriera”, a przycisk „Sprawdź ponownie” nie ma tu czego
+    // dobrać. Etykiet nie ma: przesyłka nie jest opłacona.
+    const odrzucona = (dane) => {
+      const platnosc = platnoscOdrzucona(dane, pominieteTransakcje);
+      if (!platnosc) return null;
+      return {
+        shipmentId,
+        numerListu: null,
+        wTrakcieTworzenia: false,
+        platnoscOdrzucona: platnosc,
+        etykietaPdf: null,
+        etykietaZpl: null,
+        zplBladOpis: null,
+        surowa: oczysc(odpowiedzi.join('\n---\n')),
+      };
+    };
+    const odrzuconaNaStarcie = odrzucona(pierwsza?.dane);
+    if (odrzuconaNaStarcie) return odrzuconaNaStarcie;
 
     // Odpytywanie: co sekunde, w TWARDYM oknie. Warunek liczy uplyw czasu, a nie liczbe
     // prob — nierowne opoznienia sieci nie moga wydluzyc czekania ponad okno.
@@ -514,6 +631,8 @@ export function createInpostClient({
           surowa: oczysc(odpowiedzi.join('\n---\n')),
         });
       }
+      const odrzuconaPoOdczycie = odrzucona(g.dane);
+      if (odrzuconaPoOdczycie) return odrzuconaPoOdczycie;
       numer = numerZOdpowiedzi(g.dane);
     }
 
@@ -740,6 +859,213 @@ export function createInpostClient({
     }
   }
 
+  /** Odczyt przesyłki, który MUSI się udać (inaczej odmowa) — początek opłaty i anulowania. */
+  async function odczytajPrzesylke(shipmentId) {
+    let g;
+    try {
+      g = await wywolaj(sciezka('shipments', shipmentId));
+    } catch (e) {
+      throw bladOperatora(`InPost: nie udało się odczytać przesyłki: ${oczysc(e.message)}`, { shipmentId });
+    }
+    return g;
+  }
+
+  /**
+   * Odpytuje `GET /shipments/{id}` w tym samym oknie co nadanie, aż `warunek(status)`. Oddaje odczyt albo
+   * `null` po wyczerpaniu okna; błąd odczytu rzuca (wołający niczego wtedy nie kupuje ani nie anuluje).
+   */
+  async function czekajNaStan(shipmentId, warunek) {
+    const koniec = Date.now() + LIMIT_ODPYTYWANIA_MS;
+    while (Date.now() < koniec) {
+      await uspij(ODSTEP_ODPYTYWANIA_MS);
+      const g = await wywolaj(sciezka('shipments', shipmentId));
+      if (!g.res.ok || !g.dane?.id) {
+        throw bladOperatora(`InPost: nie udało się odczytać przesyłki: ${opisBledu(g)}`, { surowa: oczysc(g.tekst) });
+      }
+      if (warunek(String(g.dane.status ?? ''))) return g.dane;
+    }
+    return null;
+  }
+
+  // Pobranie w groszach; brak kwoty = null. Porównanie dwóch odczytów tej samej przesyłki.
+  const groszePobrania = (dane) => {
+    const kwota = dane?.cod?.amount;
+    return kwota == null ? null : Math.round(Number(kwota) * 100);
+  };
+
+  /**
+   * „Opłać ponownie” przesyłki z odrzuconą płatnością.
+   *
+   * ⚠️⚠️ PIENIĄDZE. Panel kupuje WYŁĄCZNIE ofertę taryfy, na której przesyłkę nadano — nigdy „pierwszą
+   * dostępną” (ShipX po przeliczeniu oferuje kilka taryf, a tańsza standardowa stoi przed allegrową).
+   * Każda wątpliwość przed zakupem (taryfa nieznana albo inna niż zamówienia, zmieniony punkt lub kwota
+   * pobrania, brak oferty) to odmowa, po której nic nie zostało kupione.
+   *
+   * Kolejność: odczyt → (już opłacona albo zakup w toku: tylko dobranie numeru) → przeliczenie (`PUT`, bo
+   * oferta z nadania wygasa po kilku minutach) → oferty → zakup → odpytywanie z pominięciem starych
+   * transakcji. Wyjątek po zakupie niesie `poZakupie: true` — opłata mogła pójść, wiersz wraca na
+   * „Sprawdź ponownie”, nie na kolejną opłatę.
+   */
+  async function oplacPonownie(shipmentId, zamowienie) {
+    const g = await odczytajPrzesylke(shipmentId);
+    try {
+      return await oplacPoOdczycie(shipmentId, zamowienie, g);
+    } catch (e) {
+      e.shipmentId ??= shipmentId;
+      throw e;
+    }
+  }
+
+  async function oplacPoOdczycie(shipmentId, zamowienie, g) {
+    if (!g.res.ok || !g.dane?.id) {
+      throw bladOperatora(`InPost: nie udało się odczytać przesyłki: ${opisBledu(g)}`, { surowa: oczysc(g.tekst) });
+    }
+    const dane = g.dane;
+    const pominiete = new Set((Array.isArray(dane.transactions) ? dane.transactions : []).map((t) => String(t?.id)));
+    const poZakupie = (e) => Object.assign(e, { shipmentId: e.shipmentId ?? shipmentId, poZakupie: true });
+
+    // Ostatnia transakcja nie jest porażką: przesyłka opłacona albo zakup trwa. Druga opłata = druga płatność.
+    if (numerZOdpowiedzi(dane) || !platnoscOdrzucona(dane)) {
+      try {
+        return await sprawdzPrzesylke(shipmentId, { tekst: g.tekst, dane });
+      } catch (e) {
+        throw poZakupie(e);
+      }
+    }
+
+    const status = String(dane.status ?? '');
+    if (!STANY_DO_OPLATY.has(status)) {
+      throw bladOperatora(`InPost: przesyłka ${shipmentId} ma status ${status} — opłata niemożliwa.`);
+    }
+
+    // Taryfa z przesyłki; z zamówienia tylko wtedy, gdy zamówienie ma kanał (uslugaInpost bez kanału oddaje
+    // taryfę sklepową, czyli zgadywałoby). Rozbieżność przesyłki z zamówieniem = odmowa, nie wybór.
+    const zPrzesylki = dane.service || dane.selected_offer?.service?.id || null;
+    const zZamowienia = String(zamowienie?.sklep ?? '').trim() ? uslugaInpost(zamowienie) : null;
+    const usluga = zPrzesylki || zZamowienia;
+    if (!usluga) throw bladOperatora('Nie wiadomo, na jakiej taryfie nadano przesyłkę — nic nie kupiono.');
+    if (zPrzesylki && zZamowienia && zPrzesylki !== zZamowienia) {
+      throw bladOperatora(
+        `Taryfa przesyłki (${zPrzesylki}) różni się od taryfy zamówienia (${zZamowienia}) — nic nie kupiono.`,
+      );
+    }
+
+    const cialo = cialoPrzeliczenia(dane, usluga);
+    const punkt = cialo.custom_attributes.target_point;
+    const zmienione = () =>
+      bladOperatora('InPost po przeliczeniu zmienił punkt odbioru albo kwotę pobrania — nic nie kupiono.');
+
+    const p = await wywolaj(sciezka('shipments', shipmentId), { method: 'PUT', body: JSON.stringify(cialo) });
+    if (!p.res.ok) {
+      throw bladOperatora(`InPost odrzucił przeliczenie przesyłki: ${opisBledu(p)}`, { surowa: oczysc(p.tekst) });
+    }
+    if (p.dane?.custom_attributes?.target_point !== punkt) throw zmienione();
+
+    const przeliczona = await czekajNaStan(shipmentId, (s) => s === 'offers_prepared');
+    if (!przeliczona) throw bladOperatora('InPost nie przygotował ofert w 30 s — nic nie kupiono.');
+    if (przeliczona.custom_attributes?.target_point !== punkt || groszePobrania(przeliczona) !== groszePobrania(dane)) {
+      throw zmienione();
+    }
+
+    const tejTaryfy = (Array.isArray(przeliczona.offers) ? przeliczona.offers : []).filter(
+      (o) => o?.service?.id === usluga,
+    );
+    const oferta = tejTaryfy.find((o) => o.status === 'available');
+    if (!oferta) {
+      const powody = tejTaryfy.flatMap((o) =>
+        (Array.isArray(o.unavailability_reasons) ? o.unavailability_reasons : [])
+          .map((r) => r?.message ?? r?.key)
+          .filter(Boolean),
+      );
+      const opis = !tejTaryfy.length
+        ? 'brak oferty'
+        : powody.length
+          ? powody.join('; ')
+          : `oferta ${tejTaryfy.map((o) => o.status).join(', ')}`;
+      throw bladOperatora(`InPost nie oferuje taryfy ${usluga} dla tej przesyłki: ${oczysc(opis)}`);
+    }
+
+    let k;
+    try {
+      k = await wywolaj(sciezka('shipments', shipmentId, 'buy'), {
+        method: 'POST',
+        body: JSON.stringify({ offer_id: oferta.id }),
+      });
+    } catch (e) {
+      // Zerwane połączenie przy zakupie: nie wiadomo, czy InPost go przyjął — traktujemy jak zakup.
+      throw poZakupie(e);
+    }
+    if (!k.res.ok) throw bladOperatora(`InPost odrzucił opłatę: ${opisBledu(k)}`, { surowa: oczysc(k.tekst) });
+
+    try {
+      return await sprawdzPrzesylke(shipmentId, null, { pominieteTransakcje: pominiete });
+    } catch (e) {
+      throw poZakupie(e);
+    }
+  }
+
+  /**
+   * „Anuluj u kuriera” nieopłaconej przesyłki. ShipX anuluje tylko w `created`/`offers_prepared`, więc przesyłkę
+   * z wybraną ofertą najpierw przelicza (`PUT` bez taryfy — po nim InPost niczego sam nie kupuje).
+   * Powtórne wywołanie po udanym anulowaniu (404 albo stan anulowany) to sukces. Po `DELETE` 204 tylko stan
+   * wciąż do kupienia albo opłacony jest odmową; każdy inny odczyt — także nieudany — to sukces, bo inaczej
+   * wiersz zostałby zablokowany na zawsze.
+   * @returns {Promise<{ anulowana: true, status: string }>}
+   */
+  async function anulujNieoplacona(shipmentId) {
+    try {
+      return await anulujPoId(shipmentId);
+    } catch (e) {
+      e.shipmentId ??= shipmentId;
+      throw e;
+    }
+  }
+
+  async function anulujPoId(shipmentId) {
+    const g = await odczytajPrzesylke(shipmentId);
+    if (g.status === 404) return { anulowana: true, status: 'brak' };
+    if (!g.res.ok || !g.dane?.id) {
+      throw bladOperatora(`InPost: nie udało się odczytać przesyłki: ${opisBledu(g)}`, { surowa: oczysc(g.tekst) });
+    }
+    const dane = g.dane;
+    const status = String(dane.status ?? '');
+    if (STANY_ANULOWANE.has(status)) return { anulowana: true, status };
+    if (numerZOdpowiedzi(dane) || !platnoscOdrzucona(dane) || !STANY_DO_OPLATY.has(status)) {
+      throw bladOperatora(`InPost: przesyłka ${shipmentId} ma status ${status} — anulowanie przez API niemożliwe.`);
+    }
+
+    if (status === 'offer_selected') {
+      const p = await wywolaj(sciezka('shipments', shipmentId), {
+        method: 'PUT',
+        body: JSON.stringify(cialoPrzeliczenia(dane, null)),
+      });
+      if (!p.res.ok) {
+        throw bladOperatora(`InPost odrzucił przeliczenie przesyłki: ${opisBledu(p)}`, { surowa: oczysc(p.tekst) });
+      }
+      const przeliczona = await czekajNaStan(shipmentId, (s) => s === 'created' || s === 'offers_prepared');
+      if (!przeliczona) throw bladOperatora('InPost nie przeliczył przesyłki w 30 s — nic nie anulowano.');
+    }
+
+    const d = await wywolaj(sciezka('shipments', shipmentId), { method: 'DELETE' });
+    if (d.status !== 204) {
+      throw bladOperatora(`InPost odmówił anulowania: ${opisBledu(d)}`, { surowa: oczysc(d.tekst) });
+    }
+
+    let po;
+    try {
+      po = await wywolaj(sciezka('shipments', shipmentId));
+    } catch {
+      return { anulowana: true, status: 'nieodczytany' };
+    }
+    if (po.status === 404) return { anulowana: true, status: 'brak' };
+    if (!po.res.ok || !po.dane?.id) return { anulowana: true, status: 'nieodczytany' };
+    const statusPo = String(po.dane.status ?? '');
+    if (numerZOdpowiedzi(po.dane) || STANY_DO_OPLATY.has(statusPo) || statusPo === 'confirmed') {
+      throw bladOperatora(`InPost po anulowaniu pokazuje status ${statusPo} — przesyłka nie została zwolniona.`);
+    }
+    return { anulowana: true, status: statusPo || 'nieodczytany' };
+  }
+
   /**
    * „Sprawdź połączenie” na ekranie Ustawienia → Integracje → Kurier InPost.
    * Jedno `GET /organizations/{id}`: odczyt organizacji, NICZEGO nie nadaje i nie tworzy. To samo żądanie
@@ -766,5 +1092,13 @@ export function createInpostClient({
     return { ok: true };
   }
 
-  return { nadaj, sprawdzPrzesylke, pobierzEtykiete, statusPrzesylki, sprawdzPolaczenie };
+  return {
+    nadaj,
+    sprawdzPrzesylke,
+    pobierzEtykiete,
+    statusPrzesylki,
+    sprawdzPolaczenie,
+    oplacPonownie,
+    anulujNieoplacona,
+  };
 }

@@ -2,8 +2,9 @@
 // dpd.mjs. Formularz Ustawienia → Integracje → Kurier InPost da się tu wypełnić i „Sprawdzić połączenie”, ale nic
 // nie idzie do InPostu:
 //   • sprawdzPolaczenie — sukces; token zawierający „zle” udaje odrzucony token (żeby obejrzeć komunikat);
-//   • nadaj, sprawdzPrzesylke, pobierzEtykiete — odmowa 400 jak pozostałe nadania w piaskownicy (usługa nadania
-//     zwalnia wtedy rezerwację); atrapa nie ma przesyłek, więc nie ma czego sprawdzać ani drukować;
+//   • nadaj, sprawdzPrzesylke, pobierzEtykiete, oplacPonownie, anulujNieoplacona — odmowa 400 jak pozostałe
+//     nadania w piaskownicy (usługa nadania zwalnia wtedy rezerwację); atrapa nie ma przesyłek ani salda, więc nie
+//     ma czego sprawdzać, drukować, opłacać ani anulować;
 //   • statusPrzesylki — PRZ-108.09: realistyczny przebieg NADANEJ paczki z bazy piaskownicy (zarejestrowana → przyjęta
 //     w oddziale nadawczym 10 min po nadaniu → wysłana z oddziału → gotowa do odbioru → odebrana przez klienta), liczony
 //     od `utworzona_at`; paczki spoza bazy — `null`. Stany wyłącznie z OPISY_STANOW klienta (zmierzone na koncie).
@@ -13,7 +14,13 @@ import { wymagajTrybuProby } from './tryb.mjs';
 import { utworzeniePaczki, zdarzeniaDo } from './przebieg-przesylki.mjs';
 import { OPISY_STANOW } from '../../../src/oms/kurierzy/inpost.js';
 
-export const ODMOWY_INPOST = Object.freeze(['nadaj', 'sprawdzPrzesylke', 'pobierzEtykiete']);
+export const ODMOWY_INPOST = Object.freeze([
+  'nadaj',
+  'sprawdzPrzesylke',
+  'pobierzEtykiete',
+  'oplacPonownie',
+  'anulujNieoplacona',
+]);
 
 /** [minut po nadaniu, stan ShipX]. */
 const PRZEBIEG_INPOST = Object.freeze([
@@ -74,6 +81,8 @@ export function createAtrapaInpost({
     nadaj: odmowa,
     sprawdzPrzesylke: odmowa,
     pobierzEtykiete: odmowa,
+    oplacPonownie: odmowa,
+    anulujNieoplacona: odmowa,
     // Ten sam wynik co createInpostClient.statusPrzesylki: `{ opis, at }` NAJNOWSZEGO zdarzenia (po wartości czasu).
     async statusPrzesylki(numerListu) {
       const utworzona = utworzeniePaczki(baza, { numer: numerListu, kurier: 'inpost' });

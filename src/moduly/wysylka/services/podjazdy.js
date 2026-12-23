@@ -115,9 +115,9 @@ export function createPodjazdy({
     const klucz = USTAWIENIE_ZLECANIA.get(kurier);
     return Boolean(klucz) && db.prepare('SELECT wartosc FROM ustawienia WHERE klucz=?').get(klucz)?.wartosc === '1';
   };
-  const nastepnaProba = (sekundy = 600) =>
+  const nastepnaProba = (sekundy, domyslne = 600) =>
     new Date(
-      teraz().getTime() + (Number.isFinite(Number(sekundy)) && Number(sekundy) > 0 ? Number(sekundy) : 600) * 1000,
+      teraz().getTime() + (Number.isFinite(Number(sekundy)) && Number(sekundy) > 0 ? Number(sekundy) : domyslne) * 1000,
     ).toISOString();
   async function sprawdzPaczki(ids) {
     const wynik = [];
@@ -459,7 +459,8 @@ export function createPodjazdy({
     if (stan?.status !== 'SUCCESS')
       return zapisz({
         stan: 'oczekuje',
-        nastepneSprawdzenieAt: nastepnaProba(stan?.retryAfterS),
+        // Krótki domyślny odstęp: widok sam dopytuje o status tuż po zamówieniu.
+        nastepneSprawdzenieAt: nastepnaProba(stan?.retryAfterS, 2),
       });
     if (!stan.pickupId) return zapisz({ stan: 'nieznany', bladOpis: 'Sukces bez pickupId.' });
     let szczegoly;

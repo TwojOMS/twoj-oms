@@ -263,7 +263,7 @@ it('wynik i historia: stan po polsku, numer zlecenia DPD, przewoźnik „DPD —
   const id = db.prepare('SELECT id FROM podjazdy').get().id;
   const wynik = await app.inject({ method: 'GET', url: `/przesylki/podjazdy/${id}`, headers: auth });
   expect(wynik.statusCode).toBe(200);
-  expect(wynik.body).toContain('Stan: <strong>Potwierdzony</strong>');
+  expect(wynik.body).toContain('Stan: <strong class="stan-ok">Potwierdzony</strong>');
   expect(wynik.body).toContain('Numer zlecenia DPD: <strong>ZL-7701</strong>');
   expect(wynik.body).not.toContain('Komenda Allegro');
   expect(wynik.body).not.toContain('Sprawdź ponownie');

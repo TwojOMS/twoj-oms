@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PDFDocument } from 'pdf-lib';
+import { PDFArray, PDFDocument, decodePDFRawStream } from '@cantoo/pdf-lib';
 import PDFKit from 'pdfkit';
 import { openOmsDb } from '../../../src/oms/db/db.ts';
 import { zapiszKoszt, zapiszSciezki } from '../../../src/oms/db/koszty.js';
@@ -425,6 +425,65 @@ describe('paczka dla biura', () => {
 
   it('bajty, ktorych pdf-lib nie wczyta = odmowa z numerem, nie 500', async () => {
     const inf = infaktAtrapa({ pobierzPdf: async () => Buffer.from('%PDF-1.4 zepsute') });
+    await expect(
+      createPaczkaDlaBiura({ db: openOmsDb(), infakt: inf, teraz }).zbuduj('2026-08', 'sprzedaz'),
+    ).rejects.toMatchObject({ dlaOperatora: true, message: expect.stringMatching(/5\/08\/2026/) });
+  });
+
+  // Dwustronicowa „faktura” z pdfkit; opcje szyfrowania dokladane z zewnatrz, reszta (tekst, czcionka, data) ta sama,
+  // wiec rozpakowany strumien tresci strony jest identyczny w wersji zaszyfrowanej i jawnej.
+  const pdfkitDwieStrony = (opcje = {}) =>
+    new Promise((gotowe, blad) => {
+      const d = new PDFKit({ size: [200, 200], info: { CreationDate: new Date('2026-08-05T00:00:00Z') }, ...opcje });
+      const czesci = [];
+      d.on('data', (c) => czesci.push(c));
+      d.on('end', () => gotowe(Buffer.concat(czesci)));
+      d.on('error', blad);
+      d.text('faktura 0');
+      d.addPage().text('faktura 1');
+      d.end();
+    });
+  // Rozpakowana tresc stron (operatory rysowania). Strona, ktorej strumien zostal szyfrogramem, daje tu
+  // smieci albo blad rozpakowania — a nie tekst faktury.
+  const trescStron = (doc, od = 0) =>
+    doc
+      .getPages()
+      .slice(od)
+      .map((s) => {
+        const zawartosc = s.node.Contents();
+        const strumienie =
+          zawartosc instanceof PDFArray ? zawartosc.asArray().map((r) => doc.context.lookup(r)) : [zawartosc];
+        try {
+          return strumienie.map((st) => Buffer.from(decodePDFRawStream(st).decode()).toString('latin1')).join('\n');
+        } catch (e) {
+          return `BLAD ROZPAKOWANIA: ${e.message}`;
+        }
+      });
+
+  for (const [nazwa, szyfr] of [
+    ['RC4 (domyslne pdfkit)', { ownerPassword: 'wlasciciel', permissions: { modifying: false } }],
+    ['AES-256', { pdfVersion: '1.7ext3', ownerPassword: 'wlasciciel', permissions: { modifying: false } }],
+  ]) {
+    it(`PDF zaszyfrowany samym hasłem właściciela (puste hasło otwarcia, ${nazwa}) wchodzi do paczki CZYTELNY`, async () => {
+      const zaszyfrowany = await pdfkitDwieStrony(szyfr);
+      const jawny = await pdfkitDwieStrony({ pdfVersion: szyfr.pdfVersion });
+      await expect(PDFDocument.load(zaszyfrowany)).rejects.toThrow(/encrypted/i);
+      const wzor = trescStron(await PDFDocument.load(jawny));
+      expect(wzor).toHaveLength(2);
+      expect(wzor[0]).toMatch(/Tj|TJ/); // wzor to naprawde tekst, nie pusta strona
+      expect(wzor[0]).not.toBe(wzor[1]);
+      const inf = infaktAtrapa({ pobierzPdf: async () => zaszyfrowany });
+      const w = await createPaczkaDlaBiura({ db: openOmsDb(), infakt: inf, teraz }).zbuduj('2026-08', 'sprzedaz');
+      const doc = await PDFDocument.load(w.bajty);
+      expect(doc.isEncrypted).toBe(false);
+      expect(doc.getPageCount()).toBe(1 + 2);
+      expect(trescStron(doc, 1)).toEqual(wzor);
+    });
+  }
+
+  it('PDF z hasłem OTWARCIA = odmowa z numerem dokumentu, nie pusta strona i nie 500', async () => {
+    const zamkniety = await pdfkitDwieStrony({ userPassword: 'otwarcie', ownerPassword: 'wlasciciel' });
+    const inf = infaktAtrapa({ pobierzPdf: async () => zamkniety });
     await expect(
       createPaczkaDlaBiura({ db: openOmsDb(), infakt: inf, teraz }).zbuduj('2026-08', 'sprzedaz'),
     ).rejects.toMatchObject({ dlaOperatora: true, message: expect.stringMatching(/5\/08\/2026/) });

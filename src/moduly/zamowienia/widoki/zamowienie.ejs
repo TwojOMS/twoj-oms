@@ -1133,6 +1133,20 @@
             <input type="hidden" name="powrot" value="<%= powrot %>">
             <button class="btn btn--glowny">Sprawdź ponownie</button>
           </form>
+        <% } %><% if (poz.stan === 'platnosc_odrzucona') { %>
+          <%# Przesylka istnieje u kuriera bez oplaty. Oba wyjscia dzialaja na zapisanym identyfikatorze — %>
+          <%# zadne nie tworzy nowej przesylki; podwojne klikniecie zatrzymuje blokada w usludze nadania. %>
+          <p class="pasek-blokada"><%= k.platnosc %><% if (p.blad_opis) { %><br>Ostatnia próba: <%= p.blad_opis %><% } %></p>
+          <div class="pola-w-rzedzie">
+            <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/oplac">
+              <input type="hidden" name="powrot" value="<%= powrot %>">
+              <button type="submit" class="btn btn--glowny">Opłać ponownie</button>
+            </form>
+            <form method="post" action="/zamowienia/<%= z.id %>/przesylki/<%= p.id %>/anuluj-u-kuriera">
+              <input type="hidden" name="powrot" value="<%= powrot %>">
+              <button type="submit" class="btn">Anuluj u kuriera</button>
+            </form>
+          </div>
         <% } %>
         <% if (p.sync_woo_blad) { %>
           <p class="pasek-blokada">

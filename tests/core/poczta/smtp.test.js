@@ -36,7 +36,7 @@ describe('Message-ID w zbudowanej wiadomości', () => {
 });
 
 describe('mailer', () => {
-  it('zachowuje wyłącznie kod, bez response i oryginalnej treści nodemailera', async () => {
+  it('zachowuje wyłącznie kod i nazwę komendy, bez response i oryginalnej treści nodemailera', async () => {
     const oryginal = Object.assign(new Error('535 sklep-login@przyklad.invalid'), {
       code: 'EAUTH',
       response: '535 5.7.8 sklep-login@przyklad.invalid',
@@ -59,7 +59,7 @@ describe('mailer', () => {
     expect(blad.message).toBe('SMTP error');
     expect(blad.code).toBe('EAUTH');
     expect(blad).not.toHaveProperty('response');
-    expect(blad).not.toHaveProperty('command');
+    expect(blad.command).toBe('AUTH PLAIN');
     expect(blad).not.toHaveProperty('cause');
   });
   it('sends from the configured address', async () => {

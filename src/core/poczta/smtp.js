@@ -36,8 +36,10 @@ export function createMailer({ smtp, mailFrom, transportFactory }) {
         ...(idWiadomosci ? { messageId: idWiadomosci } : {}),
       });
     } catch (e) {
+      // Tylko kod i nazwa komendy: tekst odpowiedzi serwera i `message` mogą nieść login.
       const err = new Error('SMTP error');
       err.code = e.code;
+      err.command = typeof e.command === 'string' ? e.command : undefined;
       throw err;
     }
   }

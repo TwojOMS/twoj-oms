@@ -64,7 +64,8 @@ type Opcje = {
   kanalIndywidualny: boolean;
   teraz: () => Date;
   opcjeZw: () => { zw: boolean };
-  syncSklep: () => { odeslijStatus: (id: number) => Promise<unknown> } | null;
+  /** Kolejka odesłań statusu do kanałów; `null` — bez odesłania (np. narzędzia demo). */
+  wysylkaStatusow: () => { zlec: (ids: number[], o: { kto: string }) => unknown } | null;
 };
 
 function powtorka({ id, numer }: IdentyfikatorZamowienia): WynikZalozenia {
@@ -136,7 +137,11 @@ function zalozZKarty(db: DatabaseSync, body: unknown, { kanalIndywidualny, teraz
   }
 }
 
-async function ustawWRealizacji(db: DatabaseSync, id: number, { syncSklep, teraz }: Opcje): Promise<WynikRealizacji> {
+async function ustawWRealizacji(
+  db: DatabaseSync,
+  id: number,
+  { wysylkaStatusow, teraz }: Opcje,
+): Promise<WynikRealizacji> {
   const z = Number.isFinite(id) ? pobierzZamowienie(db, id) : null;
   if (!z) return { rodzaj: 'brak' };
 
@@ -166,8 +171,8 @@ async function ustawWRealizacji(db: DatabaseSync, id: number, { syncSklep, teraz
     dopiszLog(db, id, { akcja: 'status.automat', wynik: wpis });
   }
 
-  const synchronizacja = syncSklep();
-  if (synchronizacja) await synchronizacja.odeslijStatus(id);
+  // Do kanału status jedzie kolejką w tle — akceptacja nie czeka na sklep.
+  wysylkaStatusow()?.zlec([id], { kto: 'automat' });
 
   const po = pobierzZamowienie(db, id);
   return {

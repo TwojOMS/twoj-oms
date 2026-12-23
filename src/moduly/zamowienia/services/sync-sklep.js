@@ -38,7 +38,15 @@ import { czyTylkoOdczyt, TYLKO_ODCZYT } from '../../../domena/woo-uprawnienia.js
 const SKLEP = { nazwa: 'sklep', w: 'w sklepie', dokad: 'do sklepu' };
 const KANAL_ALLEGRO = { nazwa: 'Allegro', w: 'w Allegro', dokad: 'do Allegro' };
 
-export function createSyncSklep({ db, klienci = {}, klienciKanalow = {}, czynny = () => true }) {
+// `zlec` — zlecenie do kolejki odesłań (usługa wysyłki statusów), podawane funkcją: kolejka powstaje po tej
+// usłudze i sama z niej korzysta. Bez niego zegar ponawiania tylko liczy kandydatów.
+export function createSyncSklep({
+  db,
+  klienci = {},
+  klienciKanalow = {},
+  czynny = () => true,
+  zlec = /** @type {null | ((ids: number[], o: { kto: string, tylkoNowe: boolean }) => unknown)} */ (null),
+}) {
   // ⚠️ JEDNA USLUGA, DWIE GALEZIE — a nie druga usluga obok. Trasy wolaja
   // `odeslijStatus` w wielu miejscach (zmiana statusu z karty, zmiana MASOWA, wpisanie
   // paczki nadanej poza panelem, „Wyslij ponownie") i zadne z nich nie ma prawa wiedziec, czy zamowienie przyszlo
@@ -155,7 +163,7 @@ export function createSyncSklep({ db, klienci = {}, klienciKanalow = {}, czynny 
       // znaczylaby, ze panel udaje, iz nie bylo czego robic.
       zapiszBladSyncSklepu(db, id, `nie udało się sprawdzić stanu w Allegro: ${e.message}`);
       dopiszLog(db, id, { akcja: 'sync-allegro.status', wynik: `BŁĄD odczytu: ${e.message}` });
-      return { wyslany: null, blad: e.message };
+      return { wyslany: null, blad: e.message, ...kodIPrzerwa(e) };
     }
 
     // ⚠️ JEDYNE „NIE MA CZEGO WYSYŁAĆ", KTÓRE COKOLWIEK DOWODZI (reguła: każdy stan ma wyjście).
@@ -220,7 +228,7 @@ export function createSyncSklep({ db, klienci = {}, klienciKanalow = {}, czynny 
           (c.sladZapisu ? '. Kliknij „Wyślij ponownie”.' : ''),
       );
       dopiszLog(db, id, { akcja: c.akcja, wynik: `BŁĄD: ${e.message}` });
-      return { wyslany: null, blad: e.message };
+      return { wyslany: null, blad: e.message, ...kodIPrzerwa(e) };
     }
 
     // Kanał z opóźnionym odczytem pamięta przyjęty zapis osobno w logu (sladZapisu).
@@ -237,9 +245,10 @@ export function createSyncSklep({ db, klienci = {}, klienciKanalow = {}, czynny 
 
   // Zegar modułu zamówień (modul.ts) ponawia odesłanie statusu po błędzie PRZEJŚCIOWYM. Bezpieczne, bo
   // obie gałęzie są idempotentne: Allegro czyta stan na żywo i nie wysyła tego, co już ma, a sklep porównuje
-  // z `status_woo`. Po kolei, jak poller po sklepach — kanał nie dostaje serii naraz.
+  // z `status_woo`. Zegar tylko zleca — wysyła kolejka, z limitami na kanał. `tylkoNowe`: wiersz, który już
+  // czeka (np. odłożony po 429 do terminu podanego przez kanał), zostaje nietknięty.
   async function ponowPrzejsciowe({ teraz = new Date() } = {}) {
-    if (!czynny()) return { kandydatow: 0, wyslane: 0, bledy: 0 };
+    if (!czynny()) return { kandydatow: 0, zlecone: 0 };
     const od = new Date(teraz.getTime() - OKNO_PONAWIANIA_STATUSU_DNI * 864e5).toISOString();
     const ids = db
       .prepare(
@@ -248,15 +257,9 @@ export function createSyncSklep({ db, klienci = {}, klienciKanalow = {}, czynny 
       .all(od)
       .filter((z) => bladPrzejsciowy(z.sync_woo_blad))
       .map((z) => z.id);
-    let wyslane = 0;
-    let bledy = 0;
-    for (const id of ids) {
-      // eslint-disable-next-line no-await-in-loop -- po kolei, jak poller
-      const w = await odeslijStatus(id);
-      if (w.blad) bledy += 1;
-      else wyslane += 1;
-    }
-    return { kandydatow: ids.length, wyslane, bledy };
+    if (!zlec || !ids.length) return { kandydatow: ids.length, zlecone: 0 };
+    const w = /** @type {{ zlecone?: number } | null} */ (await zlec(ids, { kto: 'automat', tylkoNowe: true }));
+    return { kandydatow: ids.length, zlecone: w?.zlecone ?? 0 };
   }
 
   // Dla karty — czy sklep zamówienia jest podłączony kluczem „Odczyt”. Klient niepołączonego
@@ -269,7 +272,7 @@ export function createSyncSklep({ db, klienci = {}, klienciKanalow = {}, czynny 
     }
   }
 
-  return { odeslijStatus, ponowPrzejsciowe, tylkoOdczyt };
+  return { odeslijStatus, ponowPrzejsciowe, tylkoOdczyt, czynny };
 }
 
 // Zamówienia starsze niż dwa tygodnie zegar zostawia człowiekowi („Wyślij ponownie” dalej działa).
@@ -277,6 +280,18 @@ export const OKNO_PONAWIANIA_STATUSU_DNI = 14;
 export const ODSTEP_PONAWIANIA_STATUSU_MS = 15 * 60 * 1000;
 
 // Przejściowe = może minąć samo: nasz limit czasu („żądanie anulowane”, „limit czasu”), awaria transportu
-// („błąd sieci”, „nieosiągalny”) albo 5xx po drugiej stronie. Odmowa 4xx i brak konfiguracji — nie.
+// („błąd sieci”, „nieosiągalny”), 5xx po drugiej stronie albo limit żądań (429). Inna odmowa 4xx i brak
+// konfiguracji — nie.
 export const bladPrzejsciowy = (opis) =>
-  /żądanie anulowane|limit czasu|błąd sieci|nieosiągaln|(?:HTTP|odpowiedział) 5\d\d/i.test(String(opis ?? ''));
+  /żądanie anulowane|limit czasu|błąd sieci|nieosiągaln|(?:HTTP|odpowiedział) (?:5\d\d|429)|limit żądań \(429\)/i.test(
+    String(opis ?? ''),
+  );
+
+// Kod HTTP i przerwa podana przez kanał (sekundy) — dla kolejki odesłań, która przy przeciążeniu odkłada
+// wysyłkę i wstrzymuje kanał. Klienci podają przerwę w sekundach (`retryAfterS`) albo milisekundach (`retryAfterMs`).
+function kodIPrzerwa(e) {
+  return {
+    kod: e?.status ?? null,
+    retryAfterS: e?.retryAfterS ?? (e?.retryAfterMs != null ? Math.ceil(e.retryAfterMs / 1000) : null),
+  };
+}

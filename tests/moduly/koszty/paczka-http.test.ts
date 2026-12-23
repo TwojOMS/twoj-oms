@@ -1,7 +1,7 @@
 // Paczka sprzedaży dla biura przez HTTP: scalanie PDF-ów, zestawienie i odmowa dokumentu bez KSeF.
 import { describe, it, expect, vi } from 'vitest';
 import { tmpdir } from 'node:os';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { zbudujOms } from '../../../src/oms/bootstrap.ts';
 
 const env = {
